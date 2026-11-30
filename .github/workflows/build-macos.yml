@@ -23,7 +23,15 @@ jobs:
 
   build-macos:
     needs: test
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-13   # Intel (x86_64)
+            arch: Intel
+          - runner: macos-14   # Apple Silicon (arm64)
+            arch: AppleSilicon
+    runs-on: ${{ matrix.runner }}
     defaults:
       run:
         working-directory: vto-desktop
@@ -32,6 +40,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Show build architecture
+        run: |
+          echo "Runner: ${{ matrix.runner }}  ->  ${{ matrix.arch }}"
+          python -c "import platform; print('python arch:', platform.machine())"
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
@@ -43,9 +55,11 @@ jobs:
         run: |
           chmod +x build_dmg.sh
           ./build_dmg.sh
+      - name: Rename DMG with architecture
+        run: mv VTO.dmg "VTO-${{ matrix.arch }}.dmg"
       - name: Upload DMG artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VTO-macos-dmg
-          path: vto-desktop/VTO.dmg
+          name: VTO-macOS-${{ matrix.arch }}
+          path: vto-desktop/VTO-${{ matrix.arch }}.dmg
           if-no-files-found: error

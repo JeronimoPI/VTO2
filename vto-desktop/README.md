@@ -93,9 +93,20 @@ or `xattr -dr com.apple.quarantine "/Applications/VTO.app"`. Code signing / nota
 only needed for wider distribution.
 
 ### In the cloud (no Mac needed to build)
-Push this repo to GitHub. The included workflow
-`.github/workflows/build-macos.yml` runs the tests and builds **VTO.dmg** on a `macos-latest`
-runner — download it from the workflow run's **Artifacts**.
+Push this repo to GitHub. The workflow `.github/workflows/build-macos.yml` (in the **repo
+root**) runs the tests and builds **two native versions in parallel**:
+
+| Mac | Runner | Artifact |
+|-----|--------|----------|
+| **Intel** (older Macs) | `macos-13` | `VTO-macOS-Intel` → `VTO-Intel.dmg` |
+| **Apple Silicon** (M1/M2/M3/M4) | `macos-14` | `VTO-macOS-AppleSilicon` → `VTO-AppleSilicon.dmg` |
+
+Open the workflow run's **Artifacts** and download the one matching your Mac. Each runs
+**natively** (no Rosetta). The two are built on separate Intel / Apple Silicon runners rather
+than as one universal binary, which is more reliable with these video libraries.
+
+> If an app shows "not supported", you downloaded the wrong architecture — grab the other one.
+> (The unsigned-app warning is different; see "First launch" above.)
 
 ---
 
