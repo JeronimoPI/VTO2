@@ -1,0 +1,87 @@
+"""2D geometry helpers used for the null line, scale and distance readout.
+
+All coordinates are in *source image pixels* (floats), origin top-left, x right, y down.
+A line is stored as a normalised tuple (a, b, c) representing a*x + b*y + c = 0 with
+a**2 + b**2 == 1, so signed_distance returns a true pixel distance.
+"""
+from __future__ import annotations
+
+import math
+from typing import Tuple
+
+Point = Tuple[float, float]
+Line = Tuple[float, float, float]
+
+
+def line_through(p1: Point, p2: Point) -> Line:
+    """Return the normalised line (a, b, c) passing through p1 and p2."""
+    x1, y1 = p1
+    x2, y2 = p2
+    a = y2 - y1
+    b = x1 - x2
+    c = -(a * x1 + b * y1)
+    norm = math.hypot(a, b)
+    if norm == 0:
+        raise ValueError("The two reference points coincide; cannot build a line.")
+    return (a / norm, b / norm, c / norm)
+
+
+def signed_distance(line: Line, p: Point) -> float:
+    """Signed perpendicular distance (in pixels) from point p to the line.
+
+    The sign indicates which side of the line the point is on and is used to decide
+    the 'front' vs 'behind' half-plane for the overlay.
+    """
+    a, b, c = line
+    return a * p[0] + b * p[1] + c
+
+
+def point_distance(p1: Point, p2: Point) -> float:
+    """Euclidean distance between two points, in pixels."""
+    return math.hypot(p2[0] - p1[0], p2[1] - p1[1])
+
+
+def cm_per_pixel(p3: Point, p4: Point, ref_cm: float = 20.0) -> float:
+    """Image scale: centimetres represented by a single pixel.
+
+    p3 and p4 are the two ends of the known real-world reference distance (ref_cm).
+    """
+    pixels = point_distance(p3, p4)
+    if pixels == 0:
+        raise ValueError("The two scale points coincide; cannot compute scale.")
+    return ref_cm / pixels
+
+
+def distance_cm_to_line(line: Line, p: Point, cm_per_px: float) -> float:
+    """Absolute real-world distance (cm) from point p to the null line."""
+    return abs(signed_distance(line, p)) * cm_per_px
+
+
+def clip_segment_to_rect(line: Line, width: float, height: float):
+    """Return two points where the infinite line crosses the rectangle [0,w]x[0,h].
+
+    Used to draw the null line fully across the image. Returns None if the line does
+    not intersect the rectangle.
+    """
+    a, b, c = line
+    pts = []
+    # Intersections with the vertical edges x = 0 and x = width.
+    if b != 0:
+        for x in (0.0, width):
+            y = -(a * x + c) / b
+            if -1e-6 <= y <= height + 1e-6:
+                pts.append((x, y))
+    # Intersections with the horizontal edges y = 0 and y = height.
+    if a != 0:
+        for y in (0.0, height):
+            x = -(b * y + c) / a
+            if -1e-6 <= x <= width + 1e-6:
+                pts.append((x, y))
+    # De-duplicate near-identical corner hits.
+    unique = []
+    for p in pts:
+        if not any(abs(p[0] - q[0]) < 1e-6 and abs(p[1] - q[1]) < 1e-6 for q in unique):
+            unique.append(p)
+    if len(unique) < 2:
+        return None
+    return unique[0], unique[1]

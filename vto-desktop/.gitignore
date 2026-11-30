@@ -1,0 +1,9 @@
+# VTO build & app artifacts
+vto-desktop/build/
+vto-desktop/dist/
+vto-desktop/*.dmg
+vto-desktop/*.spec.bak
+vto-desktop/.venv/
+__pycache__/
+*.pyc
+.DS_Store

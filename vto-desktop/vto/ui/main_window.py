@@ -1,0 +1,607 @@
+"""VTO main window: wires sources, live view, recording, the re-callable reference,
+distance measurement, overlays, review playback, the Stream Deck jog wheel and the
+ZowieCam control bar together, and persists settings locally.
+"""
+from __future__ import annotations
+
+import os
+from typing import List, Optional
+
+import numpy as np
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QAction, QColor
+from PySide6.QtWidgets import (
+    QButtonGroup,
+    QColorDialog,
+    QComboBox,
+    QFileDialog,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QMainWindow,
+    QMessageBox,
+    QPushButton,
+    QRadioButton,
+    QSlider,
+    QSpinBox,
+    QVBoxLayout,
+    QWidget,
+)
+
+from ..config import Config
+from ..core.reference import Reference
+from ..video.capture import CaptureThread
+from ..video.recorder import load_clip_frames
+from .control_bar import ZowieCamBar
+from .review_controls import ReviewControls
+from .style import APP_QSS
+from .video_view import MODE_IDLE, MODE_MEASURE, VideoView
+
+
+class MainWindow(QMainWindow):
+    def __init__(self, config: Optional[Config] = None):
+        super().__init__()
+        self.setWindowTitle("VTO — Video Take-Off")
+        self.resize(1280, 820)
+        self.setStyleSheet(APP_QSS)
+
+        self.config = config or Config()
+        self.capture: Optional[CaptureThread] = None
+        self.jog = None
+
+        self._review_mode = False
+        self._clip_frames: List[np.ndarray] = []
+        self._clip_fps = 30.0
+        self._clip_index = 0
+        self._overlay_color_bgr = list(self.config.get("overlay", {}).get("color_bgr", [0, 128, 255]))
+
+        self._play_timer = QTimer(self)
+        self._play_timer.timeout.connect(self._advance_clip)
+
+        self._build_ui()
+        self._restore_settings()
+        self._build_menu()
+
+    # ===================================================================== UI
+    def _build_ui(self) -> None:
+        root = QWidget()
+        root.setObjectName("Root")
+        self.setCentralWidget(root)
+        layout = QVBoxLayout(root)
+        layout.setContentsMargins(14, 14, 14, 10)
+        layout.setSpacing(10)
+
+        layout.addWidget(self._build_source_bar())
+
+        self.camera_bar = ZowieCamBar()
+        self.camera_bar.connect_requested.connect(self._on_camera_connect)
+        self.camera_bar.shutter_changed.connect(lambda v: self._cam_call("set_shutter", v))
+        self.camera_bar.gain_changed.connect(lambda v: self._cam_call("set_gain", v))
+        self.camera_bar.exposure_changed.connect(lambda v: self._cam_call("set_exposure", v))
+        self.camera_bar.white_balance_changed.connect(lambda v: self._cam_call("set_white_balance", v))
+        self.camera_bar.gamma_changed.connect(lambda v: self._cam_call("set_gamma", v))
+        self.camera_bar.noise_reduction_changed.connect(lambda v: self._cam_call("set_noise_reduction", v))
+        self.camera = None
+        layout.addWidget(self.camera_bar)
+
+        self.video = VideoView()
+        self.video.reference_point_added.connect(lambda i: self._persist_reference())
+        self.video.reference_complete.connect(self._persist_reference)
+        self.video.measured.connect(self._on_measured)
+        self.video.status.connect(self._set_status)
+        layout.addWidget(self.video, 1)
+
+        layout.addWidget(self._build_controls())
+
+        self.review = ReviewControls()
+        self.review.setVisible(False)
+        self.review.play_toggled.connect(self._on_play_toggled)
+        self.review.step.connect(self._step_clip)
+        self.review.speed_changed.connect(self._on_speed_changed)
+        self.review.seek.connect(self._seek_clip)
+        layout.addWidget(self.review)
+
+        self.status_label = QLabel("Ready. Select a video source and press Start.")
+        self.status_label.setObjectName("StatusBar")
+        layout.addWidget(self.status_label)
+
+    def _build_source_bar(self) -> QFrame:
+        bar = QFrame()
+        bar.setObjectName("Panel")
+        lay = QHBoxLayout(bar)
+        lay.setContentsMargins(14, 10, 14, 10)
+        lay.setSpacing(10)
+
+        title = QLabel("SOURCE")
+        title.setObjectName("SectionTitle")
+        lay.addWidget(title)
+
+        self.source_type = QComboBox()
+        self.source_type.addItems(["Capture Device", "RTSP Stream", "NDI (HX)"])
+        self.source_type.setFixedWidth(150)
+        self.source_type.currentIndexChanged.connect(self._on_source_type_changed)
+        lay.addWidget(self.source_type)
+
+        self.device_index = QSpinBox()
+        self.device_index.setRange(0, 15)
+        self.device_index.setPrefix("Camera #")
+        lay.addWidget(self.device_index)
+
+        self.rtsp_url = QLineEdit()
+        self.rtsp_url.setPlaceholderText("rtsp://user:pass@host:554/stream")
+        self.rtsp_url.setMinimumWidth(320)
+        lay.addWidget(self.rtsp_url)
+
+        self.ndi_combo = QComboBox()
+        self.ndi_combo.setMinimumWidth(260)
+        lay.addWidget(self.ndi_combo)
+        self.ndi_refresh = QPushButton("Find NDI")
+        self.ndi_refresh.clicked.connect(self._refresh_ndi)
+        lay.addWidget(self.ndi_refresh)
+
+        lay.addStretch(1)
+        self.start_btn = QPushButton("Start")
+        self.start_btn.clicked.connect(self._toggle_capture)
+        lay.addWidget(self.start_btn)
+
+        self._on_source_type_changed(0)
+        return bar
+
+    def _build_controls(self) -> QFrame:
+        panel = QFrame()
+        panel.setObjectName("Panel")
+        outer = QVBoxLayout(panel)
+        outer.setContentsMargins(14, 12, 14, 12)
+        outer.setSpacing(12)
+
+        # ---- row A: record / reference / measure / mode --------------------
+        row_a = QHBoxLayout()
+        row_a.setSpacing(18)
+
+        self.record_btn = QPushButton("\u25cf REC  (3s + 5s)")
+        self.record_btn.setObjectName("Record")
+        self.record_btn.setEnabled(False)
+        self.record_btn.clicked.connect(self._on_record)
+        row_a.addWidget(self.record_btn)
+
+        row_a.addWidget(self._vsep())
+
+        ref_box = QVBoxLayout()
+        ref_title = QLabel("REFERENCE  (null line + 20 cm)")
+        ref_title.setObjectName("SectionTitle")
+        ref_btns = QHBoxLayout()
+        self.set_ref_btn = QPushButton("Set / Recall")
+        self.set_ref_btn.setToolTip("Re-set the 4 reference points at any time, even if the camera moved.")
+        self.set_ref_btn.clicked.connect(self._begin_set_reference)
+        self.clear_ref_btn = QPushButton("Clear")
+        self.clear_ref_btn.clicked.connect(self._clear_reference)
+        ref_btns.addWidget(self.set_ref_btn)
+        ref_btns.addWidget(self.clear_ref_btn)
+        ref_box.addWidget(ref_title)
+        ref_box.addLayout(ref_btns)
+        row_a.addLayout(ref_box)
+
+        row_a.addWidget(self._vsep())
+
+        meas_box = QVBoxLayout()
+        meas_title = QLabel("MEASURE TO NULL LINE")
+        meas_title.setObjectName("SectionTitle")
+        meas_row = QHBoxLayout()
+        self.measure_btn = QPushButton("Measure")
+        self.measure_btn.setCheckable(True)
+        self.measure_btn.toggled.connect(self._on_measure_toggle)
+        self.readout = QLabel("— cm")
+        self.readout.setObjectName("Readout")
+        meas_row.addWidget(self.measure_btn)
+        meas_row.addWidget(self.readout)
+        meas_box.addWidget(meas_title)
+        meas_box.addLayout(meas_row)
+        row_a.addLayout(meas_box)
+
+        row_a.addStretch(1)
+
+        self.mode_btn = QPushButton("Go to Review")
+        self.mode_btn.setCheckable(True)
+        self.mode_btn.setEnabled(False)
+        self.mode_btn.toggled.connect(self._on_mode_toggle)
+        row_a.addWidget(self.mode_btn)
+        outer.addLayout(row_a)
+
+        # ---- row B: overlay + save -----------------------------------------
+        row_b = QHBoxLayout()
+        row_b.setSpacing(18)
+
+        ov_title = QLabel("OVERLAY")
+        ov_title.setObjectName("SectionTitle")
+        row_b.addWidget(ov_title)
+
+        self.ov_group = QButtonGroup(self)
+        self.ov_none = QRadioButton("None")
+        self.ov_front = QRadioButton("In front")
+        self.ov_behind = QRadioButton("Behind")
+        self.ov_none.setChecked(True)
+        for i, rb in enumerate((self.ov_none, self.ov_front, self.ov_behind)):
+            self.ov_group.addButton(rb, i)
+            row_b.addWidget(rb)
+        self.ov_group.idToggled.connect(lambda _id, on: self._apply_overlay() if on else None)
+
+        self.color_btn = QPushButton("Colour")
+        self.color_btn.clicked.connect(self._pick_overlay_color)
+        row_b.addWidget(self.color_btn)
+
+        row_b.addWidget(QLabel("Opacity"))
+        self.alpha_slider = QSlider(Qt.Horizontal)
+        self.alpha_slider.setFixedWidth(120)
+        self.alpha_slider.setRange(0, 100)
+        self.alpha_slider.setValue(int(self.config.get("overlay", {}).get("alpha", 0.35) * 100))
+        self.alpha_slider.valueChanged.connect(self._apply_overlay)
+        row_b.addWidget(self.alpha_slider)
+
+        self.flip_btn = QPushButton("Flip side")
+        self.flip_btn.setToolTip("Swap which side counts as 'in front' if the overlay lands on the wrong side.")
+        self.flip_btn.clicked.connect(self._flip_overlay_side)
+        row_b.addWidget(self.flip_btn)
+
+        row_b.addWidget(self._vsep())
+
+        save_title = QLabel("SAVE")
+        save_title.setObjectName("SectionTitle")
+        row_b.addWidget(save_title)
+        self.folder_btn = QPushButton("Choose folder…")
+        self.folder_btn.clicked.connect(self._choose_folder)
+        row_b.addWidget(self.folder_btn)
+        self.prefix_edit = QLineEdit(self.config.get("name_prefix", "VTO_sprong"))
+        self.prefix_edit.setFixedWidth(150)
+        self.prefix_edit.editingFinished.connect(self._persist_save_settings)
+        row_b.addWidget(self.prefix_edit)
+        row_b.addStretch(1)
+        outer.addLayout(row_b)
+
+        self._update_color_swatch()
+        return panel
+
+    def _vsep(self) -> QFrame:
+        sep = QFrame()
+        sep.setFrameShape(QFrame.VLine)
+        sep.setStyleSheet("color:#2b2f38;")
+        return sep
+
+    def _build_menu(self) -> None:
+        menu = self.menuBar().addMenu("Devices")
+        act = QAction("Connect Stream Deck jog wheel", self)
+        act.triggered.connect(self._connect_streamdeck)
+        menu.addAction(act)
+        ndi_act = QAction("Find NDI sources", self)
+        ndi_act.triggered.connect(self._refresh_ndi)
+        menu.addAction(ndi_act)
+
+    # ============================================================ settings io
+    def _restore_settings(self) -> None:
+        src = self.config.get("source", {})
+        stype = src.get("type", "device")
+        self.source_type.setCurrentIndex({"device": 0, "rtsp": 1, "ndi": 2}.get(stype, 0))
+        self.device_index.setValue(int(src.get("index", 0)))
+        self.rtsp_url.setText(src.get("url", ""))
+        if src.get("ndi_name"):
+            self.ndi_combo.addItem(src["ndi_name"])
+
+        ref = Reference.from_dict(self.config.get("reference"))
+        self.video.set_reference(ref)
+
+        cam = self.config.get("camera", {})
+        self.camera_bar.set_host(cam.get("host", ""), cam.get("protocol", "visca-udp"))
+
+        folder = self.config.get("save_folder", "")
+        if folder:
+            self.folder_btn.setText(self._short_path(folder))
+
+        ov = self.config.get("overlay", {})
+        side = ov.get("side")
+        if side == "front":
+            self.ov_front.setChecked(True)
+        elif side == "behind":
+            self.ov_behind.setChecked(True)
+        else:
+            self.ov_none.setChecked(True)
+        self._apply_overlay()
+
+    def _persist_reference(self) -> None:
+        self.config.set("reference", self.video.reference().to_dict())
+        self.config.save()
+        self._update_record_enabled()
+
+    def _persist_save_settings(self) -> None:
+        self.config.set("name_prefix", self.prefix_edit.text().strip() or "VTO_sprong")
+        self.config.save()
+
+    # ================================================================ sources
+    def _on_source_type_changed(self, idx: int) -> None:
+        self.device_index.setVisible(idx == 0)
+        self.rtsp_url.setVisible(idx == 1)
+        self.ndi_combo.setVisible(idx == 2)
+        self.ndi_refresh.setVisible(idx == 2)
+
+    def _current_source_spec(self) -> dict:
+        idx = self.source_type.currentIndex()
+        if idx == 0:
+            return {"type": "device", "index": self.device_index.value()}
+        if idx == 1:
+            return {"type": "rtsp", "url": self.rtsp_url.text().strip()}
+        return {"type": "ndi", "name": self.ndi_combo.currentText().strip()}
+
+    def _refresh_ndi(self) -> None:
+        from ..video.sources import list_ndi_sources
+
+        self._set_status("Searching for NDI sources…")
+        names = list_ndi_sources(2.5)
+        self.ndi_combo.clear()
+        if names:
+            self.ndi_combo.addItems(names)
+            self._set_status(f"Found {len(names)} NDI source(s).")
+        else:
+            self._set_status("No NDI sources found (check the NDI runtime and network).")
+
+    def _toggle_capture(self) -> None:
+        if self.capture is not None:
+            self._stop_capture()
+            return
+        spec = self._current_source_spec()
+        self.config.set("source", {
+            "type": spec.get("type"),
+            "index": self.device_index.value(),
+            "url": self.rtsp_url.text().strip(),
+            "ndi_name": self.ndi_combo.currentText().strip(),
+        })
+        self.config.save()
+
+        self.capture = CaptureThread(
+            spec,
+            pre_seconds=float(self.config.get("pre_seconds", 3.0)),
+            post_seconds=float(self.config.get("post_seconds", 5.0)),
+        )
+        self.capture.frame_ready.connect(self._on_live_frame)
+        self.capture.error.connect(self._on_capture_error)
+        self.capture.info.connect(self._set_status)
+        self.capture.recording_started.connect(lambda: self._set_status("Recording… (buffering 3s + 5s)"))
+        self.capture.recording_saved.connect(self._on_recording_saved)
+        self.capture.recording_failed.connect(lambda e: self._set_status(f"Recording failed: {e}"))
+        self.capture.start()
+        self.start_btn.setText("Stop")
+        self.record_btn.setEnabled(True)
+
+    def _stop_capture(self) -> None:
+        if self.capture is not None:
+            self.capture.stop()
+            self.capture.wait(1500)
+            self.capture = None
+        self.start_btn.setText("Start")
+        self.record_btn.setEnabled(False)
+        self._set_status("Source stopped.")
+
+    def _on_capture_error(self, msg: str) -> None:
+        self._set_status(f"Source error: {msg}")
+        QMessageBox.warning(self, "Video source error", msg)
+        self._stop_capture()
+
+    def _on_live_frame(self, frame: np.ndarray) -> None:
+        if not self._review_mode:
+            self.video.set_frame(frame)
+
+    # ================================================================ record
+    def _on_record(self) -> None:
+        if self.capture is None:
+            return
+        folder = self.config.get("save_folder", "")
+        if not folder or not os.path.isdir(folder):
+            QMessageBox.information(self, "Choose a folder",
+                                    "Pick a save folder first (SAVE → Choose folder).")
+            return
+        from ..core.naming import clip_path, next_sequence_in_folder
+
+        prefix = self.prefix_edit.text().strip() or "VTO_sprong"
+        seq = next_sequence_in_folder(folder, prefix)
+        path = clip_path(folder, prefix, seq)
+        self.capture.start_recording(path)
+
+    def _on_recording_saved(self, path: str) -> None:
+        self.config.set("sequence", self.config.get("sequence", 1) + 1)
+        self.config.save()
+        self._set_status(f"Saved {os.path.basename(path)} — opening in review…")
+        self._load_clip(path)
+
+    # ================================================================ review
+    def _load_clip(self, path: str) -> None:
+        try:
+            frames, fps = load_clip_frames(path)
+        except Exception as exc:  # noqa: BLE001
+            QMessageBox.warning(self, "Could not open clip", str(exc))
+            return
+        if not frames:
+            return
+        self._clip_frames = frames
+        self._clip_fps = fps
+        self._clip_index = 0
+        self.review.set_total_frames(len(frames))
+        self.review.set_current_frame(0)
+        self.mode_btn.setEnabled(True)
+        self.mode_btn.setChecked(True)  # switch to review
+        self._show_clip_frame(0)
+
+    def _on_mode_toggle(self, review_on: bool) -> None:
+        self._review_mode = review_on
+        self.review.setVisible(review_on)
+        self.mode_btn.setText("Back to Live" if review_on else "Go to Review")
+        if review_on and self._clip_frames:
+            self._show_clip_frame(self._clip_index)
+        elif not review_on:
+            self._stop_playback()
+
+    def _show_clip_frame(self, idx: int) -> None:
+        if not self._clip_frames:
+            return
+        idx = max(0, min(idx, len(self._clip_frames) - 1))
+        self._clip_index = idx
+        self.video.set_frame(self._clip_frames[idx])
+        self.review.set_current_frame(idx)
+
+    def _step_clip(self, delta: int) -> None:
+        if not self._review_mode or not self._clip_frames:
+            return
+        self._stop_playback()
+        self._show_clip_frame(self._clip_index + delta)
+
+    def _seek_clip(self, idx: int) -> None:
+        if self._clip_frames:
+            self._show_clip_frame(idx)
+
+    def _on_play_toggled(self, playing: bool) -> None:
+        if playing and self._clip_frames:
+            self._start_playback()
+        else:
+            self._stop_playback()
+
+    def _start_playback(self) -> None:
+        speed = max(0.1, self.review.speed_value())
+        interval = int(1000.0 / (self._clip_fps * speed))
+        self._play_timer.start(max(10, interval))
+
+    def _stop_playback(self) -> None:
+        self._play_timer.stop()
+        self.review.set_playing(False)
+
+    def _on_speed_changed(self, _speed: float) -> None:
+        self.config.set("review_speed", _speed)
+        if self._play_timer.isActive():
+            self._start_playback()
+
+    def _advance_clip(self) -> None:
+        if not self._clip_frames:
+            self._stop_playback()
+            return
+        if self._clip_index >= len(self._clip_frames) - 1:
+            self._stop_playback()
+            return
+        self._show_clip_frame(self._clip_index + 1)
+
+    # ============================================================= reference
+    def _begin_set_reference(self) -> None:
+        self.measure_btn.setChecked(False)
+        self.video.begin_set_reference()
+
+    def _clear_reference(self) -> None:
+        ref = self.video.reference()
+        ref.clear()
+        self.video.set_reference(ref)
+        self._persist_reference()
+        self.readout.setText("— cm")
+        self.video.clear_measurement()
+        self._set_status("Reference cleared.")
+
+    def _update_record_enabled(self) -> None:
+        pass  # recording allowed regardless of reference; kept for future rules
+
+    # =============================================================== measure
+    def _on_measure_toggle(self, on: bool) -> None:
+        self.video.set_mode(MODE_MEASURE if on else MODE_IDLE)
+        if not on:
+            self.video.clear_measurement()
+
+    def _on_measured(self, cm: float) -> None:
+        self.readout.setText(f"{cm:.1f} cm")
+
+    # =============================================================== overlay
+    def _selected_side(self) -> Optional[str]:
+        if self.ov_front.isChecked():
+            return "front"
+        if self.ov_behind.isChecked():
+            return "behind"
+        return None
+
+    def _apply_overlay(self, *_args) -> None:
+        side = self._selected_side()
+        alpha = self.alpha_slider.value() / 100.0
+        self.video.set_overlay(side, self._overlay_color_bgr, alpha)
+        self.config.update("overlay", side=side,
+                           color_bgr=list(self._overlay_color_bgr), alpha=alpha)
+        self.config.save()
+
+    def _pick_overlay_color(self) -> None:
+        b, g, r = self._overlay_color_bgr
+        chosen = QColorDialog.getColor(QColor(r, g, b), self, "Overlay colour")
+        if chosen.isValid():
+            self._overlay_color_bgr = [chosen.blue(), chosen.green(), chosen.red()]
+            self._update_color_swatch()
+            self._apply_overlay()
+
+    def _update_color_swatch(self) -> None:
+        b, g, r = self._overlay_color_bgr
+        self.color_btn.setStyleSheet(
+            f"background-color: rgb({r},{g},{b}); color:#fff; border:1px solid #2b2f38;"
+            "border-radius:8px; padding:8px 14px; font-weight:600;")
+
+    def _flip_overlay_side(self) -> None:
+        ref = self.video.reference()
+        ref.flip_front()
+        self.video.set_reference(ref)
+        self._persist_reference()
+        self._apply_overlay()
+
+    # ================================================================ camera
+    def _on_camera_connect(self, host: str, port: int, protocol: str) -> None:
+        if not host:
+            self._set_status("Enter the camera IP address first.")
+            return
+        from ..hardware.zowiecam import ZowieCamController
+
+        self.camera = ZowieCamController(
+            host, port=port, protocol=protocol,
+            http_base=self.config.get("camera", {}).get("http_base") or None,
+        )
+        self.config.update("camera", host=host, port=port, protocol=protocol)
+        self.config.save()
+        self._set_status(f"ZowieCam controller set for {host} ({protocol}).")
+
+    def _cam_call(self, method: str, value: int) -> None:
+        if self.camera is None:
+            self._set_status("Connect the ZowieCam first.")
+            return
+        try:
+            getattr(self.camera, method)(value)
+        except Exception as exc:  # noqa: BLE001
+            self._set_status(f"Camera command failed: {exc}")
+
+    # ============================================================ stream deck
+    def _connect_streamdeck(self) -> None:
+        from ..hardware.streamdeck import StreamDeckJog
+
+        if self.jog is None:
+            self.jog = StreamDeckJog(self)
+            self.jog.jog.connect(self._step_clip)
+            self.jog.status.connect(self._set_status)
+        self.jog.start()
+
+    # ================================================================ folder
+    def _choose_folder(self) -> None:
+        start = self.config.get("save_folder", "") or os.path.expanduser("~")
+        folder = QFileDialog.getExistingDirectory(self, "Choose save folder", start)
+        if folder:
+            self.config.set("save_folder", folder)
+            self.config.save()
+            self.folder_btn.setText(self._short_path(folder))
+
+    # ================================================================= misc
+    def _short_path(self, path: str) -> str:
+        base = os.path.basename(path.rstrip("/\\")) or path
+        return f"📁 {base}"
+
+    def _set_status(self, msg: str) -> None:
+        self.status_label.setText(msg)
+
+    def closeEvent(self, event) -> None:
+        self._stop_playback()
+        self._stop_capture()
+        if self.jog is not None:
+            self.jog.stop()
+        self.config.save()
+        super().closeEvent(event)

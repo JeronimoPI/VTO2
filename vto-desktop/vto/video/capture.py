@@ -1,0 +1,113 @@
+"""Threaded capture with a continuous pre-roll buffer and record-on-demand.
+
+A QThread continuously pulls frames from the selected source, keeps the most recent
+`pre_seconds` in an in-memory ring buffer, and emits each frame for live display. When
+recording is triggered it snapshots the pre-roll and keeps appending for `post_seconds`,
+then hands the frames off to the clip writer on a worker thread.
+"""
+from __future__ import annotations
+
+import threading
+import time
+from collections import deque
+from typing import Optional
+
+import numpy as np
+from PySide6.QtCore import QThread, Signal
+
+from .recorder import write_clip
+from .sources import create_source
+
+
+class CaptureThread(QThread):
+    frame_ready = Signal(object)        # numpy BGR frame for live display
+    recording_started = Signal()
+    recording_saved = Signal(str)       # output path
+    recording_failed = Signal(str)
+    error = Signal(str)
+    info = Signal(str)
+
+    def __init__(self, source_spec: dict, pre_seconds: float = 3.0,
+                 post_seconds: float = 5.0, parent=None):
+        super().__init__(parent)
+        self.source_spec = source_spec
+        self.pre_seconds = float(pre_seconds)
+        self.post_seconds = float(post_seconds)
+        self.fps = 30.0
+
+        self._buffer: deque = deque()
+        self._lock = threading.Lock()
+        self._running = False
+
+        self._recording = False
+        self._record_until = 0.0
+        self._record_frames: list = []
+        self._output_path: Optional[str] = None
+
+    # ---- lifecycle -----------------------------------------------------------
+    def stop(self) -> None:
+        self._running = False
+
+    def run(self) -> None:
+        try:
+            source = create_source(self.source_spec)
+            source.open()
+        except Exception as exc:  # noqa: BLE001
+            self.error.emit(str(exc))
+            return
+
+        self.fps = source.fps or 30.0
+        self.info.emit(f"Source opened at ~{self.fps:.0f} fps")
+        self._running = True
+        max_pre_frames = max(1, int(self.fps * self.pre_seconds))
+
+        try:
+            while self._running:
+                ok, frame = source.read()
+                if not ok or frame is None:
+                    time.sleep(0.005)
+                    continue
+                now = time.time()
+                with self._lock:
+                    self._buffer.append(frame)
+                    while len(self._buffer) > max_pre_frames:
+                        self._buffer.popleft()
+                    if self._recording:
+                        self._record_frames.append(frame)
+                        if now >= self._record_until:
+                            self._finish_recording()
+                self.frame_ready.emit(frame)
+        except Exception as exc:  # noqa: BLE001
+            self.error.emit(str(exc))
+        finally:
+            source.release()
+
+    # ---- recording -----------------------------------------------------------
+    def start_recording(self, output_path: str) -> None:
+        """Begin a clip: pre-roll from the buffer + post_seconds of new frames."""
+        with self._lock:
+            if self._recording:
+                return
+            self._output_path = output_path
+            self._record_frames = list(self._buffer)  # pre-roll snapshot
+            self._record_until = time.time() + self.post_seconds
+            self._recording = True
+        self.recording_started.emit()
+
+    def _finish_recording(self) -> None:
+        """Called with the lock held; copies state then writes off-thread."""
+        frames = self._record_frames
+        path = self._output_path
+        self._recording = False
+        self._record_frames = []
+        self._output_path = None
+        fps = self.fps
+
+        def _worker():
+            try:
+                write_clip(frames, path, fps)
+                self.recording_saved.emit(path)
+            except Exception as exc:  # noqa: BLE001
+                self.recording_failed.emit(str(exc))
+
+        threading.Thread(target=_worker, daemon=True).start()

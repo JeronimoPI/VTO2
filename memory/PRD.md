@@ -1,0 +1,59 @@
+# PRD — VTO (Video Take-Off)
+
+## Original problem statement
+User initially asked for an app to display a live video feed (HDMI / RTSP / NDI) and
+capture a 10-second recording to play back in slow motion. Clarified to a **native
+cross-platform desktop app** (macOS + Windows), not a web app, and not Avalonia (both
+confirmed out of Emergent's hosted scope). Final approved plan: a **macOS-first** desktop
+app, **VTO — Video Take-Off**, to judge the take-off in long jump / triple jump.
+
+## Delivery model (important)
+- **Source-code generation only.** Emergent does not run/preview/package desktop apps.
+- Built & verified by the user **on macOS**; delivered via **Save to GitHub** (paid plan).
+- In-environment verification limited to: Python syntax compile + headless unit tests of
+  pure logic. GUI, video I/O and hardware (capture/RTSP/NDI/Stream Deck/ZowieCam) are
+  verified by the user on the Mac. GitHub Actions (`macos-latest`) builds the `.dmg`.
+
+## Architecture
+- **Python 3.11 + PySide6 (Qt)** UI, **OpenCV** capture/decode/write, **cyndilib** (NDI),
+  **python-elgato-streamdeck** (jog), VISCA-over-IP/HTTP for ZowieCam.
+- Packaging: **PyInstaller** (`vto.spec`) → `VTO.app`; `build_dmg.sh` → `VTO.dmg`.
+- Code organised so pure logic (`vto/core/`) is Qt/OpenCV/hardware-free and unit-tested.
+- Location: `/app/vto-desktop/` (the `backend/`+`frontend/` template scaffold is unused).
+
+## User personas
+- Athletics coach / official judging long & triple jump at the pit. Local use, no account,
+  no internet needed for core features.
+
+## Core requirements (static)
+- Live video from capture device / RTSP / NDI (selectable in-app).
+- Re-callable 4-point reference: red null line (pts 1–2) + 20 cm scale (pts 3–4).
+- Distance measurement to the null line (cm) with on-image readout.
+- REC = 3 s before + 5 s after (8 s), auto-saved as `PREFIX_###.mp4` to a chosen folder.
+- Review: frame-by-frame, adjustable slow-motion 0.1x–1x, Stream Deck jog scrubbing.
+- Half-plane overlay in front of OR behind the null line (colour+opacity, one at a time).
+- ZowieCam control bar: shutter, gain, exposure, WB, gamma, noise reduction.
+- Local persistent settings (JSON).
+
+## Implemented (2026-11-30) — Phase 1
+- Project skeleton, entry point, dark studio Qt theme.
+- `core/`: geometry, reference model, clip naming, overlay compositing (**29 unit tests pass**).
+- `video/`: pluggable sources (device/RTSP/NDI), threaded capture + 3 s pre-roll ring buffer,
+  record-on-demand, MP4 writer + clip loader.
+- `hardware/`: ZowieCam VISCA/HTTP controller, Stream Deck jog wheel wrapper.
+- `ui/`: video view (reference points, red null line, overlay, measurement, mouse modes),
+  ZowieCam control bar, review transport, main window wiring + local settings.
+- Build/CI: `requirements.txt`, `vto.spec`, `build_dmg.sh`, GitHub Actions macOS workflow,
+  `run_tests.sh`, README with run/build instructions, `.gitignore`.
+
+## Backlog
+- **P0 (user, on Mac):** verify live feed, reference/measure accuracy, record+save, review,
+  overlay; tune ZowieCam opcodes and Stream Deck dial mapping against real hardware.
+- **P1 — Phase 2 Windows:** PyInstaller EXE + Inno Setup installer, Windows NDI runtime,
+  Windows CI workflow, path/permission smoothing.
+- **P2 — Phase 3:** sessions/athletes management, clip browsing, export/sharing, multi-camera.
+
+## Next tasks
+1. User saves to GitHub, clones to Mac, `pip install -r requirements.txt`, `python main.py`.
+2. Verify hardware paths; iterate on ZowieCam / Stream Deck specifics.
+3. Start Phase 2 (Windows packaging) once macOS is validated.
