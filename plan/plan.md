@@ -1,45 +1,47 @@
-# VTO — build voor Intel én Apple Silicon
+# VTO — Apple Silicon-build repareren (verouderde GitHub-runner)
 
-De GitHub-build maakt nu per ongeluk alleen een Apple Silicon-versie, die niet opent op een
-Intel-Mac ("niet ondersteund"). Dit plan past de automatische build aan zodat er twee
-losse versies ontstaan — één voor Intel en één voor Apple Silicon — zodat elke Mac werkt.
+De automatische GitHub-build faalde op de Apple Silicon-versie omdat die een macOS-server
+gebruikte die GitHub op 2 november 2026 heeft uitgezet. Dit plan laat die versie op de
+nieuwe, actieve server bouwen, zodat er weer twee werkende downloads ontstaan.
 
 ## Voor wie
-- De gebruiker (Intel-Mac, macOS Sequoia 15.7.9) en toekomstige gebruikers met een
-  Apple Silicon-Mac (M1/M2/M3/M4).
+- De gebruiker (Intel-Mac) en toekomstige gebruikers met een Apple Silicon-Mac (M1/M2/M3/M4).
+
+## Wat het probleem is
+- In de build-run faalt **"build-macos (macos-14, AppleSilicon)"** met de melding
+  *"The configuration 'macos-14-arm64-us-default' is not supported"*.
+- Reden: GitHub heeft de `macos-14`-server uitgefaseerd; elke taak die hem opvraagt wordt
+  meteen geannuleerd. Dit staat los van jouw account of Mac.
+- De **Intel-versie (macos-13)** bouwt wél correct; daar verandert niets aan.
 
 ## Wat er verandert en wat je krijgt
-- De GitHub-workflow bouwt voortaan **twee** apps naast elkaar:
-  - een **Intel-versie** (werkt op jouw Mac en alle oudere Intel-Macs),
-  - een **Apple Silicon-versie** (werkt op M1/M2/M3/M4-Macs).
-- Na een geslaagde build vind je bij **Artifacts** twee duidelijk benoemde downloads, bijv.
-  `VTO-macOS-Intel` en `VTO-macOS-AppleSilicon`, elk met een `.dmg` erin.
-- De gebruikerservaring in de app zelf verandert niet; alleen welke versie je downloadt.
+- De Apple Silicon-taak gaat voortaan op de **nieuwe `macos-15`-server** (Apple Silicon)
+  draaien in plaats van de uitgezette `macos-14`.
+- Na een geslaagde run staan er bij **Artifacts** opnieuw twee duidelijk benoemde downloads:
+  - **`VTO-macOS-Intel`** (voor jouw Intel-Mac en alle oudere Intel-Macs),
+  - **`VTO-macOS-AppleSilicon`** (voor M1/M2/M3/M4-Macs).
+- Aan de app zelf en aan de Intel-versie verandert niets; alleen de mislukte Apple
+  Silicon-taak wordt hersteld.
 
 ## Hoe je het gebruikt
 1. Zet de aangepaste code op GitHub (**Save to GitHub**).
-2. GitHub → tab **Actions** → de workflow **"Build VTO (macOS)"** draait (automatisch bij
-   een push, of met **Run workflow**).
-3. Wacht tot de run groen is → open de run → bij **Artifacts** staan nu twee downloads.
-4. Jij (Intel) downloadt **`VTO-macOS-Intel`**, pakt uit, opent `VTO.dmg` en sleept VTO naar
+2. GitHub → tab **Actions** → de workflow **"Build VTO (macOS)"** draait (automatisch bij een
+   push, of met **Run workflow**).
+3. Wacht tot de run groen is → open de run → bij **Artifacts** staan twee downloads.
+4. Jij (Intel) neemt **`VTO-macOS-Intel`**, pakt uit, opent de `.dmg` en sleept VTO naar
    Programma's. Een collega met een nieuwere Mac neemt de Apple Silicon-versie.
 
-## Eerste keer openen (belangrijk op jouw Mac)
-De app is **niet ondertekend** (prima voor eigen gebruik). Als macOS klaagt:
-- **Rechtsklik op VTO.app → Open** → in het venster nogmaals **Open**, of
-- in Terminal: `xattr -dr com.apple.quarantine "/Applications/VTO.app"`.
-- Verschijnt er een melding onder **Systeeminstellingen → Privacy & beveiliging**, kies daar
-  **"Toch openen"**.
-Dit is iets anders dan de eerdere "niet ondersteund"-fout: die kwam door de verkeerde
-processor-versie en wordt met dit plan opgelost. De meldingen hierboven gaan enkel over het
-niet-ondertekend zijn.
+## Eerste keer openen (onveranderd)
+De apps zijn **niet ondertekend** (prima voor eigen gebruik). Als macOS klaagt:
+- **Rechtsklik op VTO.app → Open** → nogmaals **Open**, of
+- Terminal: `xattr -dr com.apple.quarantine "/Applications/VTO.app"`, of
+- **Systeeminstellingen → Privacy & beveiliging → "Toch openen"**.
 
 ## Implementatiefasen
 
-### Fase 1 — nu: build voor beide processors
-- De build-workflow maakt zowel een Intel- als een Apple Silicon-app en levert ze als twee
-  aparte, duidelijk benoemde downloads op GitHub.
-- Korte instructies toegevoegd zodat je weet welke versie je nodig hebt.
+### Fase 1 — nu: Apple Silicon-build herstellen
+- De Apple Silicon-taak naar de actieve `macos-15`-server verplaatsen; de Intel-taak blijft
+  op de werkende server staan. Resultaat: twee geslaagde, apart benoemde downloads.
 
 ### Fase 2 — later: Windows
 - Dezelfde app verpakken als Windows-installer (zoals eerder voorzien).
@@ -48,13 +50,11 @@ niet-ondertekend zijn.
 - Sessies/atleten, clips doorbladeren, exporteren/delen, meerdere camera's.
 
 ## Aannames
-- "Niet ondersteund" komt door een arm64-only build op een Intel-Mac; dit wordt opgelost
-  door op aparte Intel- en Apple Silicon-servers te bouwen (geen gecombineerde/universele
-  app, maar twee losse versies — betrouwbaarder met deze videobibliotheken).
-- Elke versie draait **native** (geen Rosetta nodig).
-- De apps blijven **niet-ondertekend**; code signing/notarisatie is alleen nodig voor brede
-  verspreiding en valt buiten dit plan.
-- Draaien vanuit de broncode (`python main.py`) werkte al op Intel; dit plan raakt alleen de
-  kant-en-klare `.dmg`-build.
+- De fout komt volledig door de uitgefaseerde `macos-14`-server, niet door account-rechten
+  of de code; het verplaatsen naar `macos-15` lost de Apple Silicon-build op.
+- De Intel-versie blijft op de huidige, werkende Intel-server gebouwd worden (ongewijzigd).
+- Er worden twee losse versies gemaakt (Intel en Apple Silicon), geen gecombineerde
+  universele app — dit is betrouwbaarder met deze videobibliotheken en zoals eerder afgesproken.
+- Beide versies draaien **native** (geen Rosetta nodig); de apps blijven **niet-ondertekend**.
 - De hardware-paden (capture/RTSP/NDI/Stream Deck/ZowieCam) blijven te verifiëren op de Mac
   zelf; dit plan verandert daar niets aan.

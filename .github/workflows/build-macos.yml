@@ -29,7 +29,7 @@ jobs:
         include:
           - runner: macos-13   # Intel (x86_64)
             arch: Intel
-          - runner: macos-14   # Apple Silicon (arm64)
+          - runner: macos-15   # Apple Silicon (arm64)
             arch: AppleSilicon
     runs-on: ${{ matrix.runner }}
     defaults:
