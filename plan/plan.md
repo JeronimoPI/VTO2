@@ -1,60 +1,76 @@
-# VTO — Apple Silicon-build repareren (verouderde GitHub-runner)
+# VTO — 3 aparte build-workflows (macOS Intel / macOS Apple Silicon / Windows)
 
-De automatische GitHub-build faalde op de Apple Silicon-versie omdat die een macOS-server
-gebruikte die GitHub op 2 november 2026 heeft uitgezet. Dit plan laat die versie op de
-nieuwe, actieve server bouwen, zodat er weer twee werkende downloads ontstaan.
+De huidige gecombineerde macOS-build wordt opgesplitst in drie losstaande GitHub-workflows,
+elk met een eigen downloadbaar installatiebestand. Er komt een Windows-workflow bij die een
+echt installatieprogramma (Setup.exe) maakt.
 
 ## Voor wie
-- De gebruiker (Intel-Mac) en toekomstige gebruikers met een Apple Silicon-Mac (M1/M2/M3/M4).
+- De gebruiker en collega's die VTO installeren op een Intel-Mac, een Apple Silicon-Mac
+  (M1/M2/M3/M4) of een Windows-pc, elk met het juiste, kant-en-klare installatiebestand.
 
-## Wat het probleem is
-- In de build-run faalt **"build-macos (macos-14, AppleSilicon)"** met de melding
-  *"The configuration 'macos-14-arm64-us-default' is not supported"*.
-- Reden: GitHub heeft de `macos-14`-server uitgefaseerd; elke taak die hem opvraagt wordt
-  meteen geannuleerd. Dit staat los van jouw account of Mac.
-- De **Intel-versie (macos-13)** bouwt wél correct; daar verandert niets aan.
+## Core features and experience
+- **Drie afzonderlijke workflows**, elk apart te starten en te volgen in de GitHub-tab
+  **Actions**:
+  1. **VTO — macOS (Intel)** → draait op een Intel-bouwserver → download **`VTO-macOS-Intel`**
+     met `VTO-Intel.dmg`.
+  2. **VTO — macOS (Apple Silicon)** → draait op een Apple Silicon-bouwserver → download
+     **`VTO-macOS-AppleSilicon`** met `VTO-AppleSilicon.dmg`.
+  3. **VTO — Windows** → draait op een Windows-bouwserver → download **`VTO-Windows-Setup`**
+     met **`VTO-Setup.exe`** (een echt installatieprogramma).
+- **Onafhankelijk**: faalt of herbouwt één platform, dan blijven de andere twee ongemoeid.
+  Elke workflow start automatisch bij een push én is los te starten met **Run workflow**.
+- **macOS blijft ondertekend + genotariseerd** (zoals eerder afgesproken): beide Mac-workflows
+  ondertekenen met je Developer ID, notariseren en "stapelen" de app en de `.dmg`, met de
+  juiste Info.plist-/Bonjour-/netwerkinstellingen voor de 'Lokaal netwerk'-toestemming en NDI.
+- **Windows-installatieprogramma**: de Windows-workflow bouwt `VTO.exe` en verpakt die in een
+  **Setup.exe** die VTO in Program Files installeert en een snelkoppeling in het Startmenu
+  plaatst. De app is **niet ondertekend**: bij de eerste start toont Windows SmartScreen een
+  "onbekende uitgever"-melding die je wegklikt via **Meer informatie → Toch uitvoeren**.
 
-## Wat er verandert en wat je krijgt
-- De Apple Silicon-taak gaat voortaan op de **nieuwe `macos-15`-server** (Apple Silicon)
-  draaien in plaats van de uitgezette `macos-14`.
-- Na een geslaagde run staan er bij **Artifacts** opnieuw twee duidelijk benoemde downloads:
-  - **`VTO-macOS-Intel`** (voor jouw Intel-Mac en alle oudere Intel-Macs),
-  - **`VTO-macOS-AppleSilicon`** (voor M1/M2/M3/M4-Macs).
-- Aan de app zelf en aan de Intel-versie verandert niets; alleen de mislukte Apple
-  Silicon-taak wordt hersteld.
+## User flow
+1. **Save to GitHub** → in de tab **Actions** zie je nu drie workflows.
+2. Elke workflow bouwt zijn eigen installatiebestand; wacht tot de gewenste groen is.
+3. Open de run → bij **Artifacts** staat het bijbehorende bestand:
+   - Intel-Mac → `VTO-macOS-Intel` (`.dmg`)
+   - Apple Silicon-Mac → `VTO-macOS-AppleSilicon` (`.dmg`)
+   - Windows-pc → `VTO-Windows-Setup` (`VTO-Setup.exe`)
+4. **macOS**: open de `.dmg`, sleep VTO naar Programma's; bij eerste NDI-gebruik "Sta toe" voor
+   lokaal netwerk. **Windows**: dubbelklik `VTO-Setup.exe`, doorloop de installatie, start VTO.
 
-## Hoe je het gebruikt
-1. Zet de aangepaste code op GitHub (**Save to GitHub**).
-2. GitHub → tab **Actions** → de workflow **"Build VTO (macOS)"** draait (automatisch bij een
-   push, of met **Run workflow**).
-3. Wacht tot de run groen is → open de run → bij **Artifacts** staan twee downloads.
-4. Jij (Intel) neemt **`VTO-macOS-Intel`**, pakt uit, opent de `.dmg` en sleept VTO naar
-   Programma's. Een collega met een nieuwere Mac neemt de Apple Silicon-versie.
-
-## Eerste keer openen (onveranderd)
-De apps zijn **niet ondertekend** (prima voor eigen gebruik). Als macOS klaagt:
-- **Rechtsklik op VTO.app → Open** → nogmaals **Open**, of
-- Terminal: `xattr -dr com.apple.quarantine "/Applications/VTO.app"`, of
-- **Systeeminstellingen → Privacy & beveiliging → "Toch openen"**.
+## UI/UX feel
+- De app zelf verandert niet. Dit gaat over hoe de installatiebestanden worden gemaakt en
+  aangeboden. Op Windows is er voortaan een vertrouwde installatiewizard in plaats van losse
+  bestanden.
 
 ## Implementatiefasen
 
-### Fase 1 — nu: Apple Silicon-build herstellen
-- De Apple Silicon-taak naar de actieve `macos-15`-server verplaatsen; de Intel-taak blijft
-  op de werkende server staan. Resultaat: twee geslaagde, apart benoemde downloads.
+### Fase 1 — nu: drie workflows + installatiebestanden
+- De gecombineerde macOS-workflow vervangen door twee losse Mac-workflows (Intel en Apple
+  Silicon, elk met ondertekening + notarisatie zoals afgesproken) en een nieuwe Windows-workflow
+  die een Setup.exe-installatieprogramma maakt. De bestaande logica-tests blijven in elke
+  workflow als controle vooraf.
 
-### Fase 2 — later: Windows
-- Dezelfde app verpakken als Windows-installer (zoals eerder voorzien).
+### Fase 2 — later: Windows-ondertekening
+- De Windows-app ondertekenen met een code-signing certificaat zodra je dat hebt, zodat de
+  SmartScreen-waarschuwing verdwijnt.
 
 ### Fase 3 — later: uitbreidingen
 - Sessies/atleten, clips doorbladeren, exporteren/delen, meerdere camera's.
 
-## Aannames
-- De fout komt volledig door de uitgefaseerde `macos-14`-server, niet door account-rechten
-  of de code; het verplaatsen naar `macos-15` lost de Apple Silicon-build op.
-- De Intel-versie blijft op de huidige, werkende Intel-server gebouwd worden (ongewijzigd).
-- Er worden twee losse versies gemaakt (Intel en Apple Silicon), geen gecombineerde
-  universele app — dit is betrouwbaarder met deze videobibliotheken en zoals eerder afgesproken.
-- Beide versies draaien **native** (geen Rosetta nodig); de apps blijven **niet-ondertekend**.
-- De hardware-paden (capture/RTSP/NDI/Stream Deck/ZowieCam) blijven te verifiëren op de Mac
-  zelf; dit plan verandert daar niets aan.
+## Assumptions
+- "MacOs AMD" = de Apple Silicon-versie (arm64). Macs hebben geen AMD-processor; er komen dus
+  drie bestanden: Intel-Mac, Apple Silicon-Mac en Windows.
+- De drie workflows worden drie aparte bestanden onder de GitHub-workflowmap; de huidige
+  gecombineerde macOS-workflow wordt daardoor vervangen.
+- De macOS-ondertekening + notarisatie uit het vorige akkoord blijft van kracht en wordt in
+  beide Mac-workflows toegepast; de bijbehorende Apple Developer-secrets stel jij in GitHub in.
+  Zolang die er niet zijn, leveren de Mac-workflows — zoals nu — een niet-ondertekende app.
+- Het Windows-installatieprogramma wordt gemaakt met een standaard installer-bouwer op de
+  Windows-bouwserver; de app is voorlopig **niet ondertekend** (SmartScreen-melding bij eerste
+  start, weg te klikken).
+- NDI op Windows vereist de NDI-runtime (meegeleverd bij de app of via NDI Tools op de pc),
+  net als op macOS; de gebruiker moet de NDI-licentievoorwaarden naleven.
+- De drie workflows draaien op push en zijn los handmatig te starten (**Run workflow**); elk
+  faalt of slaagt onafhankelijk van de andere.
+- Aan de app-functionaliteit zelf verandert niets; alleen de build/verpakking en de verdeling
+  over drie workflows worden aangepast.
