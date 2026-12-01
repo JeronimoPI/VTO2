@@ -100,7 +100,7 @@ via **Run workflow**, and each succeeds or fails independently of the others.
 
 | Workflow (Actions tab) | Runner | Artifact | File |
 |------------------------|--------|----------|------|
-| **VTO — macOS (Intel)** | `macos-13` | `VTO-macOS-Intel` | `VTO-Intel.dmg` |
+| **VTO — macOS (Intel)** | `macos-15-intel` | `VTO-macOS-Intel` | `VTO-Intel.dmg` |
 | **VTO — macOS (Apple Silicon)** | `macos-15` | `VTO-macOS-AppleSilicon` | `VTO-AppleSilicon.dmg` |
 | **VTO — Windows** | `windows-latest` | `VTO-Windows-Setup` | `VTO-Setup.exe` (installer) |
 
@@ -172,7 +172,12 @@ vto-desktop/
   opcode and prefers HTTP.
 - **Stream Deck**: dial turns map to frame scrubbing. On a deck without dials, the first two
   keys act as step back / forward. See `vto/hardware/streamdeck.py`.
-- **NDI**: distributing the NDI runtime is subject to NewTek/NDI licensing.
+- **NDI**: on launch VTO scans the local network for NDI sources and lists them in the
+  SOURCE picker (press **Vernieuwen** to rescan). This scan triggers the macOS
+  **Local Network** permission prompt on first run — choose **Allow**. You can later toggle it
+  under **System Settings → Privacy & Security → Local Network → VTO**; if it is off, VTO shows
+  a hint pointing there. RTSP and the ZowieCam address can always be entered manually.
+  Distributing the NDI runtime is subject to NewTek/NDI licensing.
 
 ## Roadmap
 - **Phase 2 — Windows signing**: code-sign `VTO-Setup.exe` to remove the SmartScreen warning.

@@ -63,7 +63,14 @@ if sys.platform == "darwin":
         bundle_identifier="com.vto.videotakeoff",
         info_plist={
             "NSCameraUsageDescription": "VTO needs the camera / capture device to show the live feed.",
-            "NSLocalNetworkUsageDescription": "VTO connects to RTSP, NDI and the ZowieCam on your local network.",
+            "NSLocalNetworkUsageDescription": "VTO finds and connects to NDI cameras, RTSP streams and the ZowieCam on your local network.",
+            # Declaring the Bonjour service types makes macOS show the
+            # 'Local Network' permission prompt and lists VTO under
+            # System Settings > Privacy & Security > Local Network.
+            "NSBonjourServices": [
+                "_ndi._tcp",
+                "_ndi._udp",
+            ],
             "NSHighResolutionCapable": True,
             "LSMinimumSystemVersion": "12.0",
         },

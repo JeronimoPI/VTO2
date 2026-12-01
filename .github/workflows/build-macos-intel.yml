@@ -23,7 +23,7 @@ jobs:
 
   build:
     needs: test
-    runs-on: macos-13          # Intel (x86_64) native runner
+    runs-on: macos-15-intel    # Intel (x86_64) native runner (macos-13 retired by GitHub)
     defaults:
       run:
         working-directory: vto-desktop
@@ -43,7 +43,7 @@ jobs:
           python-version: "3.11"
       - name: Show build architecture
         run: |
-          echo "Runner: macos-13 -> Intel"
+          echo "Runner: macos-15-intel -> Intel"
           python -c "import platform; print('python arch:', platform.machine())"
       - name: Install dependencies
         run: |

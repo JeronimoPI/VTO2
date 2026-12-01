@@ -5,10 +5,11 @@ ZowieCam control bar together, and persists settings locally.
 from __future__ import annotations
 
 import os
+import sys
 from typing import List, Optional
 
 import numpy as np
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QAction, QColor
 from PySide6.QtWidgets import (
     QButtonGroup,
@@ -39,6 +40,23 @@ from .style import APP_QSS
 from .video_view import MODE_IDLE, MODE_MEASURE, VideoView
 
 
+class _NdiScanThread(QThread):
+    """Runs the NDI discovery off the UI thread. The scan attempt is also what
+    triggers the macOS 'Local Network' permission prompt on first launch."""
+
+    finished_scan = Signal(bool, list)  # (runtime_ok, names)
+
+    def __init__(self, timeout: float = 2.5, parent=None):
+        super().__init__(parent)
+        self._timeout = timeout
+
+    def run(self) -> None:
+        from ..video.sources import probe_ndi
+
+        runtime_ok, names = probe_ndi(self._timeout)
+        self.finished_scan.emit(runtime_ok, list(names))
+
+
 class MainWindow(QMainWindow):
     def __init__(self, config: Optional[Config] = None):
         super().__init__()
@@ -49,6 +67,9 @@ class MainWindow(QMainWindow):
         self.config = config or Config()
         self.capture: Optional[CaptureThread] = None
         self.jog = None
+        self._ndi_scan: Optional[_NdiScanThread] = None
+        self._ndi_started = False
+        self._ndi_permission_warned = False
 
         self._review_mode = False
         self._clip_frames: List[np.ndarray] = []
@@ -136,7 +157,8 @@ class MainWindow(QMainWindow):
         self.ndi_combo = QComboBox()
         self.ndi_combo.setMinimumWidth(260)
         lay.addWidget(self.ndi_combo)
-        self.ndi_refresh = QPushButton("Find NDI")
+        self.ndi_refresh = QPushButton("Vernieuwen")
+        self.ndi_refresh.setToolTip("Opnieuw op het lokale netwerk naar NDI-bronnen zoeken.")
         self.ndi_refresh.clicked.connect(self._refresh_ndi)
         lay.addWidget(self.ndi_refresh)
 
@@ -328,19 +350,74 @@ class MainWindow(QMainWindow):
             return {"type": "device", "index": self.device_index.value()}
         if idx == 1:
             return {"type": "rtsp", "url": self.rtsp_url.text().strip()}
-        return {"type": "ndi", "name": self.ndi_combo.currentText().strip()}
+        return {"type": "ndi", "name": self._selected_ndi_name()}
+
+    _NDI_PLACEHOLDERS = {"Zoeken naar NDI-bronnen…", "Geen NDI-bronnen gevonden"}
+
+    def _selected_ndi_name(self) -> str:
+        name = self.ndi_combo.currentText().strip()
+        return "" if name in self._NDI_PLACEHOLDERS else name
 
     def _refresh_ndi(self) -> None:
-        from ..video.sources import list_ndi_sources
+        self._start_ndi_scan()
 
-        self._set_status("Searching for NDI sources…")
-        names = list_ndi_sources(2.5)
+    def _start_ndi_scan(self) -> None:
+        """Kick off a background NDI discovery. On first launch this scan is what
+        makes macOS show the 'Local Network' permission prompt."""
+        if self._ndi_scan is not None and self._ndi_scan.isRunning():
+            return
+        self._remembered_ndi = self.ndi_combo.currentText().strip()
         self.ndi_combo.clear()
+        self.ndi_combo.addItem("Zoeken naar NDI-bronnen…")
+        self.ndi_combo.setEnabled(False)
+        self.ndi_refresh.setEnabled(False)
+        self._set_status("Zoeken naar NDI-bronnen op het lokale netwerk…")
+
+        self._ndi_scan = _NdiScanThread(2.5, self)
+        self._ndi_scan.finished_scan.connect(self._on_ndi_found)
+        self._ndi_scan.start()
+
+    def _on_ndi_found(self, runtime_ok: bool, names: list) -> None:
+        self.ndi_refresh.setEnabled(True)
+        self.ndi_combo.setEnabled(True)
+        self.ndi_combo.clear()
+
+        # Keep any previously remembered / stored NDI name available.
+        remembered = getattr(self, "_remembered_ndi", "") or self.config.get("source", {}).get("ndi_name", "")
+
         if names:
             self.ndi_combo.addItems(names)
-            self._set_status(f"Found {len(names)} NDI source(s).")
-        else:
-            self._set_status("No NDI sources found (check the NDI runtime and network).")
+            if remembered and remembered not in names:
+                self.ndi_combo.addItem(remembered)
+            self._set_status(f"{len(names)} NDI-bron(nen) gevonden.")
+            return
+
+        # No sources found.
+        self.ndi_combo.addItem("Geen NDI-bronnen gevonden")
+        if remembered:
+            self.ndi_combo.addItem(remembered)
+
+        if not runtime_ok:
+            self._set_status("NDI-runtime niet gevonden — installeer NDI Tools/runtime op deze Mac.")
+            return
+
+        self._set_status("Geen NDI-bronnen gevonden.")
+        self._maybe_warn_local_network()
+
+    def _maybe_warn_local_network(self) -> None:
+        """On macOS, guide the user to the Local Network permission when a scan
+        finds nothing (the usual cause when NDI cameras are expected)."""
+        if self._ndi_permission_warned or sys.platform != "darwin":
+            return
+        self._ndi_permission_warned = True
+        QMessageBox.information(
+            self,
+            "Lokaal netwerk",
+            "Er zijn geen NDI-bronnen gevonden.\n\n"
+            "Verwacht je wel camera's op het netwerk, zet dan de toegang aan via:\n"
+            "Systeeminstellingen → Privacy en beveiliging → Lokaal netwerk → VTO.\n\n"
+            "RTSP-streams en het ZowieCam-adres kun je altijd handmatig invoeren.",
+        )
 
     def _toggle_capture(self) -> None:
         if self.capture is not None:
@@ -351,7 +428,7 @@ class MainWindow(QMainWindow):
             "type": spec.get("type"),
             "index": self.device_index.value(),
             "url": self.rtsp_url.text().strip(),
-            "ndi_name": self.ndi_combo.currentText().strip(),
+            "ndi_name": self._selected_ndi_name(),
         })
         self.config.save()
 
@@ -598,10 +675,20 @@ class MainWindow(QMainWindow):
     def _set_status(self, msg: str) -> None:
         self.status_label.setText(msg)
 
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        # Run the NDI discovery shortly after the window is first shown. This both
+        # fills the NDI list and triggers the macOS 'Local Network' permission prompt.
+        if not self._ndi_started:
+            self._ndi_started = True
+            QTimer.singleShot(300, self._start_ndi_scan)
+
     def closeEvent(self, event) -> None:
         self._stop_playback()
         self._stop_capture()
         if self.jog is not None:
             self.jog.stop()
+        if self._ndi_scan is not None and self._ndi_scan.isRunning():
+            self._ndi_scan.wait(3000)
         self.config.save()
         super().closeEvent(event)

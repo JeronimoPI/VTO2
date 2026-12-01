@@ -84,19 +84,35 @@ class RTSPSource(VideoSource):
 
 def list_ndi_sources(timeout: float = 2.0) -> List[str]:
     """Discover NDI source names on the local network. Empty list if none/unavailable."""
+    return probe_ndi(timeout)[1]
+
+
+def probe_ndi(timeout: float = 2.0) -> Tuple[bool, List[str]]:
+    """Discover NDI sources and report whether the NDI runtime is usable.
+
+    Returns (runtime_ok, names).
+      * runtime_ok is False when cyndilib / the NDI runtime cannot be loaded at all
+        (then the app should tell the user to install the NDI runtime).
+      * runtime_ok True with an empty list means the scan ran but found nothing -
+        either there is genuinely no NDI on the network, or macOS 'Local Network'
+        permission is still off. The scan attempt itself is what triggers the macOS
+        'Local Network' permission prompt on first run.
+    """
     try:
         from cyndilib.finder import Finder  # lazy
     except Exception:
-        return []
+        return False, []
     try:
         finder = Finder()
         finder.open()
         finder.wait_for_sources(timeout)
         names = list(finder.get_source_names())
         finder.close()
-        return names
+        return True, names
     except Exception:
-        return []
+        # Runtime loaded but the scan errored (e.g. permission/network): treat as
+        # usable runtime with no results so the UI shows the permission hint.
+        return True, []
 
 
 class NDISource(VideoSource):
