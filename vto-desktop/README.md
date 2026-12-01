@@ -92,21 +92,42 @@ The build is **unsigned** (fine for personal use). First launch: right-click **V
 or `xattr -dr com.apple.quarantine "/Applications/VTO.app"`. Code signing / notarization is
 only needed for wider distribution.
 
-### In the cloud (no Mac needed to build)
-Push this repo to GitHub. The workflow `.github/workflows/build-macos.yml` (in the **repo
-root**) runs the tests and builds **two native versions in parallel**:
+### In the cloud (no Mac or PC needed to build)
+Push this repo to GitHub. There are **three separate workflows** under `.github/workflows/`
+(in the **repo root**), one per platform. Each runs the logic tests first, then builds and
+uploads its own installer. Each starts automatically on push and can also be started manually
+via **Run workflow**, and each succeeds or fails independently of the others.
 
-| Mac | Runner | Artifact |
-|-----|--------|----------|
-| **Intel** (older Macs) | `macos-13` | `VTO-macOS-Intel` → `VTO-Intel.dmg` |
-| **Apple Silicon** (M1/M2/M3/M4) | `macos-14` | `VTO-macOS-AppleSilicon` → `VTO-AppleSilicon.dmg` |
+| Workflow (Actions tab) | Runner | Artifact | File |
+|------------------------|--------|----------|------|
+| **VTO — macOS (Intel)** | `macos-13` | `VTO-macOS-Intel` | `VTO-Intel.dmg` |
+| **VTO — macOS (Apple Silicon)** | `macos-15` | `VTO-macOS-AppleSilicon` | `VTO-AppleSilicon.dmg` |
+| **VTO — Windows** | `windows-latest` | `VTO-Windows-Setup` | `VTO-Setup.exe` (installer) |
 
-Open the workflow run's **Artifacts** and download the one matching your Mac. Each runs
-**natively** (no Rosetta). The two are built on separate Intel / Apple Silicon runners rather
-than as one universal binary, which is more reliable with these video libraries.
+Open the run of the workflow for your platform, and download the artifact from **Artifacts**:
 
-> If an app shows "not supported", you downloaded the wrong architecture — grab the other one.
+- **Intel Mac** → `VTO-macOS-Intel` → open `VTO-Intel.dmg`, drag VTO to Applications.
+- **Apple Silicon Mac** (M1/M2/M3/M4) → `VTO-macOS-AppleSilicon` → open `.dmg`, drag to Applications.
+- **Windows PC** → `VTO-Windows-Setup` → double-click `VTO-Setup.exe`, follow the wizard.
+
+Both Mac versions run **natively** (no Rosetta). They are built on separate Intel / Apple
+Silicon runners rather than as one universal binary, which is more reliable with these video
+libraries.
+
+> If a Mac app shows "not supported", you downloaded the wrong architecture — grab the other one.
 > (The unsigned-app warning is different; see "First launch" above.)
+
+#### macOS signing / notarization (optional)
+The Mac workflows ship an **unsigned** app by default. If you add these GitHub Actions secrets,
+both Mac builds will automatically sign, notarize and staple the `.dmg` (via
+`sign_and_notarize.sh`) so macOS opens it without the right-click step:
+`MACOS_CERT_P12`, `MACOS_CERT_PASSWORD`, `MACOS_SIGN_IDENTITY`, `AC_APPLE_ID`, `AC_PASSWORD`,
+`AC_TEAM_ID`.
+
+#### Windows installer
+`VTO-Setup.exe` is built with **Inno Setup** (`installer/vto.iss`) and installs VTO into
+Program Files with a Start-menu shortcut. The Windows app is **not signed yet**, so on first
+launch SmartScreen shows an "unknown publisher" prompt — click **More info → Run anyway**.
 
 ---
 
@@ -129,8 +150,10 @@ vto-desktop/
 ├── requirements.txt
 ├── vto.spec                    # PyInstaller spec (.app / .exe)
 ├── build_dmg.sh                # macOS .app + .dmg build
+├── sign_and_notarize.sh        # optional macOS signing/notarization (CI)
+├── installer/vto.iss           # Inno Setup script -> VTO-Setup.exe (Windows)
 ├── run_tests.sh
-├── .github/workflows/build-macos.yml
+├── (repo root) .github/workflows/  # build-macos-intel.yml, build-macos-apple-silicon.yml, build-windows.yml
 └── vto/
     ├── config.py               # local JSON settings
     ├── core/                   # pure logic (tested): geometry, reference, naming, overlay
@@ -152,6 +175,5 @@ vto-desktop/
 - **NDI**: distributing the NDI runtime is subject to NewTek/NDI licensing.
 
 ## Roadmap
-- **Phase 2 — Windows**: PyInstaller EXE + Inno Setup installer, Windows NDI runtime, Windows
-  CI workflow.
+- **Phase 2 — Windows signing**: code-sign `VTO-Setup.exe` to remove the SmartScreen warning.
 - **Phase 3**: sessions/athletes, clip browsing, export/sharing, multi-camera.

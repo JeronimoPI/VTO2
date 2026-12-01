@@ -1,4 +1,4 @@
-name: Build VTO (macOS)
+name: VTO — macOS (Intel)
 
 on:
   push:
@@ -21,20 +21,21 @@ jobs:
       - name: Run headless logic tests
         run: python -m unittest discover -s tests -v
 
-  build-macos:
+  build:
     needs: test
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: macos-13   # Intel (x86_64)
-            arch: Intel
-          - runner: macos-15   # Apple Silicon (arm64)
-            arch: AppleSilicon
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-13          # Intel (x86_64) native runner
     defaults:
       run:
         working-directory: vto-desktop
+    env:
+      APP_NAME: VTO
+      ARCH: Intel
+      MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+      MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+      MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+      AC_APPLE_ID: ${{ secrets.AC_APPLE_ID }}
+      AC_PASSWORD: ${{ secrets.AC_PASSWORD }}
+      AC_TEAM_ID: ${{ secrets.AC_TEAM_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -42,7 +43,7 @@ jobs:
           python-version: "3.11"
       - name: Show build architecture
         run: |
-          echo "Runner: ${{ matrix.runner }}  ->  ${{ matrix.arch }}"
+          echo "Runner: macos-13 -> Intel"
           python -c "import platform; print('python arch:', platform.machine())"
       - name: Install dependencies
         run: |
@@ -55,11 +56,19 @@ jobs:
         run: |
           chmod +x build_dmg.sh
           ./build_dmg.sh
+
+      # ---- Optional signing + notarization (runs only if the secrets exist) ----
+      - name: Sign, notarize and staple (optional)
+        if: ${{ env.MACOS_CERT_P12 != '' }}
+        run: |
+          chmod +x sign_and_notarize.sh
+          ./sign_and_notarize.sh
+
       - name: Rename DMG with architecture
-        run: mv VTO.dmg "VTO-${{ matrix.arch }}.dmg"
+        run: mv "${APP_NAME}.dmg" "${APP_NAME}-${ARCH}.dmg"
       - name: Upload DMG artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VTO-macOS-${{ matrix.arch }}
-          path: vto-desktop/VTO-${{ matrix.arch }}.dmg
+          name: VTO-macOS-Intel
+          path: vto-desktop/VTO-Intel.dmg
           if-no-files-found: error
