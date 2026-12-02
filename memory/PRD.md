@@ -57,3 +57,10 @@ app, **VTO — Video Take-Off**, to judge the take-off in long jump / triple jum
 1. User saves to GitHub, clones to Mac, `pip install -r requirements.txt`, `python main.py`.
 2. Verify hardware paths; iterate on ZowieCam / Stream Deck specifics.
 3. Start Phase 2 (Windows packaging) once macOS is validated.
+
+## Update — Network settings, 20 cm calibration fix, zoom (Dec 2026)
+- New "Netwerk & bron" settings dialog (vto/ui/settings_dialog.py): network adapter list (psutil, vto/system/network.py, default "Automatisch"), source type, device, RTSP, NDI list + Vernieuwen. Main bar: active source, Instellingen, Start/Stop.
+- Calibration fixed: points 1-2 = null line (plank), 3-4 = take-off board 20 cm in front; scale = 20 cm / perpendicular gap (geometry.cm_per_pixel_from_gap). Board reads 20 cm, null 0 cm.
+- Zoom in VideoView (live + review): Ctrl+wheel at cursor, Ctrl+drag box, drag pan, double-click reset, max 8x; lines follow. Plain wheel = frame step in review.
+- Verified: 32 logic tests pass, offscreen smoke test of MainWindow/zoom/calibration OK. Not verified on real Mac/hardware.
+- Backlog: NIC-bound NDI discovery (adapter currently stored only), ZowieCam auto-discovery, Windows network handling, sessions/export/multi-cam.

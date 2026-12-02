@@ -17,6 +17,7 @@ CONFIG_FILE_NAME = "settings.json"
 
 DEFAULTS: dict = {
     "source": {"type": "device", "index": 0, "url": "", "ndi_name": ""},
+    "network_adapter": "",
     "camera": {"host": "", "port": 52381, "protocol": "visca-udp", "http_base": ""},
     "save_folder": "",
     "name_prefix": "VTO_sprong",

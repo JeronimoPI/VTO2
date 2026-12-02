@@ -12,7 +12,7 @@ from typing import Dict, Optional, Tuple
 from .geometry import (
     Line,
     Point,
-    cm_per_pixel,
+    cm_per_pixel_from_gap,
     line_through,
 )
 
@@ -20,7 +20,13 @@ DEFAULT_REF_CM = 20.0
 
 
 class Reference:
-    """Holds up to four named reference points and derives the line and scale."""
+    """Holds up to four named reference points and derives the line and scale.
+
+    Points 1 & 2 are the outer ends of the null line (take-off line / plank, ~1.20 m).
+    Points 3 & 4 are the outer ends of the take-off board, which sits DEFAULT_REF_CM
+    (20 cm) in front of the null line. The perpendicular gap between the null line and
+    the board line therefore represents 20 cm and gives the image scale.
+    """
 
     def __init__(self, ref_cm: float = DEFAULT_REF_CM, front_positive: bool = True):
         self.points: Dict[int, Point] = {}
@@ -64,9 +70,10 @@ class Reference:
         return line_through(self.points[1], self.points[2])
 
     def scale_cm_per_px(self) -> Optional[float]:
-        if not self.has_scale():
+        line = self.null_line()
+        if line is None or not self.has_scale():
             return None
-        return cm_per_pixel(self.points[3], self.points[4], self.ref_cm)
+        return cm_per_pixel_from_gap(line, self.points[3], self.points[4], self.ref_cm)
 
     # ---- (de)serialisation ---------------------------------------------------
     def to_dict(self) -> dict:

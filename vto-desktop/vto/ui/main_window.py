@@ -14,7 +14,6 @@ from PySide6.QtGui import QAction, QColor
 from PySide6.QtWidgets import (
     QButtonGroup,
     QColorDialog,
-    QComboBox,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -25,7 +24,6 @@ from PySide6.QtWidgets import (
     QPushButton,
     QRadioButton,
     QSlider,
-    QSpinBox,
     QVBoxLayout,
     QWidget,
 )
@@ -36,6 +34,7 @@ from ..video.capture import CaptureThread
 from ..video.recorder import load_clip_frames
 from .control_bar import ZowieCamBar
 from .review_controls import ReviewControls
+from .settings_dialog import SettingsDialog
 from .style import APP_QSS
 from .video_view import MODE_IDLE, MODE_MEASURE, VideoView
 
@@ -111,6 +110,7 @@ class MainWindow(QMainWindow):
         self.video.reference_complete.connect(self._persist_reference)
         self.video.measured.connect(self._on_measured)
         self.video.status.connect(self._set_status)
+        self.video.step_requested.connect(self._on_scroll_step)
         layout.addWidget(self.video, 1)
 
         layout.addWidget(self._build_controls())
@@ -138,29 +138,26 @@ class MainWindow(QMainWindow):
         title.setObjectName("SectionTitle")
         lay.addWidget(title)
 
-        self.source_type = QComboBox()
-        self.source_type.addItems(["Capture Device", "RTSP Stream", "NDI (HX)"])
-        self.source_type.setFixedWidth(150)
+        self.active_source_label = QLabel("—")
+        self.active_source_label.setObjectName("Readout")
+        self.active_source_label.setMinimumWidth(240)
+        lay.addWidget(self.active_source_label)
+
+        # The source + network controls now live in the settings window.
+        self.settings = SettingsDialog(self)
+        self.source_type = self.settings.source_type
+        self.device_index = self.settings.device_index
+        self.rtsp_url = self.settings.rtsp_url
+        self.ndi_combo = self.settings.ndi_combo
+        self.ndi_refresh = self.settings.ndi_refresh
+        self.settings.refresh_ndi.connect(self._refresh_ndi)
+        self.settings.source_changed.connect(self._update_active_source_label)
         self.source_type.currentIndexChanged.connect(self._on_source_type_changed)
-        lay.addWidget(self.source_type)
 
-        self.device_index = QSpinBox()
-        self.device_index.setRange(0, 15)
-        self.device_index.setPrefix("Camera #")
-        lay.addWidget(self.device_index)
-
-        self.rtsp_url = QLineEdit()
-        self.rtsp_url.setPlaceholderText("rtsp://user:pass@host:554/stream")
-        self.rtsp_url.setMinimumWidth(320)
-        lay.addWidget(self.rtsp_url)
-
-        self.ndi_combo = QComboBox()
-        self.ndi_combo.setMinimumWidth(260)
-        lay.addWidget(self.ndi_combo)
-        self.ndi_refresh = QPushButton("Vernieuwen")
-        self.ndi_refresh.setToolTip("Opnieuw op het lokale netwerk naar NDI-bronnen zoeken.")
-        self.ndi_refresh.clicked.connect(self._refresh_ndi)
-        lay.addWidget(self.ndi_refresh)
+        self.settings_btn = QPushButton("Instellingen")
+        self.settings_btn.setToolTip("Netwerkkaart en videobron kiezen.")
+        self.settings_btn.clicked.connect(self._open_settings)
+        lay.addWidget(self.settings_btn)
 
         lay.addStretch(1)
         self.start_btn = QPushButton("Start")
@@ -169,6 +166,23 @@ class MainWindow(QMainWindow):
 
         self._on_source_type_changed(0)
         return bar
+
+    def _open_settings(self) -> None:
+        self.settings.show()
+        self.settings.raise_()
+        self.settings.activateWindow()
+
+    def _update_active_source_label(self) -> None:
+        idx = self.source_type.currentIndex()
+        if idx == 0:
+            txt = f"Capture #{self.device_index.value()}"
+        elif idx == 1:
+            url = self.rtsp_url.text().strip()
+            txt = f"RTSP: {url}" if url else "RTSP: (geen adres)"
+        else:
+            name = self._selected_ndi_name()
+            txt = f"NDI: {name}" if name else "NDI: (geen bron gekozen)"
+        self.active_source_label.setText(txt)
 
     def _build_controls(self) -> QFrame:
         panel = QFrame()
@@ -308,6 +322,12 @@ class MainWindow(QMainWindow):
         if src.get("ndi_name"):
             self.ndi_combo.addItem(src["ndi_name"])
 
+        adapter = self.config.get("network_adapter", "")
+        if adapter:
+            i = self.settings.net_combo.findData(adapter)
+            if i >= 0:
+                self.settings.net_combo.setCurrentIndex(i)
+
         ref = Reference.from_dict(self.config.get("reference"))
         self.video.set_reference(ref)
 
@@ -327,6 +347,7 @@ class MainWindow(QMainWindow):
         else:
             self.ov_none.setChecked(True)
         self._apply_overlay()
+        self._update_active_source_label()
 
     def _persist_reference(self) -> None:
         self.config.set("reference", self.video.reference().to_dict())
@@ -339,10 +360,9 @@ class MainWindow(QMainWindow):
 
     # ================================================================ sources
     def _on_source_type_changed(self, idx: int) -> None:
-        self.device_index.setVisible(idx == 0)
-        self.rtsp_url.setVisible(idx == 1)
-        self.ndi_combo.setVisible(idx == 2)
-        self.ndi_refresh.setVisible(idx == 2)
+        # Widget visibility is handled by the settings dialog; here we only refresh
+        # the compact active-source label on the main screen.
+        self._update_active_source_label()
 
     def _current_source_spec(self) -> dict:
         idx = self.source_type.currentIndex()
@@ -430,7 +450,10 @@ class MainWindow(QMainWindow):
             "url": self.rtsp_url.text().strip(),
             "ndi_name": self._selected_ndi_name(),
         })
+        self.config.set("network_adapter", self.settings.selected_adapter())
         self.config.save()
+        self._update_active_source_label()
+        self.video.reset_view()
 
         self.capture = CaptureThread(
             spec,
@@ -499,6 +522,7 @@ class MainWindow(QMainWindow):
         self._clip_frames = frames
         self._clip_fps = fps
         self._clip_index = 0
+        self.video.reset_view()
         self.review.set_total_frames(len(frames))
         self.review.set_current_frame(0)
         self.mode_btn.setEnabled(True)
@@ -527,6 +551,11 @@ class MainWindow(QMainWindow):
             return
         self._stop_playback()
         self._show_clip_frame(self._clip_index + delta)
+
+    def _on_scroll_step(self, delta: int) -> None:
+        # Mouse wheel without modifiers: frame-by-frame, review only.
+        if self._review_mode and self._clip_frames:
+            self._step_clip(delta)
 
     def _seek_clip(self, idx: int) -> None:
         if self._clip_frames:

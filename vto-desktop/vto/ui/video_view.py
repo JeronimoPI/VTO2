@@ -30,6 +30,10 @@ class VideoView(QWidget):
     reference_complete = Signal()
     measured = Signal(float)              # distance in cm
     status = Signal(str)
+    step_requested = Signal(int)          # wheel (no modifier): -1 back / +1 forward
+
+    MIN_ZOOM = 1.0
+    MAX_ZOOM = 8.0
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -48,10 +52,22 @@ class VideoView(QWidget):
 
         # Mapping from source pixels to widget coordinates, set every paint.
         self._scale = 1.0
-        self._off_x = 0.0
-        self._off_y = 0.0
+        self._base_scale = 1.0
         self._src_w = 0
         self._src_h = 0
+        self._w = 1
+        self._h = 1
+
+        # View transform (pure viewing aid; never changes stored data).
+        self._zoom = 1.0
+        self._view_cx: Optional[float] = None  # source point shown at widget centre
+        self._view_cy: Optional[float] = None
+
+        # Transient interaction state.
+        self._panning = False
+        self._pan_last = None
+        self._rubber_start = None   # widget-space QPointF for Ctrl+drag zoom
+        self._rubber_now = None
 
     # ---- external API --------------------------------------------------------
     def set_frame(self, frame: np.ndarray) -> None:
@@ -96,27 +112,53 @@ class VideoView(QWidget):
         self._reference.clear()
         self.set_mode(MODE_SET_REF)
 
+    def reset_view(self) -> None:
+        """Back to full-fit (zoom 1x, centred). Pure viewing reset."""
+        self._zoom = 1.0
+        self._view_cx = None
+        self._view_cy = None
+        self.update()
+
     # ---- coordinate mapping --------------------------------------------------
     def _recompute_mapping(self, w: int, h: int) -> None:
         if self._frame is None:
             return
-        self._src_h, self._src_w = self._frame.shape[:2]
-        if self._src_w == 0 or self._src_h == 0:
+        src_h, src_w = self._frame.shape[:2]
+        if src_w == 0 or src_h == 0:
             return
-        self._scale = min(w / self._src_w, h / self._src_h)
-        disp_w = self._src_w * self._scale
-        disp_h = self._src_h * self._scale
-        self._off_x = (w - disp_w) / 2.0
-        self._off_y = (h - disp_h) / 2.0
+        # Reset the view if the source dimensions changed (new source / clip).
+        if src_w != self._src_w or src_h != self._src_h:
+            self._view_cx = None
+            self._view_cy = None
+        self._src_w, self._src_h = src_w, src_h
+        self._w, self._h = w, h
+        if self._view_cx is None or self._view_cy is None:
+            self._view_cx = src_w / 2.0
+            self._view_cy = src_h / 2.0
+        self._base_scale = min(w / src_w, h / src_h)
+        self._scale = self._base_scale * self._zoom
+        self._clamp_view()
+
+    def _clamp_view(self) -> None:
+        if self._src_w and self._src_h:
+            self._view_cx = max(0.0, min(self._view_cx, float(self._src_w)))
+            self._view_cy = max(0.0, min(self._view_cy, float(self._src_h)))
 
     def _src_to_widget(self, p) -> QPointF:
-        return QPointF(self._off_x + p[0] * self._scale, self._off_y + p[1] * self._scale)
+        return QPointF(
+            self._w / 2.0 + (p[0] - self._view_cx) * self._scale,
+            self._h / 2.0 + (p[1] - self._view_cy) * self._scale,
+        )
+
+    def _widget_to_src_raw(self, pos) -> tuple:
+        if self._scale == 0:
+            return (0.0, 0.0)
+        x = self._view_cx + (pos.x() - self._w / 2.0) / self._scale
+        y = self._view_cy + (pos.y() - self._h / 2.0) / self._scale
+        return (x, y)
 
     def _widget_to_src(self, pos) -> Optional[tuple]:
-        if self._scale == 0:
-            return None
-        x = (pos.x() - self._off_x) / self._scale
-        y = (pos.y() - self._off_y) / self._scale
+        x, y = self._widget_to_src_raw(pos)
         if 0 <= x <= self._src_w and 0 <= y <= self._src_h:
             return (x, y)
         return None
@@ -148,13 +190,31 @@ class VideoView(QWidget):
         h, w = rgb.shape[:2]
         image = QImage(rgb.data, w, h, 3 * w, QImage.Format_RGB888)
         pix = QPixmap.fromImage(image)
-        target = QRectF(self._off_x, self._off_y, w * self._scale, h * self._scale)
+        tl = self._src_to_widget((0, 0))
+        target = QRectF(tl.x(), tl.y(), w * self._scale, h * self._scale)
         painter.drawPixmap(target, pix, QRectF(0, 0, w, h))
 
         painter.setRenderHint(QPainter.Antialiasing, True)
         self._draw_reference(painter, null_line)
         self._draw_measurement(painter)
+        self._draw_zoom_badge(painter)
+        self._draw_rubber_band(painter)
         painter.end()
+
+    def _draw_zoom_badge(self, painter: QPainter) -> None:
+        if self._zoom <= 1.001:
+            return
+        painter.setPen(QColor("#d7dbe2"))
+        painter.setFont(QFont("Barlow", 12, QFont.Bold))
+        painter.drawText(QPointF(14, 26), f"{self._zoom:.1f}×  (dubbelklik = reset)")
+
+    def _draw_rubber_band(self, painter: QPainter) -> None:
+        if self._rubber_start is None or self._rubber_now is None:
+            return
+        rect = QRectF(self._rubber_start, self._rubber_now).normalized()
+        painter.setPen(QPen(QColor("#00e0a4"), 1, Qt.DashLine))
+        painter.setBrush(QColor(0, 224, 164, 40))
+        painter.drawRect(rect)
 
     def _draw_reference(self, painter: QPainter, null_line) -> None:
         pts = self._reference.points
@@ -191,13 +251,23 @@ class VideoView(QWidget):
         painter.drawText(QPointF(wp.x() + 10, wp.y() + 4), f"{self._measure_cm:.1f} cm")
 
     # ---- interaction ---------------------------------------------------------
+    def _ctrl(self, event) -> bool:
+        return bool(event.modifiers() & Qt.ControlModifier)
+
     def mousePressEvent(self, event) -> None:
         if self._frame is None:
             return
-        src = self._widget_to_src(event.position())
-        if src is None:
+        # Ctrl + drag = rubber-band zoom (works in any mode).
+        if event.button() == Qt.LeftButton and self._ctrl(event):
+            self._rubber_start = event.position()
+            self._rubber_now = event.position()
+            self.update()
             return
+
         if self._mode == MODE_SET_REF:
+            src = self._widget_to_src(event.position())
+            if src is None:
+                return
             idx = self._reference.next_unset_index()
             if idx is None:
                 return
@@ -211,8 +281,96 @@ class VideoView(QWidget):
             else:
                 self._emit_ref_prompt(nxt)
             self.update()
-        elif self._mode == MODE_MEASURE:
-            self._do_measure(src)
+            return
+
+        if self._mode == MODE_MEASURE:
+            src = self._widget_to_src(event.position())
+            if src is not None:
+                self._do_measure(src)
+            return
+
+        # Idle + zoomed in: left-drag pans the view.
+        if event.button() == Qt.LeftButton and self._zoom > 1.001:
+            self._panning = True
+            self._pan_last = event.position()
+            self.setCursor(Qt.ClosedHandCursor)
+
+    def mouseMoveEvent(self, event) -> None:
+        if self._rubber_start is not None:
+            self._rubber_now = event.position()
+            self.update()
+            return
+        if self._panning and self._pan_last is not None:
+            dx = event.position().x() - self._pan_last.x()
+            dy = event.position().y() - self._pan_last.y()
+            self._pan_last = event.position()
+            if self._scale:
+                self._view_cx -= dx / self._scale
+                self._view_cy -= dy / self._scale
+                self._clamp_view()
+                self.update()
+
+    def mouseReleaseEvent(self, event) -> None:
+        if self._rubber_start is not None and self._rubber_now is not None:
+            self._apply_rubber_zoom()
+            self._rubber_start = None
+            self._rubber_now = None
+            self.update()
+        if self._panning:
+            self._panning = False
+            self._pan_last = None
+            self.unsetCursor()
+
+    def mouseDoubleClickEvent(self, event) -> None:
+        if self._frame is not None:
+            self.reset_view()
+
+    def _apply_rubber_zoom(self) -> None:
+        rect = QRectF(self._rubber_start, self._rubber_now).normalized()
+        if rect.width() < 8 or rect.height() < 8:
+            return
+        p1 = self._widget_to_src_raw(rect.topLeft())
+        p2 = self._widget_to_src_raw(rect.bottomRight())
+        region_w = abs(p2[0] - p1[0])
+        region_h = abs(p2[1] - p1[1])
+        if region_w < 1 or region_h < 1:
+            return
+        new_scale = min(self._w / region_w, self._h / region_h)
+        zoom = new_scale / self._base_scale if self._base_scale else 1.0
+        self._zoom = max(self.MIN_ZOOM, min(zoom, self.MAX_ZOOM))
+        self._view_cx = (p1[0] + p2[0]) / 2.0
+        self._view_cy = (p1[1] + p2[1]) / 2.0
+        self._clamp_view()
+
+    def wheelEvent(self, event) -> None:
+        if self._frame is None:
+            return
+        delta = event.angleDelta().y()
+        if delta == 0:
+            return
+        if self._ctrl(event):
+            factor = 1.2 if delta > 0 else (1.0 / 1.2)
+            self._zoom_at(event.position(), factor)
+        else:
+            # No modifier: step one frame (review mode reacts; live ignores).
+            self.step_requested.emit(1 if delta < 0 else -1)
+
+    def _zoom_at(self, widget_pos, factor: float) -> None:
+        src = self._widget_to_src_raw(widget_pos)
+        new_zoom = max(self.MIN_ZOOM, min(self._zoom * factor, self.MAX_ZOOM))
+        if abs(new_zoom - self._zoom) < 1e-6:
+            return
+        self._zoom = new_zoom
+        if new_zoom <= self.MIN_ZOOM + 1e-6:
+            self.reset_view()
+            return
+        new_scale = self._base_scale * new_zoom
+        # Keep the source point under the cursor fixed.
+        self._view_cx = src[0] - (widget_pos.x() - self._w / 2.0) / new_scale
+        self._view_cy = src[1] - (widget_pos.y() - self._h / 2.0) / new_scale
+        self._scale = new_scale
+        self._clamp_view()
+        self.update()
 
     def _do_measure(self, src: tuple) -> None:
         line = self._reference.null_line()
@@ -228,10 +386,10 @@ class VideoView(QWidget):
 
     def _emit_ref_prompt(self, idx: Optional[int]) -> None:
         prompts = {
-            1: "Reference 1/4: click the FIRST end of the null (take-off) line.",
-            2: "Reference 2/4: click the SECOND end of the null line.",
-            3: "Reference 3/4: click the FIRST end of the 20 cm reference.",
-            4: "Reference 4/4: click the SECOND end of the 20 cm reference.",
+            1: "Reference 1/4: click the FIRST (outer) end of the null / take-off line.",
+            2: "Reference 2/4: click the SECOND (outer) end of the null line.",
+            3: "Reference 3/4: click the FIRST end of the take-off board (20 cm in front).",
+            4: "Reference 4/4: click the SECOND end of the take-off board.",
         }
         if idx in prompts:
             self.status.emit(prompts[idx])

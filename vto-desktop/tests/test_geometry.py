@@ -32,6 +32,26 @@ class TestGeometry(unittest.TestCase):
         # Point 50 px from the line -> 50 * 0.4 = 20 cm.
         self.assertAlmostEqual(g.distance_cm_to_line(line, (50, 10), cmpp), 20.0, places=6)
 
+    def test_perpendicular_gap_calibration(self):
+        null = g.line_through((0, 100), (200, 100))  # y = 100
+        # Board ends 100 px above the null line -> gap 100 px == 20 cm.
+        cmpp = g.cm_per_pixel_from_gap(null, (10, 0), (190, 0), 20.0)
+        self.assertAlmostEqual(cmpp, 0.2, places=6)
+        # Clicking on the board line reads 20 cm; on the null line reads 0 cm.
+        self.assertAlmostEqual(g.distance_cm_to_line(null, (100, 0), cmpp), 20.0, places=6)
+        self.assertAlmostEqual(g.distance_cm_to_line(null, (100, 100), cmpp), 0.0, places=6)
+
+    def test_perpendicular_gap_averages_slanted_board(self):
+        null = g.line_through((0, 100), (200, 100))
+        # Ends 100 px and 60 px away -> average gap 80 px == 20 cm -> 0.25 cm/px.
+        cmpp = g.cm_per_pixel_from_gap(null, (10, 0), (190, 40), 20.0)
+        self.assertAlmostEqual(cmpp, 0.25, places=6)
+
+    def test_gap_coincident_raises(self):
+        null = g.line_through((0, 100), (200, 100))
+        with self.assertRaises(ValueError):
+            g.cm_per_pixel_from_gap(null, (10, 100), (190, 100), 20.0)
+
     def test_clip_segment_to_rect(self):
         line = g.line_through((0, 50), (100, 50))
         seg = g.clip_segment_to_rect(line, 100, 100)

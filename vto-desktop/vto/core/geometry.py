@@ -52,6 +52,25 @@ def cm_per_pixel(p3: Point, p4: Point, ref_cm: float = 20.0) -> float:
     return ref_cm / pixels
 
 
+def perpendicular_gap(line: Line, p3: Point, p4: Point) -> float:
+    """Average perpendicular pixel distance of p3 and p4 to the (null) line.
+
+    Used for calibration: points 3 & 4 are the ends of the take-off board, which lies
+    a known real-world distance (ref_cm, default 20 cm) in front of the null line, so
+    this gap in pixels represents that known distance.
+    """
+    return (abs(signed_distance(line, p3)) + abs(signed_distance(line, p4))) / 2.0
+
+
+def cm_per_pixel_from_gap(line: Line, p3: Point, p4: Point, ref_cm: float = 20.0) -> float:
+    """Scale (cm per pixel) from the perpendicular gap between the null line and the
+    board line through p3/p4, which represents ref_cm centimetres."""
+    gap = perpendicular_gap(line, p3, p4)
+    if gap == 0:
+        raise ValueError("The board line coincides with the null line; cannot calibrate.")
+    return ref_cm / gap
+
+
 def distance_cm_to_line(line: Line, p: Point, cm_per_px: float) -> float:
     """Absolute real-world distance (cm) from point p to the null line."""
     return abs(signed_distance(line, p)) * cm_per_px

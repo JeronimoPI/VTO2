@@ -18,19 +18,29 @@ only packaging differs for Windows (Phase 2).
 
 ## Features (Phase 1)
 
-- **Live video input** — pick the source in-app:
+- **Live video input** — chosen in the **Settings → Network & source** window:
+  - **Network card** — pick the adapter used for NDI discovery (default: *Automatisch
+    (alle netwerken)*), handy when the Mac has several connections
   - USB / **HDMI capture device** (a capture card appears as a camera)
-  - **RTSP** stream URL
-  - **NDI (HX)** source (via the NDI runtime)
+  - **RTSP** stream URL (entered manually)
+  - **NDI (HX)** source (via the NDI runtime) with a **Vernieuwen** (refresh) button
+  - the main screen keeps a compact bar: the active source, **Start/Stop** and **Instellingen**
 - **Re-callable 4-point reference** — set it any time, even after the camera moves:
-  - points **1 & 2** → the **null (take-off) line**, drawn as a fixed **red line**
-  - points **3 & 4** → a **20 cm** reference → image scale (cm per pixel)
+  - points **1 & 2** → the outer ends of the **null (take-off) line** (the plank, ~1.20 m),
+    drawn as a fixed **red line**
+  - points **3 & 4** → the outer ends of the **take-off board**, which sits **20 cm in front**
+    of the null line; the perpendicular gap between the two lines = 20 cm → image scale
   - clear / re-set live or during review
-- **Distance measurement** to the null line, with an on-image readout in cm
+- **Distance measurement** to the null line (perpendicular), with an on-image readout in cm:
+  clicking on the board line reads **20 cm**, on the null line **0 cm**
+- **Zoom (viewing aid, live & review)** — **Ctrl + scroll wheel** zooms at the cursor,
+  **Ctrl + drag** zooms into a box, **drag** pans when zoomed, **double-click** resets to fit.
+  The null line and reference lines zoom with the image; the stored clip and reference points
+  are never changed.
 - **REC** — one press captures **3 s before + 5 s after** (8 s total) from a continuous buffer
 - **Auto-saved clips** — to a folder you choose, named `PREFIX_001.mp4`, `PREFIX_002.mp4`, …
 - **Review** — same red null line overlaid, plus:
-  - frame-by-frame forward / back (buttons, arrow keys, or Stream Deck jog)
+  - frame-by-frame forward / back (buttons, arrow keys, **mouse wheel**, or Stream Deck jog)
   - adjustable slow-motion **0.1x → 1x**
 - **Overlay** — tint the area **in front of** OR **behind** the null line (colour + opacity
   adjustable; only one side at a time, or none; "Flip side" if it lands the wrong way)
