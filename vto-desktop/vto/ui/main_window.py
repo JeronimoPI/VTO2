@@ -916,6 +916,8 @@ class MainWindow(QMainWindow):
     # =============================================================== updates
     def _check_updates(self, manual: bool = False) -> None:
         if self._update_thread is not None and self._update_thread.isRunning():
+            # A check is already running (e.g. the start-up one): show its result.
+            self._update_manual = self._update_manual or manual
             return
         self._update_manual = manual
         if manual:
@@ -936,9 +938,9 @@ class MainWindow(QMainWindow):
         box = QMessageBox(self)
         box.setWindowTitle("Nieuwe versie van VTO")
         box.setText(f"VTO {release['version']} is beschikbaar.\nU gebruikt nu v{get_version()}.")
-        notes = release.get("notes") or ""
+        notes = (release.get("notes") or "").strip()
         if notes:
-            box.setDetailedText(notes)
+            box.setInformativeText("Wat is er nieuw:\n" + (notes[:600] + "…" if len(notes) > 600 else notes))
         download = box.addButton("Downloaden", QMessageBox.AcceptRole)
         box.addButton("Later", QMessageBox.RejectRole)
         skip_btn = box.addButton("Deze versie overslaan", QMessageBox.DestructiveRole)

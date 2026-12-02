@@ -17,6 +17,9 @@ from vto.version import get_version, parse_version  # noqa: E402  (reads vto/_bu
 
 VTO_VERSION = get_version()
 VTO_SHORT_VERSION = ".".join(str(n) for n in parse_version(VTO_VERSION)[0])
+# Apple wants CFBundleVersion as numbers only: 0.1.0-dev.17 -> 0.1.0.17
+_dev_numbers = [str(p) for p in parse_version(VTO_VERSION)[1] if isinstance(p, int)]
+VTO_BUNDLE_VERSION = ".".join([VTO_SHORT_VERSION] + _dev_numbers[:1])
 
 block_cipher = None
 
@@ -94,7 +97,7 @@ if sys.platform == "darwin":
             ],
             "NSHighResolutionCapable": True,
             "CFBundleShortVersionString": VTO_SHORT_VERSION,
-            "CFBundleVersion": VTO_VERSION,
+            "CFBundleVersion": VTO_BUNDLE_VERSION,
             # Pinned wheels (numpy/opencv on the macOS 15 runners) need macOS 14+.
             "LSMinimumSystemVersion": "14.0",
         },

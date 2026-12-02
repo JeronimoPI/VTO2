@@ -1,0 +1,37 @@
+{
+  "summary": "Tested the VTO desktop release, version and update features with bash/CLI only. There is no web UI. (1) Clean Python 3.11 venv /tmp/qa2 with requirements-build.txt and constraints.txt minus the PySide6/shiboken6 lines. The pod mirror installed PySide6 6.8.0.2. pip check is clean. Unit suite: 94 tests, OK, 0 failures/errors/skips. (2) All 4 workflow YAML files parse. release.yml is correct: tag push v*.*.* and workflow_dispatch with a required 'version' input, contents: write, prepare -> 3 reusable build jobs (uses, version, secrets: inherit) -> publish. The artifact names and files that publish copies match what the build workflows upload exactly: VTO-macOS-Intel/VTO-Intel.dmg, VTO-macOS-AppleSilicon/VTO-AppleSilicon.dmg, VTO-Windows-Setup/VTO-Setup.exe. The extracted 'Validate version' script was run with a stub gh. push v1.2.3 gives version=1.2.3 and tag=v1.2.3. Inputs 1.2, v1.2, 1.2.3-beta and an injection string all exit 1. Dispatch with v1.4.0 strips the v. An existing git tag and an existing release are both refused. (3) Build workflows: workflow_call has a 'version' input; push triggers branches only (no tags); concurrency prefixes are unique per platform; 'Write build info' comes right after the unit tests, uses inputs.version or <__version__>-dev.<run_number> and sets VTO_VERSION. Windows passes /DMyAppVersion=$env:VTO_VERSION to ISCC, and vto.iss has an #ifndef default. (4) Title bar on a /tmp copy with build info 1.2.0/o/r/abc123: 'VTO — Video Take-Off  ·  v1.2.0  ·  build 2026-12-02 07:40 UTC' (exact match). The /app repo gives 'v0.1.0-dev  ·  ontwikkelversie'. vto/_build_info.py is gitignored (git check-ignore confirms) and is not present in /app. (5) PyInstaller build of the copy succeeded. The bundled self-test exits 0 with errors [], and the modules include vto._build_info, vto.version and vto.updates. Launching the bundle without --self-test keeps the GUI event loop running until the timeout (exit 124). The vto.spec short-version logic gives '1.2.0' for 1.2.0 and '0.1.0' for 0.1.0-dev.17. (6) Real GitHub calls: check_for_update('0.0.1','cli/cli') returns v2.106.0 with an https URL (falls back to the release page because no asset matches on Linux). fetch_latest('octocat/Hello-World') raises UpdateUnavailable with the 'privé' text, and an empty repo raises 'ontwikkelversie'. (7) MainWindow offscreen with QMessageBox.exec monkeypatched, 15/15 checks passed: notice text 'VTO 9.0.0 is beschikbaar' with the buttons Downloaden/Later/Deze versie overslaan; a skipped version stays hidden at startup but still shows on a manual check; None+msg is silent at startup and shows an info box when manual; the up-to-date text shows when the message is empty; the Help menu has 'Controleren op updates…' and 'Over VTO'; showEvent schedules _check_updates only when check_on_start is true, and only once. (8) asset_keyword and parse_release, including the fallback to the release page, plus is_newer edge cases: 21/21 passed. (9) PyYAML 6.0.3 cp311 wheels exist for win_amd64, macosx_11_0_arm64 and macosx_10_13_x86_64. Not testable from the pod: real GitHub Actions runs, macOS/Windows builds, Inno Setup and the gh release create step.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "vto.spec (macOS Info.plist)", "issue": "Development builds set CFBundleVersion to strings like '0.1.0-dev.17'. Apple expects CFBundleVersion to be numbers separated by periods. Release builds (1.2.3) are fine. Consider a numeric value such as '<x.y.z>.<run_number>' for dev builds."},
+      {"endpoint": "MainWindow._check_updates", "issue": "If the startup check thread is still running when the user clicks Help → 'Controleren op updates…', the click is silently ignored (it returns early). The result is then handled as non-manual, so a 'privé' or up-to-date message never appears. This is a short window (about an 8s timeout), so impact is low."},
+      {"endpoint": "README 'Private repository' note", "issue": "The README says the notice works with 'a separate public repository for releases'. The repo always comes from GITHUB_REPOSITORY at build time, and there is no setting to override it, so that option would need a code change."},
+      {"endpoint": "Update notice QMessageBox", "issue": "Cosmetic: when release notes exist, Qt adds an English 'Show Details...' button next to the Dutch buttons."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/test_reports/vto_release_qa/check_workflows.py",
+    "/app/test_reports/vto_release_qa/run_validate.sh",
+    "/app/test_reports/vto_release_qa/ui_check.py",
+    "/app/test_reports/vto_release_qa/upd_check.py",
+    "/app/vto-desktop/tests/test_release.py"
+  ],
+  "action_items": [
+    "Optional: make CFBundleVersion numeric for dev builds",
+    "Optional: when a manual update check happens while the startup check is still running, set _update_manual=True so the result is shown",
+    "Optional: either support a configurable public releases repo or remove that claim from the README"
+  ],
+  "critical_code_review_comments": [
+    "The build workflows interpolate ${{ inputs.version }} directly into bash. This is safe here because prepare validates the version to ^\\d+\\.\\d+\\.\\d+$ before any build job runs. A direct workflow_dispatch of a build workflow has no version input, so it is not exposed.",
+    "A workflow_dispatch release creates the tag through 'gh release create --target $GITHUB_SHA' using GITHUB_TOKEN. GitHub does not start workflows for tags pushed with GITHUB_TOKEN, so there is no second release run. This is correct.",
+    "main_window.py is about 1286 lines, over the 700-line guideline. It was already large before this feature."
+  ],
+  "updated_files": ["/app/test_reports/vto_release_qa/* (QA scripts only; no app code changed)"],
+  "success_rate": {"backend": "100% (94/94 unit, 15/15 UI-logic, 21/21 update-logic, all workflow and validate checks)", "frontend": "N/A"},
+  "test_credentials": "None required",
+  "seed_data_creation": "None. Used /tmp/vtocopy (a copy with _build_info.py) and /tmp/qa2 (venv). /app is untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Venv: /tmp/qa2 (the pod mirror gives PySide6 6.8.0.2; CI uses 6.9.3). Run QA scripts from the vto-desktop directory, or from a copy that has _build_info.py: python /app/test_reports/vto_release_qa/ui_check.py (offscreen) and upd_check.py (needs network, unauthenticated GitHub API). check_workflows.py writes /tmp/rel/validate.sh, which run_validate.sh then executes with a stub gh."
+}

@@ -202,7 +202,7 @@ overslaan**. **Help → Controleren op updates…** checks on demand.
 > **Private repository:** GitHub only shares release information of a private repository with a
 > login token, which can't be shipped safely inside the app. VTO then stays silent at start-up and
 > the manual check says *"de repository is privé of heeft nog geen release"*. The notice works as
-> soon as the repository (or a separate public repository for releases) is public.
+> soon as the repository is made public (Settings → General → Danger Zone → Change visibility).
 
 ## Dependencies
 
