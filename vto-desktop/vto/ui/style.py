@@ -19,7 +19,7 @@ APP_QSS = f"""
     font-size: 13px;
     color: {TEXT};
 }}
-QMainWindow, QWidget#Root {{
+QMainWindow, QWidget#Root, QDialog {{
     background-color: {BG};
 }}
 QFrame#Panel, QToolBar {{
@@ -97,4 +97,20 @@ QSlider::handle:horizontal {{
 QSlider::sub-page:horizontal {{ background: {ACCENT}; border-radius: 2px; }}
 QLabel#StatusBar {{ color: {MUTED}; padding: 4px 8px; }}
 QRadioButton {{ spacing: 6px; }}
+QGroupBox {{
+    border: 1px solid #2b2f38;
+    border-radius: 10px;
+    margin-top: 14px;
+    color: #d7dbe2;
+    font-weight: 600;
+}}
+QGroupBox::title {{ subcontrol-origin: margin; left: 12px; padding: 0 6px; }}
+QListWidget, QTableWidget {{
+    background-color: {PANEL_2};
+    color: #d7dbe2;
+    border: 1px solid #2b2f38;
+    gridline-color: #2b2f38;
+}}
+QHeaderView::section {{ background-color: {PANEL}; color: #8a90a0; border: 0; padding: 4px 8px; }}
+QCheckBox {{ color: #d7dbe2; }}
 """

@@ -3,10 +3,11 @@
 Offline method: compare the chosen frame with an 'empty' frame (nobody on the board,
 by default the first frame of the clip's pre-roll). Changed pixels near the plank form
 the athlete's foot; the changed pixel furthest toward the sand side is the shoe tip.
+Work is done on a crop around the plank, so scanning a whole clip stays fast.
 """
 from __future__ import annotations
 
-from typing import Optional, Tuple
+from typing import List, Optional, Tuple
 
 import numpy as np
 
@@ -40,7 +41,7 @@ def _fields(shape, ref: Reference, back_cm: float, ahead_cm: float, margin: floa
 
 
 def roi_bbox(shape, ref: Reference, back_cm: float = 60.0, ahead_cm: float = 40.0):
-    """(x0, y0, x1, y1) pixel box around the plank region, used to crop for AI analysis."""
+    """(x0, y0, x1, y1) pixel box around the plank region."""
     _fwd, roi = _fields(shape, ref, back_cm, ahead_cm)
     ys, xs = np.nonzero(roi)
     if len(xs) == 0:
@@ -49,34 +50,113 @@ def roi_bbox(shape, ref: Reference, back_cm: float = 60.0, ahead_cm: float = 40.
     return int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1
 
 
+class TipDetector:
+    """Precomputes the plank region once per frame size + reference."""
+
+    def __init__(self, shape, ref: Reference, back_cm: float = 60.0, ahead_cm: float = 40.0,
+                 min_area_cm2: float = 4.0):
+        if not ref.is_complete() or ref.scale_cm_per_px() is None:
+            raise ValueError("Zet eerst de volledige referentie (4 punten).")
+        self.shape = tuple(shape[:2])
+        fwd, roi = _fields(shape, ref, back_cm, ahead_cm)
+        self.x0, self.y0, self.x1, self.y1 = roi_bbox(shape, ref, back_cm, ahead_cm)
+        self.fwd = fwd[self.y0:self.y1, self.x0:self.x1]
+        self.roi = roi[self.y0:self.y1, self.x0:self.x1].astype(np.uint8)
+        cmpp = ref.scale_cm_per_px()
+        self.min_area_px = min_area_cm2 / (cmpp * cmpp)
+
+    def _crop(self, img: np.ndarray) -> np.ndarray:
+        return img[self.y0:self.y1, self.x0:self.x1]
+
+    def mask(self, frame: np.ndarray, background: np.ndarray, threshold: int = 35) -> np.ndarray:
+        """Changed pixels inside the plank region (crop coordinates, uint8 0/1)."""
+        import cv2
+
+        if frame.shape[:2] != self.shape or background.shape[:2] != self.shape:
+            raise ValueError("Het lege beeld heeft een andere grootte dan dit frame.")
+        diff = cv2.absdiff(self._crop(frame), self._crop(background)).max(axis=2)
+        diff = cv2.GaussianBlur(diff, (5, 5), 0)
+        m = (diff > threshold).astype(np.uint8)
+        m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+        return m & self.roi
+
+    def tip(self, frame: np.ndarray, background: np.ndarray, threshold: int = 35):
+        """(point in source px, forward cm) of the shoe tip, or None."""
+        import cv2
+
+        m = self.mask(frame, background, threshold)
+        n, labels, stats, _ = cv2.connectedComponentsWithStats(m, connectivity=8)
+        if n <= 1:
+            return None
+        best = int(np.argmax(stats[1:, cv2.CC_STAT_AREA])) + 1
+        if stats[best, cv2.CC_STAT_AREA] < self.min_area_px:
+            return None
+        ys, xs = np.nonzero(labels == best)
+        f = self.fwd[ys, xs]
+        i = int(np.argmax(f))
+        return (float(xs[i] + self.x0), float(ys[i] + self.y0)), float(f[i])
+
+
 def find_shoe_tip(frame: np.ndarray, background: np.ndarray, ref: Reference,
                   threshold: int = 35, back_cm: float = 60.0, ahead_cm: float = 40.0,
                   min_area_cm2: float = 4.0) -> Optional[Point]:
     """Return the shoe tip (source px) or None if no foot is found near the plank."""
-    import cv2
-
-    if not ref.is_complete() or ref.scale_cm_per_px() is None:
-        raise ValueError("Zet eerst de volledige referentie (4 punten).")
     if frame.shape != background.shape:
         raise ValueError("Het lege beeld heeft een andere grootte dan dit frame.")
+    res = TipDetector(frame.shape, ref, back_cm, ahead_cm, min_area_cm2).tip(frame, background, threshold)
+    return res[0] if res else None
 
-    diff = cv2.absdiff(frame, background).max(axis=2)
-    diff = cv2.GaussianBlur(diff, (5, 5), 0)
-    mask = (diff > threshold).astype(np.uint8)
-    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
 
-    fwd, roi = _fields(frame.shape, ref, back_cm, ahead_cm)
-    mask &= roi.astype(np.uint8)
+def pick_takeoff_frame(forward: List[Optional[float]], still_cm: float = 1.5,
+                       band: Tuple[float, float] = (-30.0, 15.0)) -> Optional[int]:
+    """Choose the take-off frame from the per-frame tip position (cm, + = sand side).
 
-    n, labels, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
-    if n <= 1:
+    The planted foot barely moves: take the longest run of 'still' frames whose tip is near
+    the line, and within it the frame where the tip is furthest forward. Falls back to the
+    frame whose tip is closest to the line within the band.
+    """
+    n = len(forward)
+
+    def still(i: int) -> bool:
+        f = forward[i]
+        if f is None or not (band[0] <= f <= band[1]):
+            return False
+        prev_ok = i > 0 and forward[i - 1] is not None and abs(f - forward[i - 1]) <= still_cm
+        next_ok = i < n - 1 and forward[i + 1] is not None and abs(forward[i + 1] - f) <= still_cm
+        return prev_ok or next_ok
+
+    best_run: List[int] = []
+    run: List[int] = []
+    for i in range(n):
+        if still(i):
+            run.append(i)
+        else:
+            if len(run) > len(best_run):
+                best_run = run
+            run = []
+    if len(run) > len(best_run):
+        best_run = run
+    if len(best_run) >= 2:
+        return max(best_run, key=lambda i: forward[i])
+
+    near = [i for i, f in enumerate(forward) if f is not None and band[0] <= f <= band[1]]
+    if not near:
         return None
-    cmpp = ref.scale_cm_per_px()
-    min_area_px = min_area_cm2 / (cmpp * cmpp)
-    areas = stats[1:, cv2.CC_STAT_AREA]
-    best = int(np.argmax(areas)) + 1
-    if stats[best, cv2.CC_STAT_AREA] < min_area_px:
+    return min(near, key=lambda i: abs(forward[i]))
+
+
+def scan_clip(frames: List[np.ndarray], ref: Reference, threshold: int = 35, progress=None):
+    """Return (take-off frame index, tip point) for a clip, using frame 0 as empty frame."""
+    if len(frames) < 3:
         return None
-    ys, xs = np.nonzero(labels == best)
-    i = int(np.argmax(fwd[ys, xs]))
-    return float(xs[i]), float(ys[i])
+    det = TipDetector(frames[0].shape, ref)
+    bg = frames[0]
+    tips = []
+    for i, fr in enumerate(frames):
+        tips.append(det.tip(fr, bg, threshold) if i > 0 else None)
+        if progress and i % 20 == 0:
+            progress(i, len(frames))
+    idx = pick_takeoff_frame([t[1] if t else None for t in tips])
+    if idx is None:
+        return None
+    return idx, tips[idx][0]

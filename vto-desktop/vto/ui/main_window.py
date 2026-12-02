@@ -15,6 +15,8 @@ from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
     QColorDialog,
+    QComboBox,
+    QCompleter,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -35,7 +37,10 @@ from ..video.capture import CaptureThread
 from ..video.recorder import load_clip_frames
 from .control_bar import ZowieCamBar
 from .review_controls import ReviewControls
+from ..core.results import FOUL, REASONS, VALID, ResultsStore
 from .analysis_dialog import AnalysisDialog
+from .competition_dialog import CompetitionDialog
+from .results_dialog import ResultsDialog
 from .settings_dialog import SettingsDialog
 from .style import APP_QSS
 from .video_view import MODE_IDLE, MODE_MEASURE, VideoView
@@ -104,6 +109,24 @@ class _AutoMeasureThread(QThread):
             self.done.emit(None, str(exc))
 
 
+class _ClipScanThread(QThread):
+    """Scans a recorded clip for the take-off frame and the shoe tip in it."""
+
+    done = Signal(object, str)
+
+    def __init__(self, frames, ref: Reference, threshold: int, parent=None):
+        super().__init__(parent)
+        self._frames, self._ref, self._threshold = frames, ref, threshold
+
+    def run(self) -> None:
+        from ..core.autodetect import scan_clip
+
+        try:
+            self.done.emit(scan_clip(self._frames, self._ref, self._threshold), "")
+        except Exception as exc:  # noqa: BLE001
+            self.done.emit(None, str(exc))
+
+
 class MainWindow(QMainWindow):
     def __init__(self, config: Optional[Config] = None, ndi_ip: str = ""):
         super().__init__()
@@ -123,6 +146,10 @@ class MainWindow(QMainWindow):
         self._clip_path: Optional[str] = None
         self._empty_frame: Optional[np.ndarray] = None
         self._auto_thread: Optional[_AutoMeasureThread] = None
+        self._scan_thread: Optional[_ClipScanThread] = None
+        self._current_jump_id: Optional[int] = None
+        self._pending_athlete: Optional[dict] = None
+        self.results = ResultsStore(os.path.join(os.path.dirname(self.config.path) or ".", "results.db"))
 
         self._review_mode = False
         self._clip_frames: List[np.ndarray] = []
@@ -177,6 +204,7 @@ class MainWindow(QMainWindow):
         self.review.speed_changed.connect(self._on_speed_changed)
         self.review.seek.connect(self._seek_clip)
         layout.addWidget(self.review)
+        layout.addWidget(self._build_verdict_panel())
 
         self.status_label = QLabel("Ready. Select a video source and press Start.")
         self.status_label.setObjectName("StatusBar")
@@ -224,6 +252,20 @@ class MainWindow(QMainWindow):
         self.analysis_btn.clicked.connect(self._open_analysis)
         lay.addWidget(self.analysis_btn)
 
+        self.competition = CompetitionDialog(self)
+        self.competition.athletes_loaded.connect(self._on_athletes_loaded)
+        self.competition.link_toggled.connect(self._on_link_toggled)
+        self.competition_btn = QPushButton("Wedstrijd")
+        self.competition_btn.setToolTip("Koppeling met Atletiek.nu: land, wedstrijd, onderdeel en groep.")
+        self.competition_btn.clicked.connect(lambda: self._show_dialog(self.competition))
+        lay.addWidget(self.competition_btn)
+
+        self.results_dialog = ResultsDialog(self.results, lambda: self.config.get("save_folder", ""), self)
+        self.results_dialog.open_clip.connect(self._open_clip_from_results)
+        self.results_btn = QPushButton("Uitslagen")
+        self.results_btn.clicked.connect(lambda: self._show_dialog(self.results_dialog))
+        lay.addWidget(self.results_btn)
+
         lay.addStretch(1)
         self.start_btn = QPushButton("Start")
         self.start_btn.clicked.connect(self._toggle_capture)
@@ -259,6 +301,19 @@ class MainWindow(QMainWindow):
         # ---- row A: record / reference / measure / mode --------------------
         row_a = QHBoxLayout()
         row_a.setSpacing(18)
+
+        ath_box = QVBoxLayout()
+        ath_title = QLabel("ATLEET")
+        ath_title.setObjectName("SectionTitle")
+        self.athlete_combo = QComboBox()
+        self.athlete_combo.setEditable(True)
+        self.athlete_combo.setInsertPolicy(QComboBox.NoInsert)
+        self.athlete_combo.setMinimumWidth(240)
+        self.athlete_combo.completer().setFilterMode(Qt.MatchContains)
+        self.athlete_combo.completer().setCompletionMode(QCompleter.PopupCompletion)
+        ath_box.addWidget(ath_title)
+        ath_box.addWidget(self.athlete_combo)
+        row_a.addLayout(ath_box)
 
         self.record_btn = QPushButton("\u25cf REC  (3s + 5s)")
         self.record_btn.setObjectName("Record")
@@ -436,6 +491,9 @@ class MainWindow(QMainWindow):
         self._update_active_source_label()
 
         self.analysis.load(self.config.get("auto_measure", {}))
+        self.analysis.set_preview_provider(self._preview_data)
+        self.competition.load(self.config.get("atletieknu", {}))
+        self._apply_athlete_mode()
         self.foul_check.setChecked(bool(self.config.get("foul_alert", True)))
         self.video.set_foul_alert(self.foul_check.isChecked())
         # Only user changes (not the restore above) trigger the restart prompt.
@@ -595,13 +653,19 @@ class MainWindow(QMainWindow):
         prefix = self.prefix_edit.text().strip() or "VTO_sprong"
         seq = next_sequence_in_folder(folder, prefix)
         path = clip_path(folder, prefix, seq)
+        self._pending_athlete = (self._current_athlete(), self._competition_context())
         self.capture.start_recording(path)
 
     def _on_recording_saved(self, path: str) -> None:
         self.config.set("sequence", self.config.get("sequence", 1) + 1)
         self.config.save()
         self._set_status(f"Saved {os.path.basename(path)} — opening in review…")
+        athlete, context = self._pending_athlete or (self._current_athlete(), self._competition_context())
+        self._pending_athlete = None
+        self.results.add_jump(path, athlete, context)
         self._load_clip(path)
+        if self.analysis.values().get("auto_after_record", True):
+            self._scan_recorded_clip()
 
     # ================================================================ review
     def _load_clip(self, path: str) -> None:
@@ -615,6 +679,11 @@ class MainWindow(QMainWindow):
         self._clip_frames = frames
         self._clip_path = path
         self._empty_frame = None  # default: first frame of this clip
+        row = self.results.by_clip(path)
+        self._current_jump_id = row["id"] if row else None
+        self.video.clear_measurement()
+        self.readout.setText("— cm")
+        self.readout.setStyleSheet("")
         self._clip_fps = fps
         self._clip_index = 0
         self.video.reset_view()
@@ -628,6 +697,7 @@ class MainWindow(QMainWindow):
         self._review_mode = review_on
         self.review.setVisible(review_on)
         self.mode_btn.setText("Back to Live" if review_on else "Go to Review")
+        self._refresh_verdict_panel()
         if review_on and self._clip_frames:
             self._show_clip_frame(self._clip_index)
         elif not review_on:
@@ -713,6 +783,9 @@ class MainWindow(QMainWindow):
     def _on_measured(self, cm: float, foul: bool = False) -> None:
         self._last_measure = (cm, foul)
         self._style_readout()
+        if self._review_mode and self._current_jump_id is not None:
+            self.results.set_measurement(self._current_jump_id, cm, foul)
+            self._refresh_verdict_panel()
 
     def _style_readout(self) -> None:
         cm, foul = getattr(self, "_last_measure", (None, False))
@@ -812,6 +885,167 @@ class MainWindow(QMainWindow):
             return
         self._set_status(f"{len(cameras)} camera('s) gevonden — kies er een.")
         self.camera_bar.show_discovered(cameras)
+
+    # ============================================================== athletes
+    def _show_dialog(self, dlg) -> None:
+        dlg.show()
+        dlg.raise_()
+        dlg.activateWindow()
+
+    def _on_link_toggled(self, on: bool) -> None:
+        self.config.update("atletieknu", enabled=bool(on))
+        self.config.save()
+        self._apply_athlete_mode()
+
+    def _on_athletes_loaded(self, section: dict) -> None:
+        self.config.set("atletieknu", section)
+        self.config.save()
+        self._apply_athlete_mode()
+        self._set_status(f"{len(section.get('athletes') or [])} atleten geladen van Atletiek.nu.")
+
+    def _apply_athlete_mode(self) -> None:
+        cfg = self.config.get("atletieknu", {}) or {}
+        combo = self.athlete_combo
+        combo.blockSignals(True)
+        combo.clear()
+        athletes = cfg.get("athletes") or []
+        if cfg.get("enabled") and athletes:
+            for a in athletes:
+                combo.addItem(f"{a['bib']} – {a['name']}" if a.get("bib") else a["name"], a)
+            combo.setCurrentIndex(-1)
+            combo.lineEdit().setPlaceholderText(
+                f"Kies atleet · {(cfg.get('discipline') or {}).get('name', '')} {(cfg.get('group') or {}).get('name', '')}")
+        else:
+            combo.lineEdit().setPlaceholderText(
+                "Laad eerst atleten via Wedstrijd" if cfg.get("enabled") else "Naam of borstnummer")
+            combo.setEditText(self.config.get("athlete_text", ""))
+        combo.blockSignals(False)
+
+    def _current_athlete(self) -> dict:
+        import re
+
+        text = self.athlete_combo.currentText().strip()
+        i = self.athlete_combo.findText(text)
+        if i >= 0 and self.athlete_combo.itemData(i):
+            return dict(self.athlete_combo.itemData(i))
+        if text.isdigit():
+            return {"name": "", "bib": text}
+        m = re.match(r"^(\d+)\s*[-–]?\s+(.+)$", text)
+        if m:
+            return {"bib": m.group(1), "name": m.group(2)}
+        return {"name": text}
+
+    def _competition_context(self) -> dict:
+        cfg = self.config.get("atletieknu", {}) or {}
+        if not cfg.get("enabled"):
+            return {}
+        return {"competition": (cfg.get("competition") or {}).get("name", ""),
+                "discipline": (cfg.get("discipline") or {}).get("name", ""),
+                "group": (cfg.get("group") or {}).get("name", "")}
+
+    # ============================================================== verdict
+    def _build_verdict_panel(self) -> QFrame:
+        self.verdict_panel = QFrame()
+        self.verdict_panel.setObjectName("Panel")
+        lay = QHBoxLayout(self.verdict_panel)
+        lay.setContentsMargins(14, 8, 14, 8)
+        lay.setSpacing(12)
+        title = QLabel("UITSLAG")
+        title.setObjectName("SectionTitle")
+        lay.addWidget(title)
+        self.verdict_info = QLabel("—")
+        self.verdict_info.setObjectName("Readout")
+        lay.addWidget(self.verdict_info, 1)
+        self.verdict_auto = QLabel("")
+        self.verdict_auto.setStyleSheet("color:#8a90a0;")
+        lay.addWidget(self.verdict_auto)
+        self.valid_btn = QPushButton("Geldig")
+        self.foul_btn = QPushButton("Overtreding")
+        group = QButtonGroup(self)
+        for b in (self.valid_btn, self.foul_btn):
+            b.setCheckable(True)
+            group.addButton(b)
+            lay.addWidget(b)
+        self.valid_btn.setStyleSheet("QPushButton:checked{background:#1f8a5b;color:#fff;}")
+        self.foul_btn.setStyleSheet("QPushButton:checked{background:#c62828;color:#fff;}")
+        self.valid_btn.clicked.connect(lambda: self._set_verdict(VALID))
+        self.foul_btn.clicked.connect(lambda: self._set_verdict(FOUL))
+        self.reason_combo = QComboBox()
+        self.reason_combo.addItems(REASONS)
+        self.reason_combo.setToolTip("Reden van de overtreding (bv. landing of uitstappen).")
+        self.reason_combo.activated.connect(lambda _i: self._set_verdict(FOUL) if self.foul_btn.isChecked() else None)
+        lay.addWidget(self.reason_combo)
+        self.verdict_panel.setVisible(False)
+        return self.verdict_panel
+
+    def _set_verdict(self, verdict: str) -> None:
+        if self._current_jump_id is None:
+            return
+        reason = self.reason_combo.currentText() if verdict == FOUL else ""
+        self.results.set_verdict(self._current_jump_id, verdict, reason)
+        self._refresh_verdict_panel()
+
+    def _refresh_verdict_panel(self) -> None:
+        row = self.results.get(self._current_jump_id) if self._current_jump_id is not None else None
+        self.verdict_panel.setVisible(bool(self._review_mode and row))
+        if not row:
+            return
+        from ..core.results import athlete_label
+
+        dist = row.get("distance_cm")
+        self.verdict_info.setText(
+            f"{athlete_label(row)}   ·   " + ("nog niet gemeten" if dist is None else f"{dist:.1f} cm"))
+        self.valid_btn.setChecked(row.get("verdict") == VALID)
+        self.foul_btn.setChecked(row.get("verdict") == FOUL)
+        if row.get("reason"):
+            self.reason_combo.setCurrentText(row["reason"])
+        self.reason_combo.setEnabled(row.get("verdict") == FOUL)
+        auto = row.get("auto_verdict")
+        self.verdict_auto.setText(
+            "" if not auto else f"VTO: {auto}" + ("  ·  overruled" if row.get("overridden") else ""))
+
+    def _open_clip_from_results(self, path: str) -> None:
+        self._load_clip(path)
+        self._refresh_verdict_panel()
+
+    # ============================================================ clip scan
+    def _scan_recorded_clip(self) -> None:
+        ref = self.video.reference()
+        if not ref.is_complete() or not self._clip_frames:
+            return
+        if self._scan_thread is not None and self._scan_thread.isRunning():
+            return
+        self._set_status("Afzetframe zoeken in de opname…")
+        self._scan_thread = _ClipScanThread(self._clip_frames, Reference.from_dict(ref.to_dict()),
+                                            int(self.analysis.values().get("threshold", 35)), self)
+        self._scan_thread.done.connect(self._on_clip_scanned)
+        self._scan_thread.start()
+
+    def _on_clip_scanned(self, result, error: str) -> None:
+        if error:
+            self._set_status(f"Afzetframe zoeken mislukt: {error}")
+            return
+        if not result:
+            self._set_status("Geen afzet gevonden in de opname — meet handmatig.")
+            return
+        idx, point = result
+        self._stop_playback()
+        self._show_clip_frame(idx)
+        if self.analysis.values().get("method") == "ai":
+            self._auto_measure()
+            return
+        self.video.set_measure_point(point, auto=True)
+        self._set_status(f"Afzetframe {idx + 1} gekozen en gemeten (voorstel). Shift+klik om te verplaatsen.")
+
+    def _preview_data(self):
+        frame = self.video.current_frame()
+        ref = self.video.reference()
+        empty = self._empty_frame
+        if empty is None and self._review_mode and self._clip_frames:
+            empty = self._clip_frames[0]
+        if frame is None or empty is None or not ref.is_complete() or empty.shape != frame.shape:
+            return None
+        return frame, empty, ref
 
     # ========================================================== auto measure
     def _open_analysis(self) -> None:
@@ -964,5 +1198,10 @@ class MainWindow(QMainWindow):
         if self._auto_thread is not None and self._auto_thread.isRunning():
             self._auto_thread.wait(3000)
         self._persist_analysis()
+        if self._scan_thread is not None and self._scan_thread.isRunning():
+            self._scan_thread.wait(5000)
+        if not self.config.get("atletieknu", {}).get("enabled"):
+            self.config.set("athlete_text", self.athlete_combo.currentText().strip())
+        self.results.close()
         self.config.save()
         super().closeEvent(event)

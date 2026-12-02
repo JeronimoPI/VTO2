@@ -51,6 +51,22 @@ only packaging differs for Windows (Phase 2).
     and is billed to your Google account. The key is stored only in the local settings file.
 - **Windows**: network-card choice, NDI per adapter and camera search work the same; the
   installer adds a Windows Firewall rule for VTO so discovery replies get through.
+- **Auto-meten na opname** (on by default, *Meetinstellingen*): after each REC, VTO scans the
+  clip (frame 0 = empty frame), picks the take-off frame (the planted foot: the longest run of
+  still frames near the line, frontmost tip) and places the measurement as *(voorstel)*.
+  With the AI method the frame is chosen offline and the tip is measured by Gemini.
+- **Live sensitivity preview** in *Meetinstellingen*: red = pixels seen as shoe/athlete,
+  green cross = found tip; updates while you drag the threshold.
+- **Athlete per jump**: *ATLEET* field on the main screen (type a name or bib), or with the
+  **Atletiek.nu** link (*Wedstrijd*): country → competition → discipline → group → athletes,
+  then pick from the list (search by name or bib). Uses the public pages of the Atletiek.nu
+  app (no official API) — if they change, typing a name keeps working.
+- **Uitslag per sprong**: every clip is stored as a jump (local `results.db`): athlete,
+  distance and VTO's verdict (valid/foul from the measurement). The *UITSLAG* bar in review
+  lets the official overrule it (**Geldig / Overtreding** + reason: afzet, landing,
+  uitstappen, tijd, andere); the overrule is kept when you re-measure.
+- **Uitslagen** window: jumps per athlete with a summary, double-click opens the clip, and
+  **Exporteren naar Excel** (`.xlsx`: sheet *Sprongen* + *Overzicht per atleet*).
 - **Photo** — *Zoals getoond* (exactly what's on screen, incl. zoom) or *Volledig beeld*
   (full frame at source resolution with lines + measurement). Saved as PNG in
   `<clip folder>/Pictures/`, e.g. `VTO_sprong_003_foto_01.png` (or `VTO_sprong_live_foto_01.png`).

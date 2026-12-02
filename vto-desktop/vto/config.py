@@ -37,6 +37,16 @@ DEFAULTS: dict = {
         "threshold": 35,
         "gemini_key": "",
         "gemini_model": "gemini-3-flash-preview",
+        "auto_after_record": True,
+    },
+    "athlete_text": "",
+    "atletieknu": {
+        "enabled": False,
+        "country": "BE",
+        "competition": None,
+        "discipline": None,
+        "group": None,
+        "athletes": [],
     },
 }
 

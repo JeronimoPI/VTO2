@@ -1,0 +1,128 @@
+"""Results per jump, stored locally in SQLite (results.db next to settings.json).
+
+Each recorded clip becomes one jump. VTO fills distance + automatic verdict from the
+measurement; the official can overrule it (with a reason such as landing or stepping out).
+"""
+from __future__ import annotations
+
+import sqlite3
+from datetime import datetime, timezone
+from typing import Dict, List, Optional
+
+VALID = "geldig"
+FOUL = "overtreding"
+REASONS = ["Afzet (nullijn)", "Landing", "Uitstappen", "Tijd overschreden", "Andere"]
+
+_COLUMNS = [
+    "id", "created_at", "clip_path", "athlete", "bib", "club", "category",
+    "competition", "discipline", "grp", "distance_cm", "auto_verdict", "verdict",
+    "overridden", "reason",
+]
+
+
+class ResultsStore:
+    def __init__(self, path: str):
+        self.path = path
+        self._db = sqlite3.connect(path)
+        self._db.row_factory = sqlite3.Row
+        self._db.execute(
+            """CREATE TABLE IF NOT EXISTS jumps (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at TEXT NOT NULL,
+                clip_path TEXT UNIQUE,
+                athlete TEXT, bib TEXT, club TEXT, category TEXT,
+                competition TEXT, discipline TEXT, grp TEXT,
+                distance_cm REAL,
+                auto_verdict TEXT, verdict TEXT,
+                overridden INTEGER DEFAULT 0,
+                reason TEXT DEFAULT ''
+            )"""
+        )
+        self._db.commit()
+
+    def close(self) -> None:
+        self._db.close()
+
+    def add_jump(self, clip_path: str, athlete: Dict[str, str], context: Dict[str, str]) -> int:
+        cur = self._db.execute(
+            """INSERT OR REPLACE INTO jumps (created_at, clip_path, athlete, bib, club, category,
+               competition, discipline, grp) VALUES (?,?,?,?,?,?,?,?,?)""",
+            (datetime.now(timezone.utc).isoformat(), clip_path, athlete.get("name", ""),
+             athlete.get("bib", ""), athlete.get("club", ""), athlete.get("category", ""),
+             context.get("competition", ""), context.get("discipline", ""), context.get("group", "")),
+        )
+        self._db.commit()
+        return int(cur.lastrowid)
+
+    def by_clip(self, clip_path: str) -> Optional[dict]:
+        row = self._db.execute("SELECT * FROM jumps WHERE clip_path = ?", (clip_path,)).fetchone()
+        return dict(row) if row else None
+
+    def get(self, jump_id: int) -> Optional[dict]:
+        row = self._db.execute("SELECT * FROM jumps WHERE id = ?", (jump_id,)).fetchone()
+        return dict(row) if row else None
+
+    def set_measurement(self, jump_id: int, distance_cm: float, foul: bool) -> dict:
+        """Store the measurement; the verdict follows it unless the official overruled it."""
+        auto = FOUL if foul else VALID
+        self._db.execute(
+            """UPDATE jumps SET distance_cm = ?, auto_verdict = ?,
+               verdict = CASE WHEN overridden = 1 THEN verdict ELSE ? END,
+               reason = CASE WHEN overridden = 1 THEN reason ELSE ? END
+               WHERE id = ?""",
+            (round(float(distance_cm), 1), auto, auto, REASONS[0] if foul else "", jump_id),
+        )
+        self._db.commit()
+        return self.get(jump_id)
+
+    def set_verdict(self, jump_id: int, verdict: str, reason: str = "") -> dict:
+        row = self.get(jump_id) or {}
+        overridden = 0 if (verdict == row.get("auto_verdict") and not reason
+                           or verdict == row.get("auto_verdict") == FOUL and reason == REASONS[0]) else 1
+        self._db.execute("UPDATE jumps SET verdict = ?, reason = ?, overridden = ? WHERE id = ?",
+                         (verdict, reason if verdict == FOUL else "", overridden, jump_id))
+        self._db.commit()
+        return self.get(jump_id)
+
+    def jumps(self, athlete_key: Optional[str] = None) -> List[dict]:
+        rows = self._db.execute("SELECT * FROM jumps ORDER BY created_at, id").fetchall()
+        out = [dict(r) for r in rows]
+        if athlete_key:
+            out = [r for r in out if athlete_label(r) == athlete_key]
+        return out
+
+    def athletes(self) -> List[str]:
+        seen: List[str] = []
+        for r in self.jumps():
+            key = athlete_label(r)
+            if key not in seen:
+                seen.append(key)
+        return seen
+
+    def delete(self, jump_id: int) -> None:
+        self._db.execute("DELETE FROM jumps WHERE id = ?", (jump_id,))
+        self._db.commit()
+
+
+def athlete_label(row: dict) -> str:
+    name = (row.get("athlete") or "").strip() or "Onbekend"
+    bib = (row.get("bib") or "").strip()
+    return f"{bib} – {name}" if bib else name
+
+
+def summarise(rows: List[dict]) -> List[dict]:
+    """Per athlete: number of jumps, valid, fouls, smallest valid distance to the line."""
+    out: Dict[str, dict] = {}
+    for r in rows:
+        key = athlete_label(r)
+        s = out.setdefault(key, {"athlete": key, "club": r.get("club") or "", "jumps": 0,
+                                 "valid": 0, "fouls": 0, "best_valid_cm": None})
+        s["jumps"] += 1
+        if r.get("verdict") == VALID:
+            s["valid"] += 1
+            d = r.get("distance_cm")
+            if d is not None and (s["best_valid_cm"] is None or d < s["best_valid_cm"]):
+                s["best_valid_cm"] = d
+        elif r.get("verdict") == FOUL:
+            s["fouls"] += 1
+    return list(out.values())

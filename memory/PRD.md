@@ -78,3 +78,10 @@ app, **VTO — Video Take-Off**, to judge the take-off in long jump / triple jum
 - Suggestion shown "(voorstel)"; measuring point moves ONLY with Shift+click once placed. "Leeg beeld" button sets the empty frame (default clip frame 0).
 - Windows: loopback filter for Windows names, broadcast derived from netmask, Inno Setup firewall rule (+ removal on uninstall), psutil hiddenimport.
 - Verified: 61 logic tests (synthetic take-off image, mocked Gemini), offscreen smoke test. Not verified: real Gemini call, real footage accuracy, Windows runtime.
+
+## Update — Auto-measure after REC, sensitivity preview, results per jump, Atletiek.nu (Dec 2026)
+- Take-off frame: autodetect.TipDetector (crop around plank) + pick_takeoff_frame (longest still run near line, frontmost) + scan_clip; _ClipScanThread after each recording (toggle auto_measure.auto_after_record, default on). AI method: frame chosen offline, tip by Gemini.
+- Meetinstellingen live preview (mask red, tip green cross, 300 ms timer while open).
+- Results: vto/core/results.py SQLite results.db (jumps: athlete/bib/club/category/competition/discipline/grp, distance_cm, auto_verdict, verdict, overridden, reason). Override survives re-measure. UITSLAG bar in review (Geldig/Overtreding + reason). Uitslagen dialog (filter per athlete, summary, double-click opens clip, delete, Excel export via openpyxl: Sprongen + Overzicht per atleet).
+- Atletiek.nu (vto/integrations/atletieknu.py): athletics.app mobile pages (unofficial): search by country, registrations filters onderdeel_id / ranglijst_id, athletes (bib, name, category, club). Wedstrijd dialog; ATLEET combo on main screen (list when linked, free text otherwise). Live-checked from preview pod (BE: 101 competitions).
+- Dialog QSS fixed (dark QDialog/QGroupBox/QList/QTable). 74 tests pass; offscreen end-to-end smoke OK.
