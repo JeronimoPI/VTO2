@@ -1,0 +1,28 @@
+{
+  "summary": "Checked the VTO desktop CI dependency fix using bash only. I reproduced the original failure on the previous commit (HEAD~1) in a venv with only numpy: 74 tests ran and 9 errored (cv2 x5, requests x3, openpyxl x1). Fixed version in a clean Python 3.11.18 venv (requirements-build.txt + constraints.txt; local PySide6 6.8.0.2 because the pip mirror has no Linux PySide6 6.9.3): pip check is clean and 78 tests ran with 0 failures, 0 errors and 0 skipped. test_autodetect 16/16, test_results_v4 13/13, test_features_v3 13/13 and test_dependencies 4/4 pass. No skip or expectedFailure markers. No app code or existing test changed in the last commit; only test_dependencies.py was added. Guard check on a copy: removing openpyxl from requirements.txt makes test_every_import_is_declared fail and name openpyxl. pip download with --only-binary for win_amd64, macOS arm64 and macOS Intel resolves every pin, including PySide6 6.9.3, numpy 2.4.6 and opencv 4.14.0.94. PyInstaller build of a copy works, and the --self-test exits 0: frozen=true, errors=[], warnings=[], 46 modules including numpy, cv2, requests, openpyxl, psutil, PySide6.*, hid, cyndilib, StreamDeck and every vto.* module. A rebuild with excludes=['openpyxl'] makes the self-test exit 1 with 'openpyxl: not bundled'. Versions: numpy 2.4.6 (Requires-Python >=3.11), cv2 4.14.0, and opencv-python requires numpy>=2 on Python >=3.9. All 3 workflows parse as YAML and each has a single 'build' job on macos-15-intel, macos-15 or windows-latest. Each job runs setup-python (python-version-file) → pip install -r requirements-build.txt -c constraints.txt → pip check → unittest discover → PyInstaller (Windows: python -m PyInstaller; macOS: PYTHON=python ./build_dmg.sh) → self-test. build_dmg.sh and run_tests.sh pass bash -n. main.py still opens the normal GUI when --self-test is absent. MainWindow builds and shows offscreen with a temporary Config. Not verified: real GitHub Actions runs on macOS and Windows (not possible from this pod).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "macOS minimum version (vto.spec LSMinimumSystemVersion 12.0; README 'PySide6 6.9.3 (macOS 12+)')", "issue": "The pinned wheels do not support macOS 12. opencv-python 4.14.0.94 has no wheel for macOS 12: arm64 needs macOS 13, x86_64 needs macOS 14. cyndilib 0.1.4 wheels are macosx_13_0. On the macos-15 runners pip picks numpy 2.4.6 macosx_14_0 wheels. So the built DMGs in practice need macOS 14+ (Intel) and 13/14+ (Apple Silicon), but they claim 12.0. CI is not affected. The old unpinned setup would have fetched the same latest opencv, so the problem is partly older, but the README claim is new."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/vto-desktop/tests/test_dependencies.py"],
+  "action_items": [
+    "Optional: correct the README 'macOS 12+' note and LSMinimumSystemVersion in vto.spec to match the pinned wheels (macOS 14 for Intel; check Apple Silicon: opencv/cyndilib 13.0, numpy picks 14.0 on the macos-15 runner). Another option is to pin numpy/opencv versions that still have macOS 12 wheels, if macOS 12 support matters to the user.",
+    "Have the user push with 'Save to GitHub' and confirm the three workflows pass on the real runners. That is the only part not verifiable here, in particular Windows Start-Process self-test and macOS build_dmg.sh self-test with PySide6 6.9.3."
+  ],
+  "critical_code_review_comments": [
+    "Workflows: the order is correct and the same interpreter (python -m) is used everywhere. pip cache keys include all 3 dependency files. No issues found.",
+    "Windows self-test: VTO.exe is built with console=False, so sys.stdout is None and print() silently does nothing. The JSON file report, which the workflow reads, is still written. OK.",
+    "test_dependencies: the AST scan covers main.py and vto/**. Lazy imports inside functions are covered because ast.walk visits all nodes. Platform-specific stdlib modules (e.g. winreg) are skipped via sys.stdlib_module_names. Good design.",
+    "Dependabot may bump requirements.txt ranges without updating constraints.txt. test_constraints_pin_every_requirement_within_range will catch the mismatch in the PR, so this is acceptable."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (78/78 unit tests; all 9 requested verification items passed)", "frontend": "N/A (desktop app, no web UI)"},
+  "seed_data_creation": "None. All negative tests ran on copies under /root/qa_work, which was deleted afterwards. Note: /tmp is wiped between tool calls in this pod, so use another directory for scratch work.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Desktop PySide6 app at /app/vto-desktop with no server. Set up a clean venv with python3.11 -m venv, then pip install -r requirements-build.txt -c <constraints without PySide6/shiboken6 lines>. Run QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v (78 tests). /tmp is wiped between bash calls, so use /root/<dir>.",
+  "rca of the issue": "Root cause: the old workflows had a separate ubuntu test job that installed only numpy before running unittest, so the modules that import cv2/requests/openpyxl failed with ModuleNotFoundError. Reproduced on HEAD~1: 74 tests, 9 errors (5 cv2, 3 requests, 1 openpyxl). Fix: a single build job per OS installs requirements-build.txt with constraints.txt, runs pip check and the full test suite, then builds and self-tests the packaged app. A dependency-guard test now fails CI when a new import is not declared."
+}

@@ -90,7 +90,7 @@ only packaging differs for Windows (Phase 2).
 
 ## Requirements
 
-- macOS 12+ (Apple Silicon or Intel) or Windows 10/11 x64, **Python 3.11** (from `.python-version`)
+- macOS 14+ (Apple Silicon or Intel) or Windows 10/11 x64, **Python 3.11** (from `.python-version`)
 - For NDI: the **NDI runtime** installed (e.g. NDI Tools) or `libndi.dylib` alongside the app
 - For the jog wheel: an **Elgato Stream Deck** (Stream Deck **Plus** has the rotary dials) and
   `hidapi` (installed via `requirements.txt`; on macOS also `brew install hidapi` if needed)
@@ -190,8 +190,9 @@ launch SmartScreen shows an "unknown publisher" prompt — click **More info →
 
 Always install with `python -m pip install -r requirements-build.txt -c constraints.txt`.
 Verified combination: Python 3.11 · numpy 2.4.6 · opencv-python 4.14.0.94 · PySide6 6.9.3
-(macOS 12+) · requests 2.34.2 · openpyxl 3.1.5 · psutil 7.2.2 · cyndilib 0.1.4 · PyInstaller 6.22.3.
-(numpy 2.5 needs Python 3.12; PySide6 6.10+ needs macOS 13+.)
+· requests 2.34.2 · openpyxl 3.1.5 · psutil 7.2.2 · cyndilib 0.1.4 · PyInstaller 6.22.3.
+The Mac builds need **macOS 14+** (the opencv-python Intel wheel and the numpy wheels chosen on
+the macOS 15 runners target macOS 14). numpy 2.5 needs Python 3.12.
 
 **Adding a dependency:** add it to `requirements.txt` (range) **and** `constraints.txt` (exact pin).
 `tests/test_dependencies.py` scans every `import` in the app and fails CI if a third-party module

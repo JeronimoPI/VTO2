@@ -91,3 +91,4 @@ app, **VTO — Video Take-Off**, to judge the take-off in long jump / triple jum
 - Now: .python-version (3.11), requirements.txt (ranges w/ upper bounds), requirements-build.txt (+pyinstaller, packaging), constraints.txt (exact pins verified via pip download for macOS x86_64/arm64/win_amd64). Each workflow = one job: install (python -m pip, -c constraints) → pip check → full unittest → PyInstaller → packaged `VTO --self-test` → artifact. Added pull_request trigger, pip cache, dependabot.
 - tests/test_dependencies.py: AST import scan vs requirements; installed-in-range; constraints pin every req. vto.spec: collect_submodules('vto') + collect_all(cyndilib, StreamDeck). main.py --self-test.
 - Note: pod mirror lacks PySide6>=6.9 for Linux; local verification used 6.8.0.2 (CI uses 6.9.3).
+- macOS minimum raised to 14.0 (LSMinimumSystemVersion) to match pinned wheels (testing agent finding).

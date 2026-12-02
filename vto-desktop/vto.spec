@@ -87,6 +87,7 @@ if sys.platform == "darwin":
                 "_ndi._udp",
             ],
             "NSHighResolutionCapable": True,
-            "LSMinimumSystemVersion": "12.0",
+            # Pinned wheels (numpy/opencv on the macOS 15 runners) need macOS 14+.
+            "LSMinimumSystemVersion": "14.0",
         },
     )
