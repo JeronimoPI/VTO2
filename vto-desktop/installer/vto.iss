@@ -40,4 +40,9 @@ Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
+; Allow inbound replies for NDI / ZowieCam discovery through Windows Firewall.
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""VTO"" dir=in action=allow program=""{app}\{#MyAppExeName}"" enable=yes"; Flags: runhidden
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
+
+[UninstallRun]
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""VTO"""; Flags: runhidden; RunOnceId: "RemoveVTOFirewallRule"

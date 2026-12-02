@@ -32,6 +32,12 @@ DEFAULTS: dict = {
     },
     "review_speed": 0.5,
     "foul_alert": True,
+    "auto_measure": {
+        "method": "diff",      # 'diff' (offline) | 'ai' (Gemini)
+        "threshold": 35,
+        "gemini_key": "",
+        "gemini_model": "gemini-3-flash-preview",
+    },
 }
 
 

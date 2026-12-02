@@ -18,6 +18,24 @@ AUTO_LABEL = "Automatisch (alle netwerken)"
 AUTO_VALUE = ""
 
 
+def _is_loopback(name: str) -> bool:
+    # macOS/Linux 'lo', 'lo0'; Windows 'Loopback Pseudo-Interface 1'.
+    low = name.lower()
+    return low == "lo" or low.startswith("lo0") or "loopback" in low
+
+
+def _broadcast(address: str, netmask: str, broadcast: str) -> str:
+    # Windows reports no broadcast address; derive it from the netmask.
+    if broadcast:
+        return broadcast
+    try:
+        import ipaddress
+
+        return str(ipaddress.IPv4Network(f"{address}/{netmask}", strict=False).broadcast_address)
+    except Exception:
+        return ""
+
+
 def list_network_adapters() -> List[Tuple[str, str]]:
     adapters: List[Tuple[str, str]] = [(AUTO_LABEL, AUTO_VALUE)]
     try:
@@ -26,7 +44,7 @@ def list_network_adapters() -> List[Tuple[str, str]]:
         stats = psutil.net_if_stats()
         addrs = psutil.net_if_addrs()
         for name in sorted(addrs.keys()):
-            if name == "lo" or name.startswith("lo"):
+            if _is_loopback(name):
                 continue
             st = stats.get(name)
             if st is not None and not st.isup:
@@ -48,7 +66,7 @@ def list_network_adapters() -> List[Tuple[str, str]]:
     # Fallback without psutil: POSIX interface names only.
     try:
         for _idx, name in socket.if_nameindex():
-            if name == "lo" or name.startswith("lo"):
+            if _is_loopback(name):
                 continue
             adapters.append((name, name))
     except Exception:
@@ -65,7 +83,7 @@ def adapter_ipv4(name: str) -> Tuple[str, str]:
 
         for a in psutil.net_if_addrs().get(name, []):
             if a.family == socket.AF_INET and a.address and not a.address.startswith("127."):
-                return a.address, (a.broadcast or "")
+                return a.address, _broadcast(a.address, a.netmask or "", a.broadcast or "")
     except Exception:
         pass
     return "", ""

@@ -71,3 +71,10 @@ app, **VTO — Video Take-Off**, to judge the take-off in long jump / triple jum
 - Photo: "Zoals getoond" (widget grab, no HUD) and "Volledig beeld" (source-res render) -> <save_folder>/Pictures/<clip|prefix_live>_foto_NN.png.
 - Foul alert: Reference.is_foul (sand side = opposite of board points), red "OVERTREDING" on image + readout; toggle "Overtreding melden" persisted in config foul_alert.
 - Verified: 45 logic tests, offscreen smoke test (foul readout, toggle persist, both photos, NDI config file, discovery sockets). Not verified on real Mac/cameras.
+
+## Update — Auto-measure + Windows network (Dec 2026)
+- Auto-meten: vto/core/autodetect.py (frame vs empty frame diff, ROI around plank, largest blob, frontmost pixel toward sand) and vto/analysis/gemini.py (REST generateContent, gemini-3-flash-preview, user's own key, crop with lines drawn, [y,x] 0-1000).
+- New "Meetinstellingen" dialog (vto/ui/analysis_dialog.py): Overtreding melden (moved here), method (diff/ai), threshold, Gemini key + model. Config key auto_measure.
+- Suggestion shown "(voorstel)"; measuring point moves ONLY with Shift+click once placed. "Leeg beeld" button sets the empty frame (default clip frame 0).
+- Windows: loopback filter for Windows names, broadcast derived from netmask, Inno Setup firewall rule (+ removal on uninstall), psutil hiddenimport.
+- Verified: 61 logic tests (synthetic take-off image, mocked Gemini), offscreen smoke test. Not verified: real Gemini call, real footage accuracy, Windows runtime.

@@ -18,6 +18,7 @@ hiddenimports = [
     "cyndilib",
     "StreamDeck",
     "StreamDeck.Transport.LibUSBHIDAPI",
+    "psutil",
 ]
 
 a = Analysis(

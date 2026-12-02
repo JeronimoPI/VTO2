@@ -39,7 +39,18 @@ only packaging differs for Windows (Phase 2).
   are never changed.
 - **REC** — one press captures **3 s before + 5 s after** (8 s total) from a continuous buffer
 - **Foul alert ("Overtreding melden")** — when on, a measurement past the null line on the
-  sand side (away from the board) turns red with **OVERTREDING**. On/off is remembered.
+  sand side (away from the board) turns red with **OVERTREDING**. On/off is remembered
+  (now in **Meetinstellingen**).
+- **Auto-meten** — VTO proposes the front tip of the shoe in the current frame, shown as
+  *(voorstel)*. Move the measuring point only with **Shift + click** (plain clicks never move
+  an existing point). Method chosen in **Meetinstellingen**:
+  - *Vergelijken met leeg beeld* (default, offline, free): compares with an empty frame —
+    the clip's first (pre-roll) frame, or one you set with **Leeg beeld**; adjustable threshold.
+  - *AI-beeldherkenning (Gemini)*: sends a crop around the plank to Google Gemini
+    (`gemini-3-flash-preview`) with **your own API key** (aistudio.google.com); needs internet
+    and is billed to your Google account. The key is stored only in the local settings file.
+- **Windows**: network-card choice, NDI per adapter and camera search work the same; the
+  installer adds a Windows Firewall rule for VTO so discovery replies get through.
 - **Photo** — *Zoals getoond* (exactly what's on screen, incl. zoom) or *Volledig beeld*
   (full frame at source resolution with lines + measurement). Saved as PNG in
   `<clip folder>/Pictures/`, e.g. `VTO_sprong_003_foto_01.png` (or `VTO_sprong_live_foto_01.png`).

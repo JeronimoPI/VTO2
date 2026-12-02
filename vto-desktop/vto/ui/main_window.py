@@ -14,7 +14,6 @@ from PySide6.QtGui import QAction, QColor
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
-    QCheckBox,
     QColorDialog,
     QFileDialog,
     QFrame,
@@ -36,6 +35,7 @@ from ..video.capture import CaptureThread
 from ..video.recorder import load_clip_frames
 from .control_bar import ZowieCamBar
 from .review_controls import ReviewControls
+from .analysis_dialog import AnalysisDialog
 from .settings_dialog import SettingsDialog
 from .style import APP_QSS
 from .video_view import MODE_IDLE, MODE_MEASURE, VideoView
@@ -77,6 +77,33 @@ class _CamScanThread(QThread):
             self.found.emit([])
 
 
+class _AutoMeasureThread(QThread):
+    """Runs the shoe-tip detection (offline comparison or Gemini) off the UI thread."""
+
+    done = Signal(object, str)  # (point or None, error message)
+
+    def __init__(self, method: str, frame, background, ref: Reference, params: dict, parent=None):
+        super().__init__(parent)
+        self._method, self._frame, self._bg = method, frame, background
+        self._ref, self._params = ref, params
+
+    def run(self) -> None:
+        try:
+            if self._method == "ai":
+                from ..analysis.gemini import locate_shoe_tip
+
+                pt = locate_shoe_tip(self._frame, self._ref, self._params.get("gemini_key", ""),
+                                     self._params.get("gemini_model", ""))
+            else:
+                from ..core.autodetect import find_shoe_tip
+
+                pt = find_shoe_tip(self._frame, self._bg, self._ref,
+                                   threshold=int(self._params.get("threshold", 35)))
+            self.done.emit(pt, "")
+        except Exception as exc:  # noqa: BLE001
+            self.done.emit(None, str(exc))
+
+
 class MainWindow(QMainWindow):
     def __init__(self, config: Optional[Config] = None, ndi_ip: str = ""):
         super().__init__()
@@ -94,6 +121,8 @@ class MainWindow(QMainWindow):
         self._applied_adapter = self.config.get("network_adapter", "")
         self._cam_scan: Optional[_CamScanThread] = None
         self._clip_path: Optional[str] = None
+        self._empty_frame: Optional[np.ndarray] = None
+        self._auto_thread: Optional[_AutoMeasureThread] = None
 
         self._review_mode = False
         self._clip_frames: List[np.ndarray] = []
@@ -185,6 +214,16 @@ class MainWindow(QMainWindow):
         self.settings_btn.clicked.connect(self._open_settings)
         lay.addWidget(self.settings_btn)
 
+        self.analysis = AnalysisDialog(self)
+        self.foul_check = self.analysis.foul_check
+        self.foul_check.toggled.connect(self._on_foul_toggle)
+        self.analysis.accepted.connect(self._persist_analysis)
+        self.analysis.rejected.connect(self._persist_analysis)
+        self.analysis_btn = QPushButton("Meetinstellingen")
+        self.analysis_btn.setToolTip("Overtreding melden en de methode voor automatisch meten.")
+        self.analysis_btn.clicked.connect(self._open_analysis)
+        lay.addWidget(self.analysis_btn)
+
         lay.addStretch(1)
         self.start_btn = QPushButton("Start")
         self.start_btn.clicked.connect(self._toggle_capture)
@@ -257,10 +296,14 @@ class MainWindow(QMainWindow):
         self.readout.setObjectName("Readout")
         meas_row.addWidget(self.measure_btn)
         meas_row.addWidget(self.readout)
-        self.foul_check = QCheckBox("Overtreding melden")
-        self.foul_check.setToolTip("Meting rood met 'OVERTREDING' als het punt voorbij de nullijn in het zand ligt.")
-        self.foul_check.toggled.connect(self._on_foul_toggle)
-        meas_row.addWidget(self.foul_check)
+        self.auto_btn = QPushButton("Auto-meten")
+        self.auto_btn.setToolTip("VTO zoekt zelf het voorste punt van de schoen in dit frame.")
+        self.auto_btn.clicked.connect(self._auto_measure)
+        meas_row.addWidget(self.auto_btn)
+        self.empty_btn = QPushButton("Leeg beeld")
+        self.empty_btn.setToolTip("Gebruik het huidige frame (niemand op de plank) als vergelijkingsbeeld.")
+        self.empty_btn.clicked.connect(self._set_empty_frame)
+        meas_row.addWidget(self.empty_btn)
         meas_box.addWidget(meas_title)
         meas_box.addLayout(meas_row)
         row_a.addLayout(meas_box)
@@ -392,6 +435,7 @@ class MainWindow(QMainWindow):
         self._apply_overlay()
         self._update_active_source_label()
 
+        self.analysis.load(self.config.get("auto_measure", {}))
         self.foul_check.setChecked(bool(self.config.get("foul_alert", True)))
         self.video.set_foul_alert(self.foul_check.isChecked())
         # Only user changes (not the restore above) trigger the restart prompt.
@@ -570,6 +614,7 @@ class MainWindow(QMainWindow):
             return
         self._clip_frames = frames
         self._clip_path = path
+        self._empty_frame = None  # default: first frame of this clip
         self._clip_fps = fps
         self._clip_index = 0
         self.video.reset_view()
@@ -762,10 +807,68 @@ class MainWindow(QMainWindow):
     def _on_cameras_found(self, cameras: list) -> None:
         self.camera_bar.set_searching(False)
         if not cameras:
-            self._set_status("Geen camera's gevonden. Controleer netwerkkaart/kabel of vul het adres handmatig in.")
+            extra = " en of Windows Firewall VTO toelaat" if sys.platform.startswith("win") else ""
+            self._set_status(f"Geen camera's gevonden. Controleer netwerkkaart/kabel{extra}, of vul het adres handmatig in.")
             return
         self._set_status(f"{len(cameras)} camera('s) gevonden — kies er een.")
         self.camera_bar.show_discovered(cameras)
+
+    # ========================================================== auto measure
+    def _open_analysis(self) -> None:
+        self.analysis.show()
+        self.analysis.raise_()
+        self.analysis.activateWindow()
+
+    def _persist_analysis(self) -> None:
+        self.config.set("auto_measure", self.analysis.values())
+        self.config.save()
+
+    def _set_empty_frame(self) -> None:
+        frame = self.video.current_frame()
+        if frame is None:
+            self._set_status("Geen beeld om als leeg beeld te gebruiken.")
+            return
+        self._empty_frame = frame.copy()
+        self._set_status("Leeg beeld ingesteld: dit frame wordt gebruikt om de schoen te vinden.")
+
+    def _auto_measure(self) -> None:
+        if self._auto_thread is not None and self._auto_thread.isRunning():
+            return
+        frame = self.video.current_frame()
+        ref = self.video.reference()
+        if frame is None:
+            self._set_status("Geen beeld om te meten.")
+            return
+        if not ref.is_complete():
+            self._set_status("Zet eerst de volledige referentie (4 punten).")
+            return
+        params = self.analysis.values()
+        method = params["method"]
+        background = self._empty_frame
+        if background is None and self._review_mode and self._clip_frames:
+            background = self._clip_frames[0]
+        if method == "diff" and background is None:
+            self._set_status("Klik eerst op 'Leeg beeld' wanneer er niemand op de plank staat.")
+            return
+        self.auto_btn.setEnabled(False)
+        self.auto_btn.setText("Zoeken…")
+        self._set_status("AI zoekt de schoen…" if method == "ai" else "Schoen zoeken…")
+        self._auto_thread = _AutoMeasureThread(
+            method, frame.copy(), background, Reference.from_dict(ref.to_dict()), params, self)
+        self._auto_thread.done.connect(self._on_auto_measured)
+        self._auto_thread.start()
+
+    def _on_auto_measured(self, point, error: str) -> None:
+        self.auto_btn.setEnabled(True)
+        self.auto_btn.setText("Auto-meten")
+        if error:
+            self._set_status(f"Automatisch meten mislukt: {error}")
+            return
+        if point is None:
+            self._set_status("Geen schoen gevonden bij de plank. Meet handmatig of kies een ander frame.")
+            return
+        self.video.set_measure_point(point, auto=True)
+        self._set_status("Voorstel geplaatst. Shift+klik om het meetpunt te verplaatsen.")
 
     # ============================================================ network
     def _on_adapter_chosen(self, _idx: int) -> None:
@@ -858,5 +961,8 @@ class MainWindow(QMainWindow):
             self._ndi_scan.wait(3000)
         if self._cam_scan is not None and self._cam_scan.isRunning():
             self._cam_scan.wait(3000)
+        if self._auto_thread is not None and self._auto_thread.isRunning():
+            self._auto_thread.wait(3000)
+        self._persist_analysis()
         self.config.save()
         super().closeEvent(event)

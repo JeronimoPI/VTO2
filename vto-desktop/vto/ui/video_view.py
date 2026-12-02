@@ -50,6 +50,7 @@ class VideoView(QWidget):
         self._measure_point: Optional[tuple] = None
         self._measure_cm: Optional[float] = None
         self._measure_foul = False
+        self._measure_auto = False
         self._foul_alert = True
         self._hide_hud = False
 
@@ -76,6 +77,14 @@ class VideoView(QWidget):
     def set_frame(self, frame: np.ndarray) -> None:
         self._frame = frame
         self.update()
+
+    def current_frame(self) -> Optional[np.ndarray]:
+        return self._frame
+
+    def set_measure_point(self, src: tuple, auto: bool = False) -> None:
+        """Place the measuring point (e.g. an automatic suggestion)."""
+        self._measure_auto = auto
+        self._do_measure(src)
 
     def clear_frame(self) -> None:
         self._frame = None
@@ -110,6 +119,7 @@ class VideoView(QWidget):
         self._measure_point = None
         self._measure_cm = None
         self._measure_foul = False
+        self._measure_auto = False
         self.update()
 
     def set_foul_alert(self, on: bool) -> None:
@@ -283,6 +293,8 @@ class VideoView(QWidget):
         foul = self._foul_alert and self._measure_foul
         color = QColor("#ff2d2d") if foul else QColor("#00e0a4")
         text = f"OVERTREDING  {self._measure_cm:.1f} cm" if foul else f"{self._measure_cm:.1f} cm"
+        if self._measure_auto and not self._hide_hud:
+            text += "  (voorstel)"
         painter.setPen(QPen(color, 2))
         painter.setBrush(color)
         painter.drawEllipse(wp, 5, 5)
@@ -331,9 +343,21 @@ class VideoView(QWidget):
             self.update()
             return
 
-        if self._mode == MODE_MEASURE:
+        # Shift + click moves the measuring point (guards against accidental clicks).
+        if event.button() == Qt.LeftButton and event.modifiers() & Qt.ShiftModifier:
             src = self._widget_to_src(event.position())
             if src is not None:
+                self._measure_auto = False
+                self._do_measure(src)
+            return
+
+        if self._mode == MODE_MEASURE:
+            if self._measure_point is not None:
+                self.status.emit("Meetpunt staat al: gebruik Shift+klik om het te verplaatsen.")
+                return
+            src = self._widget_to_src(event.position())
+            if src is not None:
+                self._measure_auto = False
                 self._do_measure(src)
             return
 
