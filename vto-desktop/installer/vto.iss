@@ -8,10 +8,15 @@
 #define MyAppName "VTO"
 #define MyAppExeName "VTO.exe"
 #define MyAppPublisher "VTO"
+; CI passes the release version: ISCC.exe /DMyAppVersion=1.2.3 installer\vto.iss
+#ifndef MyAppVersion
+  #define MyAppVersion "0.0.0-dev"
+#endif
 
 [Setup]
 AppName={#MyAppName}
-AppVersion=1.0.0
+AppVersion={#MyAppVersion}
+AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}

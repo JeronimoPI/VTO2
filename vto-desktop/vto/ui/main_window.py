@@ -38,6 +38,7 @@ from ..video.recorder import load_clip_frames
 from .control_bar import ZowieCamBar
 from .review_controls import ReviewControls
 from ..core.results import FOUL, REASONS, VALID, ResultsStore
+from ..version import get_version, window_title
 from .analysis_dialog import AnalysisDialog
 from .competition_dialog import CompetitionDialog
 from .results_dialog import ResultsDialog
@@ -127,10 +128,26 @@ class _ClipScanThread(QThread):
             self.done.emit(None, str(exc))
 
 
+class _UpdateCheckThread(QThread):
+    """Asks GitHub Releases for a newer VTO without blocking the UI."""
+
+    done = Signal(object, str)  # (release dict or None, 'not available' message)
+
+    def run(self) -> None:
+        from ..updates import UpdateUnavailable, check_for_update
+
+        try:
+            self.done.emit(check_for_update(), "")
+        except UpdateUnavailable as exc:
+            self.done.emit(None, str(exc))
+        except Exception as exc:  # noqa: BLE001
+            self.done.emit(None, f"Updatecontrole mislukt: {exc}")
+
+
 class MainWindow(QMainWindow):
     def __init__(self, config: Optional[Config] = None, ndi_ip: str = ""):
         super().__init__()
-        self.setWindowTitle("VTO — Video Take-Off")
+        self.setWindowTitle(window_title())
         self.resize(1280, 820)
         self.setStyleSheet(APP_QSS)
 
@@ -147,6 +164,8 @@ class MainWindow(QMainWindow):
         self._empty_frame: Optional[np.ndarray] = None
         self._auto_thread: Optional[_AutoMeasureThread] = None
         self._scan_thread: Optional[_ClipScanThread] = None
+        self._update_thread: Optional[_UpdateCheckThread] = None
+        self._update_manual = False
         self._current_jump_id: Optional[int] = None
         self._pending_athlete: Optional[dict] = None
         self.results = ResultsStore(os.path.join(os.path.dirname(self.config.path) or ".", "results.db"))
@@ -452,6 +471,14 @@ class MainWindow(QMainWindow):
         ndi_act = QAction("Find NDI sources", self)
         ndi_act.triggered.connect(self._refresh_ndi)
         menu.addAction(ndi_act)
+
+        help_menu = self.menuBar().addMenu("Help")
+        upd = QAction("Controleren op updates…", self)
+        upd.triggered.connect(lambda: self._check_updates(manual=True))
+        help_menu.addAction(upd)
+        about = QAction("Over VTO", self)
+        about.triggered.connect(self._show_about)
+        help_menu.addAction(about)
 
     # ============================================================ settings io
     def _restore_settings(self) -> None:
@@ -886,6 +913,53 @@ class MainWindow(QMainWindow):
         self._set_status(f"{len(cameras)} camera('s) gevonden — kies er een.")
         self.camera_bar.show_discovered(cameras)
 
+    # =============================================================== updates
+    def _check_updates(self, manual: bool = False) -> None:
+        if self._update_thread is not None and self._update_thread.isRunning():
+            return
+        self._update_manual = manual
+        if manual:
+            self._set_status("Controleren op updates…")
+        self._update_thread = _UpdateCheckThread(self)
+        self._update_thread.done.connect(self._on_update_checked)
+        self._update_thread.start()
+
+    def _on_update_checked(self, release, message: str) -> None:
+        manual = self._update_manual
+        if release is None:
+            if manual:
+                QMessageBox.information(self, "Updates", message or f"U gebruikt de nieuwste versie (v{get_version()}).")
+            return
+        skip = (self.config.get("updates", {}) or {}).get("skip_version", "")
+        if not manual and skip == release["version"]:
+            return
+        box = QMessageBox(self)
+        box.setWindowTitle("Nieuwe versie van VTO")
+        box.setText(f"VTO {release['version']} is beschikbaar.\nU gebruikt nu v{get_version()}.")
+        notes = release.get("notes") or ""
+        if notes:
+            box.setDetailedText(notes)
+        download = box.addButton("Downloaden", QMessageBox.AcceptRole)
+        box.addButton("Later", QMessageBox.RejectRole)
+        skip_btn = box.addButton("Deze versie overslaan", QMessageBox.DestructiveRole)
+        box.exec()
+        if box.clickedButton() is download:
+            from PySide6.QtCore import QUrl
+            from PySide6.QtGui import QDesktopServices
+
+            QDesktopServices.openUrl(QUrl(release["download_url"]))
+        elif box.clickedButton() is skip_btn:
+            self.config.update("updates", skip_version=release["version"])
+            self.config.save()
+
+    def _show_about(self) -> None:
+        from ..version import get_build_date, get_commit, get_repo
+
+        QMessageBox.about(self, "Over VTO",
+                          f"VTO — Video Take-Off\nVersie {get_version()}\n"
+                          f"Build: {get_build_date() or 'ontwikkelversie'}\n"
+                          f"Commit: {get_commit() or '—'}\nBron: {get_repo() or '—'}")
+
     # ============================================================== athletes
     def _show_dialog(self, dlg) -> None:
         dlg.show()
@@ -1185,6 +1259,8 @@ class MainWindow(QMainWindow):
         if not self._ndi_started:
             self._ndi_started = True
             QTimer.singleShot(300, self._start_ndi_scan)
+            if (self.config.get("updates", {}) or {}).get("check_on_start", True):
+                QTimer.singleShot(2500, self._check_updates)
 
     def closeEvent(self, event) -> None:
         self._stop_playback()
@@ -1197,6 +1273,8 @@ class MainWindow(QMainWindow):
             self._cam_scan.wait(3000)
         if self._auto_thread is not None and self._auto_thread.isRunning():
             self._auto_thread.wait(3000)
+        if self._update_thread is not None and self._update_thread.isRunning():
+            self._update_thread.wait(3000)
         self._persist_analysis()
         if self._scan_thread is not None and self._scan_thread.isRunning():
             self._scan_thread.wait(5000)

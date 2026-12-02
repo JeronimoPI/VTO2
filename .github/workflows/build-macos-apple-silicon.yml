@@ -5,9 +5,17 @@ on:
     branches: [ main, master ]
   pull_request:
   workflow_dispatch:
+  # Called by release.yml with the release version (tag builds run only via the release).
+  workflow_call:
+    inputs:
+      version:
+        description: "Release version, e.g. 1.2.3 (empty = development build)"
+        type: string
+        required: false
+        default: ""
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: vto-macos-apple-silicon-${{ github.ref }}-${{ inputs.version }}
   cancel-in-progress: true
 
 jobs:
@@ -47,6 +55,16 @@ jobs:
 
       - name: Run full unit test suite
         run: python -m unittest discover -s tests -v
+
+      - name: Write build info (version, build date, repository)
+        shell: bash
+        run: |
+          VERSION="${{ inputs.version }}"
+          if [ -z "$VERSION" ]; then
+            VERSION="$(python -c 'import vto; print(vto.__version__)')-dev.${{ github.run_number }}"
+          fi
+          python tools/write_build_info.py --version "$VERSION" --repo "${{ github.repository }}" --commit "${{ github.sha }}"
+          echo "VTO_VERSION=$VERSION" >> "$GITHUB_ENV"
 
       - name: Install create-dmg
         run: brew install create-dmg || true

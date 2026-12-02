@@ -92,3 +92,9 @@ app, **VTO — Video Take-Off**, to judge the take-off in long jump / triple jum
 - tests/test_dependencies.py: AST import scan vs requirements; installed-in-range; constraints pin every req. vto.spec: collect_submodules('vto') + collect_all(cyndilib, StreamDeck). main.py --self-test.
 - Note: pod mirror lacks PySide6>=6.9 for Linux; local verification used 6.8.0.2 (CI uses 6.9.3).
 - macOS minimum raised to 14.0 (LSMinimumSystemVersion) to match pinned wheels (testing agent finding).
+
+## Feature — Releases, version in title, update notice (Dec 2026)
+- release.yml: tag v*.*.* or workflow_dispatch(version) → prepare (validate, tag/release not existing) → calls the 3 build workflows (workflow_call input version, secrets inherit) → publish (gh release create, renamed assets VTO-<v>-macOS-Intel.dmg / -macOS-AppleSilicon.dmg / -Windows-Setup.exe + SHA256SUMS, generated notes).
+- Build workflows: workflow_call input, unique concurrency groups, step tools/write_build_info.py (dev builds: <__version__>-dev.<run_number>), ISCC /DMyAppVersion. vto.spec sets CFBundleShortVersionString/CFBundleVersion.
+- vto/version.py (get_version, build date, repo, window_title, semver compare), vto/updates.py (GitHub releases/latest, platform asset pick incl. Rosetta, 404=private → UpdateUnavailable). Main window: title with version+build date, startup check (2.5 s, config updates.check_on_start), notice Downloaden/Later/Overslaan (updates.skip_version), Help menu (check, Over VTO).
+- User: repo PRIVATE → update notice silent until repo/releases public (explained in README). PyYAML added as test dep (requirements-build + constraints). 94 tests pass.

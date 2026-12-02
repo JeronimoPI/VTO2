@@ -1,0 +1,102 @@
+name: VTO — Release
+
+# Publishes the three installers as a GitHub Release.
+#  * push a tag:  git tag v1.2.3 && git push origin v1.2.3
+#  * or: Actions → "VTO — Release" → Run workflow → enter 1.2.3 (creates tag v1.2.3)
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version number, e.g. 1.2.3 (creates tag v1.2.3)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: vto-release-${{ github.ref }}-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: v
+        name: Validate version
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$EVENT" = "push" ]; then V="${GITHUB_REF_NAME#v}"; else V="${INPUT_VERSION#v}"; fi
+          if ! [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Invalid version '$V' — use the form 1.2.3"; exit 1
+          fi
+          if [ "$EVENT" = "workflow_dispatch" ] && git rev-parse -q --verify "refs/tags/v$V" >/dev/null; then
+            echo "::error::Tag v$V already exists — choose a higher version"; exit 1
+          fi
+          if gh release view "v$V" >/dev/null 2>&1; then
+            echo "::error::Release v$V already exists"; exit 1
+          fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "tag=v$V" >> "$GITHUB_OUTPUT"
+        shell: bash
+
+  macos-intel:
+    needs: prepare
+    uses: ./.github/workflows/build-macos-intel.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+    secrets: inherit
+
+  macos-apple-silicon:
+    needs: prepare
+    uses: ./.github/workflows/build-macos-apple-silicon.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+    secrets: inherit
+
+  windows:
+    needs: prepare
+    uses: ./.github/workflows/build-windows.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+    secrets: inherit
+
+  publish:
+    needs: [prepare, macos-intel, macos-apple-silicon, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dl
+      - name: Collect installers
+        env:
+          V: ${{ needs.prepare.outputs.version }}
+        run: |
+          mkdir release
+          cp dl/VTO-macOS-Intel/VTO-Intel.dmg               "release/VTO-$V-macOS-Intel.dmg"
+          cp dl/VTO-macOS-AppleSilicon/VTO-AppleSilicon.dmg "release/VTO-$V-macOS-AppleSilicon.dmg"
+          cp dl/VTO-Windows-Setup/VTO-Setup.exe             "release/VTO-$V-Windows-Setup.exe"
+          (cd release && sha256sum * > SHA256SUMS.txt)
+          ls -l release
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          V: ${{ needs.prepare.outputs.version }}
+        run: |
+          gh release create "$TAG" release/* \
+            --target "$GITHUB_SHA" \
+            --title "VTO $V" \
+            --generate-notes

@@ -40,6 +40,7 @@ DEFAULTS: dict = {
         "auto_after_record": True,
     },
     "athlete_text": "",
+    "updates": {"check_on_start": True, "skip_version": ""},
     "atletieknu": {
         "enabled": False,
         "country": "BE",

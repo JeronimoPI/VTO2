@@ -179,6 +179,31 @@ launch SmartScreen shows an "unknown publisher" prompt — click **More info →
 
 ---
 
+## Releases, version and updates
+
+**Make a release** (all three installers are built, tested and published together):
+- push a tag: `git tag v1.2.3 && git push origin v1.2.3`, **or**
+- GitHub → **Actions → VTO — Release → Run workflow** → enter `1.2.3` (VTO creates tag `v1.2.3`).
+
+The release workflow (`.github/workflows/release.yml`) validates the version (form `1.2.3`, not
+already used), runs the three build workflows with that version, and publishes a GitHub Release
+with `VTO-1.2.3-macOS-Intel.dmg`, `VTO-1.2.3-macOS-AppleSilicon.dmg`,
+`VTO-1.2.3-Windows-Setup.exe`, `SHA256SUMS.txt` and generated release notes. Normal pushes still
+build development versions (`0.1.0-dev.<run>`) as workflow artifacts, without a release.
+
+**Version in the app:** the title bar shows e.g. `VTO — Video Take-Off · v1.2.3 · build
+2026-12-02 10:15 UTC` (from `vto/_build_info.py`, written by CI via `tools/write_build_info.py`;
+running from source shows *ontwikkelversie*). **Help → Over VTO** also shows commit and repository.
+The version is also set in the Mac app (`CFBundleShortVersionString`) and the Windows installer.
+
+**Update notice:** shortly after start VTO asks GitHub for the latest release. If it is newer, a
+window offers **Downloaden** (opens the installer for this Mac/PC), **Later** or **Deze versie
+overslaan**. **Help → Controleren op updates…** checks on demand.
+> **Private repository:** GitHub only shares release information of a private repository with a
+> login token, which can't be shipped safely inside the app. VTO then stays silent at start-up and
+> the manual check says *"de repository is privé of heeft nog geen release"*. The notice works as
+> soon as the repository (or a separate public repository for releases) is public.
+
 ## Dependencies
 
 | File | Purpose |

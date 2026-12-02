@@ -12,6 +12,12 @@ import sys
 
 from PyInstaller.utils.hooks import collect_all, collect_submodules
 
+sys.path.insert(0, SPECPATH)
+from vto.version import get_version, parse_version  # noqa: E402  (reads vto/_build_info.py)
+
+VTO_VERSION = get_version()
+VTO_SHORT_VERSION = ".".join(str(n) for n in parse_version(VTO_VERSION)[0])
+
 block_cipher = None
 
 datas = []
@@ -87,6 +93,8 @@ if sys.platform == "darwin":
                 "_ndi._udp",
             ],
             "NSHighResolutionCapable": True,
+            "CFBundleShortVersionString": VTO_SHORT_VERSION,
+            "CFBundleVersion": VTO_VERSION,
             # Pinned wheels (numpy/opencv on the macOS 15 runners) need macOS 14+.
             "LSMinimumSystemVersion": "14.0",
         },
