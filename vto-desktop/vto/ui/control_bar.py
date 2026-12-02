@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMenu,
     QPushButton,
     QSlider,
     QVBoxLayout,
@@ -51,6 +52,7 @@ class _LabeledSlider(QWidget):
 
 class ZowieCamBar(QFrame):
     connect_requested = Signal(str, int, str)  # host, port, protocol
+    discover_requested = Signal()
     shutter_changed = Signal(int)
     gain_changed = Signal(int)
     exposure_changed = Signal(int)
@@ -74,6 +76,11 @@ class ZowieCamBar(QFrame):
         self.host_edit.setFixedWidth(170)
         self.host_edit.setToolTip("Local address of the ZowieCam (VISCA-over-IP).")
         lay.addWidget(self.host_edit)
+
+        self.find_btn = QPushButton("Zoeken")
+        self.find_btn.setToolTip("ZowieCam/PTZ-camera's op het netwerk zoeken.")
+        self.find_btn.clicked.connect(self.discover_requested.emit)
+        lay.addWidget(self.find_btn)
 
         self.protocol = QComboBox()
         self.protocol.addItems(["visca-udp", "visca-tcp", "http"])
@@ -128,3 +135,19 @@ class ZowieCamBar(QFrame):
         self.host_edit.setText(host or "")
         idx = max(0, self.protocol.findText(protocol))
         self.protocol.setCurrentIndex(idx)
+
+    def set_searching(self, on: bool) -> None:
+        self.find_btn.setEnabled(not on)
+        self.find_btn.setText("Zoeken…" if on else "Zoeken")
+
+    def show_discovered(self, cameras: list) -> None:
+        """Let the user pick one of the found cameras; fills the address and connects."""
+        menu = QMenu(self)
+        for cam in cameras:
+            act = menu.addAction(f"{cam['name']}  —  {cam['ip']}  ({cam['via']})")
+            act.triggered.connect(lambda _=False, ip=cam["ip"]: self._pick(ip))
+        menu.exec(self.find_btn.mapToGlobal(self.find_btn.rect().bottomLeft()))
+
+    def _pick(self, ip: str) -> None:
+        self.host_edit.setText(ip)
+        self._on_connect()

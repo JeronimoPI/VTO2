@@ -9,10 +9,12 @@ import sys
 from typing import List, Optional
 
 import numpy as np
-from PySide6.QtCore import Qt, QThread, QTimer, Signal
+from PySide6.QtCore import QProcess, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QAction, QColor
 from PySide6.QtWidgets import (
+    QApplication,
     QButtonGroup,
+    QCheckBox,
     QColorDialog,
     QFileDialog,
     QFrame,
@@ -56,8 +58,27 @@ class _NdiScanThread(QThread):
         self.finished_scan.emit(runtime_ok, list(names))
 
 
+class _CamScanThread(QThread):
+    """Finds ZowieCam / PTZ cameras (VISCA + ONVIF) off the UI thread."""
+
+    found = Signal(list)
+
+    def __init__(self, bind_ip: str, broadcast: str, parent=None):
+        super().__init__(parent)
+        self._bind_ip = bind_ip
+        self._broadcast = broadcast
+
+    def run(self) -> None:
+        from ..hardware.discovery import discover_cameras
+
+        try:
+            self.found.emit(discover_cameras(self._bind_ip, self._broadcast))
+        except Exception:  # noqa: BLE001
+            self.found.emit([])
+
+
 class MainWindow(QMainWindow):
-    def __init__(self, config: Optional[Config] = None):
+    def __init__(self, config: Optional[Config] = None, ndi_ip: str = ""):
         super().__init__()
         self.setWindowTitle("VTO — Video Take-Off")
         self.resize(1280, 820)
@@ -69,6 +90,10 @@ class MainWindow(QMainWindow):
         self._ndi_scan: Optional[_NdiScanThread] = None
         self._ndi_started = False
         self._ndi_permission_warned = False
+        self._ndi_ip = ndi_ip
+        self._applied_adapter = self.config.get("network_adapter", "")
+        self._cam_scan: Optional[_CamScanThread] = None
+        self._clip_path: Optional[str] = None
 
         self._review_mode = False
         self._clip_frames: List[np.ndarray] = []
@@ -96,6 +121,7 @@ class MainWindow(QMainWindow):
 
         self.camera_bar = ZowieCamBar()
         self.camera_bar.connect_requested.connect(self._on_camera_connect)
+        self.camera_bar.discover_requested.connect(self._discover_cameras)
         self.camera_bar.shutter_changed.connect(lambda v: self._cam_call("set_shutter", v))
         self.camera_bar.gain_changed.connect(lambda v: self._cam_call("set_gain", v))
         self.camera_bar.exposure_changed.connect(lambda v: self._cam_call("set_exposure", v))
@@ -231,6 +257,10 @@ class MainWindow(QMainWindow):
         self.readout.setObjectName("Readout")
         meas_row.addWidget(self.measure_btn)
         meas_row.addWidget(self.readout)
+        self.foul_check = QCheckBox("Overtreding melden")
+        self.foul_check.setToolTip("Meting rood met 'OVERTREDING' als het punt voorbij de nullijn in het zand ligt.")
+        self.foul_check.toggled.connect(self._on_foul_toggle)
+        meas_row.addWidget(self.foul_check)
         meas_box.addWidget(meas_title)
         meas_box.addLayout(meas_row)
         row_a.addLayout(meas_box)
@@ -291,6 +321,19 @@ class MainWindow(QMainWindow):
         self.prefix_edit.setFixedWidth(150)
         self.prefix_edit.editingFinished.connect(self._persist_save_settings)
         row_b.addWidget(self.prefix_edit)
+
+        row_b.addWidget(self._vsep())
+        photo_title = QLabel("FOTO")
+        photo_title.setObjectName("SectionTitle")
+        row_b.addWidget(photo_title)
+        self.photo_view_btn = QPushButton("Zoals getoond")
+        self.photo_view_btn.setToolTip("Bewaar precies wat je ziet (met zoom, nullijn en meting).")
+        self.photo_view_btn.clicked.connect(lambda: self._save_photo(full=False))
+        row_b.addWidget(self.photo_view_btn)
+        self.photo_full_btn = QPushButton("Volledig beeld")
+        self.photo_full_btn.setToolTip("Bewaar het hele beeld met nullijn en meting, ook als je bent ingezoomd.")
+        self.photo_full_btn.clicked.connect(lambda: self._save_photo(full=True))
+        row_b.addWidget(self.photo_full_btn)
         row_b.addStretch(1)
         outer.addLayout(row_b)
 
@@ -349,6 +392,11 @@ class MainWindow(QMainWindow):
         self._apply_overlay()
         self._update_active_source_label()
 
+        self.foul_check.setChecked(bool(self.config.get("foul_alert", True)))
+        self.video.set_foul_alert(self.foul_check.isChecked())
+        # Only user changes (not the restore above) trigger the restart prompt.
+        self.settings.net_combo.activated.connect(self._on_adapter_chosen)
+
     def _persist_reference(self) -> None:
         self.config.set("reference", self.video.reference().to_dict())
         self.config.save()
@@ -391,7 +439,8 @@ class MainWindow(QMainWindow):
         self.ndi_combo.addItem("Zoeken naar NDI-bronnen…")
         self.ndi_combo.setEnabled(False)
         self.ndi_refresh.setEnabled(False)
-        self._set_status("Zoeken naar NDI-bronnen op het lokale netwerk…")
+        where = f"via {self._ndi_ip}" if self._ndi_ip else "op alle netwerken"
+        self._set_status(f"Zoeken naar NDI-bronnen {where}…")
 
         self._ndi_scan = _NdiScanThread(2.5, self)
         self._ndi_scan.finished_scan.connect(self._on_ndi_found)
@@ -520,6 +569,7 @@ class MainWindow(QMainWindow):
         if not frames:
             return
         self._clip_frames = frames
+        self._clip_path = path
         self._clip_fps = fps
         self._clip_index = 0
         self.video.reset_view()
@@ -601,6 +651,8 @@ class MainWindow(QMainWindow):
         self.video.set_reference(ref)
         self._persist_reference()
         self.readout.setText("— cm")
+        self.readout.setStyleSheet("")
+        self._last_measure = (None, False)
         self.video.clear_measurement()
         self._set_status("Reference cleared.")
 
@@ -613,8 +665,26 @@ class MainWindow(QMainWindow):
         if not on:
             self.video.clear_measurement()
 
-    def _on_measured(self, cm: float) -> None:
-        self.readout.setText(f"{cm:.1f} cm")
+    def _on_measured(self, cm: float, foul: bool = False) -> None:
+        self._last_measure = (cm, foul)
+        self._style_readout()
+
+    def _style_readout(self) -> None:
+        cm, foul = getattr(self, "_last_measure", (None, False))
+        if cm is None:
+            return
+        if foul and self.foul_check.isChecked():
+            self.readout.setText(f"OVERTREDING  {cm:.1f} cm")
+            self.readout.setStyleSheet("color:#ff2d2d; font-weight:700;")
+        else:
+            self.readout.setText(f"{cm:.1f} cm")
+            self.readout.setStyleSheet("")
+
+    def _on_foul_toggle(self, on: bool) -> None:
+        self.video.set_foul_alert(on)
+        self.config.set("foul_alert", bool(on))
+        self.config.save()
+        self._style_readout()
 
     # =============================================================== overlay
     def _selected_side(self) -> Optional[str]:
@@ -677,6 +747,73 @@ class MainWindow(QMainWindow):
         except Exception as exc:  # noqa: BLE001
             self._set_status(f"Camera command failed: {exc}")
 
+    def _discover_cameras(self) -> None:
+        if self._cam_scan is not None and self._cam_scan.isRunning():
+            return
+        from ..system.network import adapter_ipv4
+
+        ip, bcast = adapter_ipv4(self.settings.selected_adapter())
+        self.camera_bar.set_searching(True)
+        self._set_status(f"Zoeken naar camera's {'via ' + ip if ip else 'op alle netwerken'}…")
+        self._cam_scan = _CamScanThread(ip, bcast, self)
+        self._cam_scan.found.connect(self._on_cameras_found)
+        self._cam_scan.start()
+
+    def _on_cameras_found(self, cameras: list) -> None:
+        self.camera_bar.set_searching(False)
+        if not cameras:
+            self._set_status("Geen camera's gevonden. Controleer netwerkkaart/kabel of vul het adres handmatig in.")
+            return
+        self._set_status(f"{len(cameras)} camera('s) gevonden — kies er een.")
+        self.camera_bar.show_discovered(cameras)
+
+    # ============================================================ network
+    def _on_adapter_chosen(self, _idx: int) -> None:
+        adapter = self.settings.selected_adapter()
+        self.config.set("network_adapter", adapter)
+        self.config.save()
+        if adapter == self._applied_adapter:
+            return
+        box = QMessageBox(self)
+        box.setWindowTitle("Netwerkkaart gewijzigd")
+        box.setText("NDI gebruikt de nieuwe netwerkkaart pas na een herstart van VTO.")
+        restart = box.addButton("Nu herstarten", QMessageBox.AcceptRole)
+        box.addButton("Later", QMessageBox.RejectRole)
+        box.exec()
+        if box.clickedButton() is restart:
+            self._restart_app()
+
+    def _restart_app(self) -> None:
+        args = sys.argv[1:] if getattr(sys, "frozen", False) else sys.argv
+        QProcess.startDetached(sys.executable, args)
+        self.close()
+        QApplication.quit()
+
+    # ================================================================ photo
+    def _save_photo(self, full: bool) -> None:
+        folder = self.config.get("save_folder", "")
+        if not folder or not os.path.isdir(folder):
+            QMessageBox.information(self, "Choose a folder",
+                                    "Pick a save folder first (SAVE → Choose folder).")
+            return
+        image = self.video.snapshot_full() if full else self.video.snapshot_view()
+        if image is None or image.isNull():
+            self._set_status("Geen beeld om op te slaan.")
+            return
+        from ..core.naming import next_photo_path
+
+        pictures = os.path.join(folder, "Pictures")
+        os.makedirs(pictures, exist_ok=True)
+        if self._review_mode and self._clip_path:
+            base = os.path.splitext(os.path.basename(self._clip_path))[0]
+        else:
+            base = f"{self.prefix_edit.text().strip() or 'VTO_sprong'}_live"
+        path = next_photo_path(pictures, base)
+        if image.save(path, "PNG"):
+            self._set_status(f"Foto bewaard: Pictures/{os.path.basename(path)}")
+        else:
+            self._set_status("Foto kon niet worden opgeslagen.")
+
     # ============================================================ stream deck
     def _connect_streamdeck(self) -> None:
         from ..hardware.streamdeck import StreamDeckJog
@@ -719,5 +856,7 @@ class MainWindow(QMainWindow):
             self.jog.stop()
         if self._ndi_scan is not None and self._ndi_scan.isRunning():
             self._ndi_scan.wait(3000)
+        if self._cam_scan is not None and self._cam_scan.isRunning():
+            self._cam_scan.wait(3000)
         self.config.save()
         super().closeEvent(event)

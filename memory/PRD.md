@@ -64,3 +64,10 @@ app, **VTO — Video Take-Off**, to judge the take-off in long jump / triple jum
 - Zoom in VideoView (live + review): Ctrl+wheel at cursor, Ctrl+drag box, drag pan, double-click reset, max 8x; lines follow. Plain wheel = frame step in review.
 - Verified: 32 logic tests pass, offscreen smoke test of MainWindow/zoom/calibration OK. Not verified on real Mac/hardware.
 - Backlog: NIC-bound NDI discovery (adapter currently stored only), ZowieCam auto-discovery, Windows network handling, sessions/export/multi-cam.
+
+## Update — NDI per adapter, ZowieCam search, photo, foul alert (Dec 2026)
+- NDI bound to chosen adapter via own ndi-config.v1.json + NDI_CONFIG_DIR (vto/system/network.py apply_ndi_adapter, called in main.py before NDI loads); adapter change -> restart prompt (QProcess relaunch).
+- ZowieCam discovery (vto/hardware/discovery.py): VISCA ENQ:network broadcast UDP 52380 + ONVIF WS-Discovery; "Zoeken" button in ZowieCam bar -> pick list -> fills host + connects.
+- Photo: "Zoals getoond" (widget grab, no HUD) and "Volledig beeld" (source-res render) -> <save_folder>/Pictures/<clip|prefix_live>_foto_NN.png.
+- Foul alert: Reference.is_foul (sand side = opposite of board points), red "OVERTREDING" on image + readout; toggle "Overtreding melden" persisted in config foul_alert.
+- Verified: 45 logic tests, offscreen smoke test (foul readout, toggle persist, both photos, NDI config file, discovery sockets). Not verified on real Mac/cameras.

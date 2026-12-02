@@ -7,8 +7,12 @@ when the Mac has several connections.
 """
 from __future__ import annotations
 
+import json
+import os
 import socket
 from typing import List, Tuple
+
+NDI_CONFIG_NAME = "ndi-config.v1.json"
 
 AUTO_LABEL = "Automatisch (alle netwerken)"
 AUTO_VALUE = ""
@@ -50,3 +54,40 @@ def list_network_adapters() -> List[Tuple[str, str]]:
     except Exception:
         pass
     return adapters
+
+
+def adapter_ipv4(name: str) -> Tuple[str, str]:
+    """(ipv4, broadcast) of an adapter, or ("", "") if unknown / no IPv4."""
+    if not name:
+        return "", ""
+    try:
+        import psutil  # type: ignore
+
+        for a in psutil.net_if_addrs().get(name, []):
+            if a.family == socket.AF_INET and a.address and not a.address.startswith("127."):
+                return a.address, (a.broadcast or "")
+    except Exception:
+        pass
+    return "", ""
+
+
+def build_ndi_config(ip: str) -> dict:
+    """NDI SDK config restricting NDI to one adapter IP; empty ip = automatic."""
+    if ip:
+        return {"ndi": {"adapters": {"allowed": [ip]}}}
+    return {"ndi": {}}
+
+
+def apply_ndi_adapter(base_dir: str, adapter_name: str) -> str:
+    """Write VTO's own ndi-config.v1.json and point NDI_CONFIG_DIR at it.
+
+    Must run before the NDI runtime is first loaded (the SDK reads it at start-up).
+    Returns the IP NDI is bound to, or "" for automatic (all networks).
+    """
+    ip, _bcast = adapter_ipv4(adapter_name)
+    ndi_dir = os.path.join(base_dir, "ndi")
+    os.makedirs(ndi_dir, exist_ok=True)
+    with open(os.path.join(ndi_dir, NDI_CONFIG_NAME), "w", encoding="utf-8") as fh:
+        json.dump(build_ndi_config(ip), fh, indent=2)
+    os.environ["NDI_CONFIG_DIR"] = ndi_dir
+    return ip

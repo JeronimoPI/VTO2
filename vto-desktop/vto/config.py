@@ -31,6 +31,7 @@ DEFAULTS: dict = {
         "alpha": 0.35,
     },
     "review_speed": 0.5,
+    "foul_alert": True,
 }
 
 

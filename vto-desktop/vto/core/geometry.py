@@ -104,3 +104,10 @@ def clip_segment_to_rect(line: Line, width: float, height: float):
     if len(unique) < 2:
         return None
     return unique[0], unique[1]
+
+
+def is_beyond_line(line: Line, p: Point, board_point: Point) -> bool:
+    """True when p lies on the opposite side of the null line from the board (the sand side)."""
+    d = signed_distance(line, p)
+    b = signed_distance(line, board_point)
+    return b != 0 and d * b < 0

@@ -41,3 +41,17 @@ def next_sequence_in_folder(folder: str, prefix: str, ext: str = DEFAULT_EXT) ->
         if m:
             highest = max(highest, int(m.group(1)))
     return highest + 1
+
+
+def next_photo_path(folder: str, base: str, ext: str = "png") -> str:
+    """Next free '<base>_foto_NN.<ext>' path in folder (01, 02, ...)."""
+    base = (base or "foto").strip() or "foto"
+    ext = ext.lstrip(".")
+    pattern = re.compile(r"^" + re.escape(base) + r"_foto_(\d+)\." + re.escape(ext) + r"$", re.IGNORECASE)
+    highest = 0
+    if os.path.isdir(folder):
+        for name in os.listdir(folder):
+            m = pattern.match(name)
+            if m:
+                highest = max(highest, int(m.group(1)))
+    return os.path.join(folder, f"{base}_foto_{highest + 1:02d}.{ext}")

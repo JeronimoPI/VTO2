@@ -28,7 +28,7 @@ MODE_MEASURE = "measure"
 class VideoView(QWidget):
     reference_point_added = Signal(int)   # index just captured
     reference_complete = Signal()
-    measured = Signal(float)              # distance in cm
+    measured = Signal(float, bool)        # distance in cm, foul (sand side)
     status = Signal(str)
     step_requested = Signal(int)          # wheel (no modifier): -1 back / +1 forward
 
@@ -49,6 +49,9 @@ class VideoView(QWidget):
 
         self._measure_point: Optional[tuple] = None
         self._measure_cm: Optional[float] = None
+        self._measure_foul = False
+        self._foul_alert = True
+        self._hide_hud = False
 
         # Mapping from source pixels to widget coordinates, set every paint.
         self._scale = 1.0
@@ -106,7 +109,36 @@ class VideoView(QWidget):
     def clear_measurement(self) -> None:
         self._measure_point = None
         self._measure_cm = None
+        self._measure_foul = False
         self.update()
+
+    def set_foul_alert(self, on: bool) -> None:
+        self._foul_alert = bool(on)
+        self.update()
+
+    def snapshot_view(self) -> QImage:
+        """Exactly what is on screen (zoom, lines, measurement, overlay), without HUD hints."""
+        self._hide_hud = True
+        try:
+            return self.grab().toImage()
+        finally:
+            self._hide_hud = False
+            self.update()
+
+    def snapshot_full(self) -> Optional[QImage]:
+        """The full frame at source resolution with lines, measurement and overlay."""
+        if self._frame is None:
+            return None
+        saved = (self._zoom, self._view_cx, self._view_cy)
+        h, w = self._frame.shape[:2]
+        self._zoom, self._view_cx, self._view_cy = 1.0, None, None
+        img = QImage(w, h, QImage.Format_RGB888)
+        painter = QPainter(img)
+        self._paint_content(painter, w, h)
+        painter.end()
+        self._zoom, self._view_cx, self._view_cy = saved
+        self.update()
+        return img
 
     def begin_set_reference(self) -> None:
         self._reference.clear()
@@ -175,7 +207,14 @@ class VideoView(QWidget):
             painter.end()
             return
 
-        self._recompute_mapping(self.width(), self.height())
+        self._paint_content(painter, self.width(), self.height())
+        if not self._hide_hud:
+            self._draw_zoom_badge(painter)
+            self._draw_rubber_band(painter)
+        painter.end()
+
+    def _paint_content(self, painter: QPainter, width: int, height: int) -> None:
+        self._recompute_mapping(width, height)
 
         null_line = self._reference.null_line()
         display = self._frame
@@ -197,9 +236,6 @@ class VideoView(QWidget):
         painter.setRenderHint(QPainter.Antialiasing, True)
         self._draw_reference(painter, null_line)
         self._draw_measurement(painter)
-        self._draw_zoom_badge(painter)
-        self._draw_rubber_band(painter)
-        painter.end()
 
     def _draw_zoom_badge(self, painter: QPainter) -> None:
         if self._zoom <= 1.001:
@@ -244,11 +280,23 @@ class VideoView(QWidget):
         if self._measure_point is None or self._measure_cm is None:
             return
         wp = self._src_to_widget(self._measure_point)
-        painter.setPen(QPen(QColor("#00e0a4"), 2))
-        painter.setBrush(QColor("#00e0a4"))
+        foul = self._foul_alert and self._measure_foul
+        color = QColor("#ff2d2d") if foul else QColor("#00e0a4")
+        text = f"OVERTREDING  {self._measure_cm:.1f} cm" if foul else f"{self._measure_cm:.1f} cm"
+        painter.setPen(QPen(color, 2))
+        painter.setBrush(color)
         painter.drawEllipse(wp, 5, 5)
-        painter.setFont(QFont("Barlow", 13, QFont.Bold))
-        painter.drawText(QPointF(wp.x() + 10, wp.y() + 4), f"{self._measure_cm:.1f} cm")
+        font = QFont("Barlow", 15 if foul else 13, QFont.Bold)
+        painter.setFont(font)
+        pos = QPointF(wp.x() + 10, wp.y() + 4)
+        if foul:
+            box = painter.fontMetrics().boundingRect(text)
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(QColor(0, 0, 0, 170))
+            painter.drawRoundedRect(QRectF(pos.x() - 6, pos.y() - box.height(), box.width() + 12,
+                                           box.height() + 8), 4, 4)
+        painter.setPen(color)
+        painter.drawText(pos, text)
 
     # ---- interaction ---------------------------------------------------------
     def _ctrl(self, event) -> bool:
@@ -381,7 +429,8 @@ class VideoView(QWidget):
         cm = geometry.distance_cm_to_line(line, src, scale)
         self._measure_point = src
         self._measure_cm = cm
-        self.measured.emit(cm)
+        self._measure_foul = self._reference.is_foul(src)
+        self.measured.emit(cm, self._measure_foul)
         self.update()
 
     def _emit_ref_prompt(self, idx: Optional[int]) -> None:

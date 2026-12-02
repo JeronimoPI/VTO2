@@ -38,6 +38,16 @@ only packaging differs for Windows (Phase 2).
   The null line and reference lines zoom with the image; the stored clip and reference points
   are never changed.
 - **REC** — one press captures **3 s before + 5 s after** (8 s total) from a continuous buffer
+- **Foul alert ("Overtreding melden")** — when on, a measurement past the null line on the
+  sand side (away from the board) turns red with **OVERTREDING**. On/off is remembered.
+- **Photo** — *Zoals getoond* (exactly what's on screen, incl. zoom) or *Volledig beeld*
+  (full frame at source resolution with lines + measurement). Saved as PNG in
+  `<clip folder>/Pictures/`, e.g. `VTO_sprong_003_foto_01.png` (or `VTO_sprong_live_foto_01.png`).
+- **Network card for NDI** — VTO writes its own `ndi-config.v1.json` (NDI_CONFIG_DIR) so NDI
+  discovers and receives **only via the chosen adapter**; changing it asks to restart VTO.
+- **ZowieCam search** — *Zoeken* in the ZowieCam bar finds cameras via VISCA-over-IP
+  (UDP 52380) and ONVIF WS-Discovery on the chosen adapter; pick one from the list and it
+  fills in the address and connects.
 - **Auto-saved clips** — to a folder you choose, named `PREFIX_001.mp4`, `PREFIX_002.mp4`, …
 - **Review** — same red null line overlaid, plus:
   - frame-by-frame forward / back (buttons, arrow keys, **mouse wheel**, or Stream Deck jog)

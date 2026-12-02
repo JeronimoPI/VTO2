@@ -48,7 +48,8 @@ class SettingsDialog(QDialog):
             self.net_combo.addItem(label, value)
         self.net_combo.currentIndexChanged.connect(lambda _i: self.source_changed.emit())
         net_form.addRow("Netwerkkaart", self.net_combo)
-        hint = QLabel("Gebruikt om NDI-bronnen op het juiste netwerk te zoeken.")
+        hint = QLabel("NDI zoekt en ontvangt alleen via deze kaart. Een wijziging vraagt om\n"
+                      "een herstart van VTO. ZowieCam-zoeken gebruikt ook deze kaart.")
         hint.setStyleSheet("color:#8a90a0;")
         net_form.addRow("", hint)
         outer.addWidget(net_box)
