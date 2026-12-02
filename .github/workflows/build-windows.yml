@@ -3,42 +3,61 @@ name: VTO — Windows
 on:
   push:
     branches: [ main, master ]
+  pull_request:
   workflow_dispatch:
 
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: vto-desktop
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - name: Install numpy for logic tests
-        run: pip install "numpy>=1.26,<3"
-      - name: Run headless logic tests
-        run: python -m unittest discover -s tests -v
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
+jobs:
   build:
-    needs: test
     runs-on: windows-latest
     defaults:
       run:
         working-directory: vto-desktop
+        shell: pwsh
+    env:
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
-      - name: Install dependencies
+          python-version-file: vto-desktop/.python-version
+          cache: pip
+          cache-dependency-path: |
+            vto-desktop/requirements.txt
+            vto-desktop/requirements-build.txt
+            vto-desktop/constraints.txt
+
+      # One interpreter (python -m ...) for install, tests and PyInstaller.
+      - name: Install pinned dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install pyinstaller
+          python -m pip install -r requirements-build.txt -c constraints.txt
+          python -m pip check
+          python -c "import sys, platform, numpy, cv2, PySide6; print(sys.executable, sys.version, platform.machine()); print('numpy', numpy.__version__, '| opencv', cv2.__version__, '| PySide6', PySide6.__version__)"
+
+      - name: Run full unit test suite
+        run: python -m unittest discover -s tests -v
+
       - name: Build VTO.exe with PyInstaller
-        run: pyinstaller vto.spec --noconfirm
+        run: python -m PyInstaller vto.spec --noconfirm
+
+      - name: Self-test the bundled VTO.exe (all dependencies present?)
+        run: |
+          $p = Start-Process -FilePath "dist\VTO\VTO.exe" -ArgumentList "--self-test", "selftest.json" -Wait -PassThru
+          if (Test-Path selftest.json) { Get-Content selftest.json } else { Write-Error "No self-test report written" }
+          if ($p.ExitCode -ne 0) { exit $p.ExitCode }
+
+      - name: Upload self-test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: VTO-Windows-selftest
+          path: vto-desktop/selftest.json
+          if-no-files-found: ignore
+
       - name: Build installer with Inno Setup
         run: |
           choco install innosetup --no-progress -y

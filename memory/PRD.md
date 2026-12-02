@@ -85,3 +85,9 @@ app, **VTO — Video Take-Off**, to judge the take-off in long jump / triple jum
 - Results: vto/core/results.py SQLite results.db (jumps: athlete/bib/club/category/competition/discipline/grp, distance_cm, auto_verdict, verdict, overridden, reason). Override survives re-measure. UITSLAG bar in review (Geldig/Overtreding + reason). Uitslagen dialog (filter per athlete, summary, double-click opens clip, delete, Excel export via openpyxl: Sprongen + Overzicht per atleet).
 - Atletiek.nu (vto/integrations/atletieknu.py): athletics.app mobile pages (unofficial): search by country, registrations filters onderdeel_id / ranglijst_id, athletes (bib, name, category, club). Wedstrijd dialog; ATLEET combo on main screen (list when linked, free text otherwise). Live-checked from preview pod (BE: 101 competitions).
 - Dialog QSS fixed (dark QDialog/QGroupBox/QList/QTable). 74 tests pass; offscreen end-to-end smoke OK.
+
+## Fix — CI dependency failures (Dec 2026)
+- Cause: test jobs installed only numpy (9 errors: cv2 5, requests 3, openpyxl 1); tests ran in a different env than builds.
+- Now: .python-version (3.11), requirements.txt (ranges w/ upper bounds), requirements-build.txt (+pyinstaller, packaging), constraints.txt (exact pins verified via pip download for macOS x86_64/arm64/win_amd64). Each workflow = one job: install (python -m pip, -c constraints) → pip check → full unittest → PyInstaller → packaged `VTO --self-test` → artifact. Added pull_request trigger, pip cache, dependabot.
+- tests/test_dependencies.py: AST import scan vs requirements; installed-in-range; constraints pin every req. vto.spec: collect_submodules('vto') + collect_all(cyndilib, StreamDeck). main.py --self-test.
+- Note: pod mirror lacks PySide6>=6.9 for Linux; local verification used 6.8.0.2 (CI uses 6.9.3).

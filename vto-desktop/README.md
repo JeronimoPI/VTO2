@@ -90,7 +90,7 @@ only packaging differs for Windows (Phase 2).
 
 ## Requirements
 
-- macOS 12+ (Apple Silicon or Intel), **Python 3.11**
+- macOS 12+ (Apple Silicon or Intel) or Windows 10/11 x64, **Python 3.11** (from `.python-version`)
 - For NDI: the **NDI runtime** installed (e.g. NDI Tools) or `libndi.dylib` alongside the app
 - For the jog wheel: an **Elgato Stream Deck** (Stream Deck **Plus** has the rotary dials) and
   `hidapi` (installed via `requirements.txt`; on macOS also `brew install hidapi` if needed)
@@ -101,9 +101,9 @@ only packaging differs for Windows (Phase 2).
 
 ```bash
 cd vto-desktop
-python3 -m venv .venv
+python3.11 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+python -m pip install -r requirements-build.txt -c constraints.txt
 python main.py
 ```
 
@@ -131,9 +131,8 @@ On first launch macOS will ask for permissions — grant them under
 ```bash
 cd vto-desktop
 source .venv/bin/activate
-pip install pyinstaller
 brew install create-dmg      # optional, nicer DMG
-./build_dmg.sh               # -> vto-desktop/VTO.dmg
+./build_dmg.sh               # builds, self-tests the app, -> vto-desktop/VTO.dmg
 ```
 The build is **unsigned** (fine for personal use). First launch: right-click **VTO.app → Open**,
 or `xattr -dr com.apple.quarantine "/Applications/VTO.app"`. Code signing / notarization is
@@ -141,8 +140,10 @@ only needed for wider distribution.
 
 ### In the cloud (no Mac or PC needed to build)
 Push this repo to GitHub. There are **three separate workflows** under `.github/workflows/`
-(in the **repo root**), one per platform. Each runs the logic tests first, then builds and
-uploads its own installer. Each starts automatically on push and can also be started manually
+(in the **repo root**), one per platform. Each one, with **one and the same Python 3.11**:
+installs the pinned dependencies (`requirements-build.txt` + `constraints.txt`) → `pip check` →
+runs the **full unit test suite** → builds with PyInstaller → runs `VTO --self-test` on the
+**packaged** app (fails if any dependency is missing from the bundle) → uploads its installer. Each starts automatically on push and can also be started manually
 via **Run workflow**, and each succeeds or fails independently of the others.
 
 | Workflow (Actions tab) | Runner | Artifact | File |
@@ -178,14 +179,36 @@ launch SmartScreen shows an "unknown publisher" prompt — click **More info →
 
 ---
 
-## Tests (logic only, headless)
+## Dependencies
+
+| File | Purpose |
+|------|---------|
+| `.python-version` | Python version for CI and builds (**3.11**) |
+| `requirements.txt` | Runtime packages with allowed version ranges |
+| `requirements-build.txt` | `requirements.txt` + PyInstaller (tests and packaging) |
+| `constraints.txt` | Exact versions used by CI / builds, verified for macOS Intel, macOS Apple Silicon and Windows |
+
+Always install with `python -m pip install -r requirements-build.txt -c constraints.txt`.
+Verified combination: Python 3.11 · numpy 2.4.6 · opencv-python 4.14.0.94 · PySide6 6.9.3
+(macOS 12+) · requests 2.34.2 · openpyxl 3.1.5 · psutil 7.2.2 · cyndilib 0.1.4 · PyInstaller 6.22.3.
+(numpy 2.5 needs Python 3.12; PySide6 6.10+ needs macOS 13+.)
+
+**Adding a dependency:** add it to `requirements.txt` (range) **and** `constraints.txt` (exact pin).
+`tests/test_dependencies.py` scans every `import` in the app and fails CI if a third-party module
+is not declared, not installed, or pinned outside its range. The PyInstaller spec bundles all
+`vto` modules automatically, and the packaged-app self-test catches anything left out.
+Dependabot (`.github/dependabot.yml`) proposes weekly version updates as pull requests, which run
+the same three workflows.
+
+## Tests
 
 ```bash
 cd vto-desktop
-./run_tests.sh        # or: python -m unittest discover -s tests -v
+./run_tests.sh        # installs the pinned dependencies, pip check, full test suite
 ```
-These cover geometry, the reference model, clip naming, config persistence and the overlay
-compositing. UI, video I/O and hardware are verified by you on the Mac.
+These cover geometry, reference/calibration, naming, config, overlay, auto-detection, results,
+Excel export, Atletiek.nu parsing, network helpers and the dependency guard. UI, video I/O and
+hardware are verified by you on the Mac / PC.
 
 ---
 

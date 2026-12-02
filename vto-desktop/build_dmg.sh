@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Build VTO.app and a VTO.dmg on macOS.
 #
-# Prerequisites (run once):
-#   python3 -m venv .venv && source .venv/bin/activate
-#   pip install -r requirements.txt pyinstaller
+# Prerequisites (run once, Python 3.11 — see .python-version):
+#   python3.11 -m venv .venv && source .venv/bin/activate
+#   python -m pip install -r requirements-build.txt -c constraints.txt
 #   # optional nicer DMG layout:  brew install create-dmg
 #
 # Then:  ./build_dmg.sh
@@ -12,18 +12,22 @@ cd "$(dirname "$0")"
 
 APP_NAME="VTO"
 DIST="dist"
+PYTHON="${PYTHON:-python}"
 
 echo "==> Cleaning previous build"
 rm -rf build "$DIST" "${APP_NAME}.dmg"
 
 echo "==> Building ${APP_NAME}.app with PyInstaller"
-pyinstaller vto.spec --noconfirm
+"$PYTHON" -m PyInstaller vto.spec --noconfirm
 
 APP_PATH="${DIST}/${APP_NAME}.app"
 if [ ! -d "$APP_PATH" ]; then
   echo "ERROR: ${APP_PATH} was not produced." >&2
   exit 1
 fi
+
+echo "==> Self-test of the bundled app (all dependencies present?)"
+"${APP_PATH}/Contents/MacOS/${APP_NAME}" --self-test selftest.json
 
 echo "==> Creating ${APP_NAME}.dmg"
 if command -v create-dmg >/dev/null 2>&1; then

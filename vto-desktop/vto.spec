@@ -10,20 +10,34 @@ NDI Tools/runtime on the target machine, and add it to `binaries` below.
 """
 import sys
 
+from PyInstaller.utils.hooks import collect_all, collect_submodules
+
 block_cipher = None
 
 datas = []
 binaries = []
-hiddenimports = [
-    "cyndilib",
-    "StreamDeck",
-    "StreamDeck.Transport.LibUSBHIDAPI",
+# Every vto module is bundled automatically, so new modules never get left out.
+hiddenimports = collect_submodules("vto") + [
+    "numpy",
+    "cv2",
+    "requests",
+    "openpyxl",
     "psutil",
+    "sqlite3",
+    "hid",
+    "PIL",
+    "StreamDeck.Transport.LibUSBHIDAPI",
 ]
+# Packages with native libraries / data files: take everything they ship.
+for _pkg in ("cyndilib", "StreamDeck"):
+    _d, _b, _h = collect_all(_pkg)
+    datas += _d
+    binaries += _b
+    hiddenimports += _h
 
 a = Analysis(
     ["main.py"],
-    pathex=[],
+    pathex=["."],
     binaries=binaries,
     datas=datas,
     hiddenimports=hiddenimports,

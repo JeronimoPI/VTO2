@@ -1,0 +1,26 @@
+# Exact versions used by CI and the macOS / Windows builds (Python 3.11).
+# Verified to have wheels for macOS x86_64 (Intel), macOS arm64 (Apple Silicon) and Windows x64.
+# requirements.txt holds the allowed ranges; update both together (see README "Dependencies").
+PySide6==6.9.3
+PySide6_Essentials==6.9.3
+PySide6_Addons==6.9.3
+shiboken6==6.9.3
+opencv-python==4.14.0.94
+numpy==2.4.6
+requests==2.34.2
+certifi==2026.11.20
+charset-normalizer==3.5.3
+idna==3.20
+urllib3==2.8.0
+cyndilib==0.1.4
+pugixml-cython==0.1.2
+streamdeck==0.10.0
+hidapi==0.15.0
+pillow==13.0.0
+psutil==7.2.2
+openpyxl==3.1.5
+et_xmlfile==2.0.0
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.10
+altgraph==0.17.5
+packaging==26.4

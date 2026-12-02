@@ -3,33 +3,23 @@ name: VTO — macOS (Apple Silicon)
 on:
   push:
     branches: [ main, master ]
+  pull_request:
   workflow_dispatch:
 
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: vto-desktop
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - name: Install numpy for logic tests
-        run: pip install "numpy>=1.26,<3"
-      - name: Run headless logic tests
-        run: python -m unittest discover -s tests -v
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
+jobs:
   build:
-    needs: test
-    runs-on: macos-15          # Apple Silicon (arm64) native runner
+    runs-on: macos-15    # Apple Silicon (arm64) native runner
     defaults:
       run:
         working-directory: vto-desktop
     env:
       APP_NAME: VTO
       ARCH: AppleSilicon
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
       MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
       MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
       MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
@@ -40,22 +30,39 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
-      - name: Show build architecture
-        run: |
-          echo "Runner: macos-15 -> Apple Silicon"
-          python -c "import platform; print('python arch:', platform.machine())"
-      - name: Install dependencies
+          python-version-file: vto-desktop/.python-version
+          cache: pip
+          cache-dependency-path: |
+            vto-desktop/requirements.txt
+            vto-desktop/requirements-build.txt
+            vto-desktop/constraints.txt
+
+      # One interpreter (python -m ...) for install, tests and PyInstaller.
+      - name: Install pinned dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install pyinstaller
+          python -m pip install -r requirements-build.txt -c constraints.txt
+          python -m pip check
+          python -c "import sys, platform, numpy, cv2, PySide6; print(sys.executable, sys.version, platform.machine()); print('numpy', numpy.__version__, '| opencv', cv2.__version__, '| PySide6', PySide6.__version__)"
+
+      - name: Run full unit test suite
+        run: python -m unittest discover -s tests -v
+
       - name: Install create-dmg
         run: brew install create-dmg || true
-      - name: Build .app and .dmg
+
+      - name: Build .app, self-test it and create .dmg
         run: |
           chmod +x build_dmg.sh
-          ./build_dmg.sh
+          PYTHON=python ./build_dmg.sh
+
+      - name: Upload self-test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: VTO-macOS-AppleSilicon-selftest
+          path: vto-desktop/selftest.json
+          if-no-files-found: ignore
 
       # ---- Optional signing + notarization (runs only if the secrets exist) ----
       - name: Sign, notarize and staple (optional)

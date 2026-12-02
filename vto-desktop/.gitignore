@@ -7,3 +7,4 @@ vto-desktop/.venv/
 __pycache__/
 *.pyc
 .DS_Store
+selftest.json
