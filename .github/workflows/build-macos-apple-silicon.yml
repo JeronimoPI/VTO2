@@ -35,7 +35,7 @@ jobs:
       AC_PASSWORD: ${{ secrets.AC_PASSWORD }}
       AC_TEAM_ID: ${{ secrets.AC_TEAM_ID }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version-file: vto-desktop/.python-version
