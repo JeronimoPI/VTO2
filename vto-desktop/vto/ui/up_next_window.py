@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut
 from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout, QWidget
 
@@ -30,6 +30,13 @@ class UpNextWindow(QWidget):
 
         self.event_label = self._label("event", "#8a90a0")
         lay.addWidget(self.event_label)
+        self.result_banner = self._label("result", "#0b0d10")
+        self.result_banner.setAlignment(Qt.AlignCenter)
+        self.result_banner.setVisible(False)
+        lay.addWidget(self.result_banner)
+        self._result_timer = QTimer(self)
+        self._result_timer.setSingleShot(True)
+        self._result_timer.timeout.connect(lambda: self.result_banner.setVisible(False))
         lay.addStretch(1)
         self.now_title = self._label("now_title", "#00e0a4", "NU AAN DE BEURT")
         self.now_name = self._label("now_name")
@@ -70,6 +77,16 @@ class UpNextWindow(QWidget):
         self.next_name.setText(athlete_lines(nxt)[0])
         self.next_info.setText(athlete_lines(nxt)[1])
 
+    def show_result(self, athlete: str, valid: bool, distance_cm: Optional[float], seconds: float = 6.0) -> None:
+        """Banner with the result just given, e.g. 'Rachel Baffour — GELDIG · 4.2 cm'."""
+        verdict = "GELDIG" if valid else "OVERTREDING"
+        dist = f"  \u00b7  {distance_cm:.1f} cm" if valid and distance_cm is not None else ""
+        self.result_banner.setText(f"{athlete}  \u2014  {verdict}{dist}")
+        self.result_banner.setProperty("bg", "#1f8a5b" if valid else "#c62828")
+        self._rescale()
+        self.result_banner.setVisible(True)
+        self._result_timer.start(int(seconds * 1000))
+
     def show_on_best_screen(self) -> None:
         """Full screen on a second monitor if there is one, else a normal window."""
         screens = QGuiApplication.screens()
@@ -95,9 +112,12 @@ class UpNextWindow(QWidget):
 
     def _rescale(self) -> None:
         h = max(300, self.height())
-        sizes = {"event": 0.04, "now_title": 0.05, "now_name": 0.14, "now_info": 0.05,
+        sizes = {"result": 0.06, "event": 0.04, "now_title": 0.05, "now_name": 0.14, "now_info": 0.05,
                  "next_title": 0.04, "next_name": 0.085, "next_info": 0.035, "hint": 0.018}
         for lab in self.findChildren(QLabel):
             weight = 800 if lab.objectName() in ("now_name", "next_name", "now_title", "next_title") else 500
+            bg = lab.property("bg")
+            extra = f"background:{bg}; color:#ffffff; border-radius:12px; padding:{int(h * 0.015)}px;" if bg else ""
             lab.setStyleSheet(f"color:{lab.property('color')}; font-size:{int(h * sizes[lab.objectName()])}px;"
-                              f"font-weight:{weight}; letter-spacing:{1 if 'title' in lab.objectName() else 0}px;")
+                              f"font-weight:{800 if bg else weight}; letter-spacing:{1 if 'title' in lab.objectName() else 0}px;"
+                              + extra)

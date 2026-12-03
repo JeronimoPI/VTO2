@@ -58,7 +58,6 @@ class ReviewControls(QFrame):
         self.position = QSlider(Qt.Horizontal)
         self.position.setMinimum(0)
         self.position.setMaximum(0)
-        self.position.sliderMoved.connect(self.seek)
         self.position.valueChanged.connect(self._on_slider_value)
         outer.addWidget(self.position)
 
@@ -88,9 +87,9 @@ class ReviewControls(QFrame):
         self.speed_changed.emit(speed)
 
     def _on_slider_value(self, v: int) -> None:
-        # Fired for both user and programmatic changes; only act on user drags.
-        if self.position.isSliderDown():
-            self.seek.emit(v)
+        # Programmatic updates block signals (set_current_frame), so every change that
+        # arrives here comes from the user: drag, click, scroll wheel or arrow keys.
+        self.seek.emit(v)
 
     # ---- external ------------------------------------------------------------
     def set_total_frames(self, total: int) -> None:
@@ -106,6 +105,9 @@ class ReviewControls(QFrame):
 
     def speed_value(self) -> float:
         return self.speed.value() / 100.0
+
+    def nudge_speed(self, delta: float) -> None:
+        self.speed.setValue(self.speed.value() + int(round(delta * 100)))
 
     def set_playing(self, playing: bool) -> None:
         self.play_btn.blockSignals(True)

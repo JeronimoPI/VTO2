@@ -1,6 +1,6 @@
-"""The 'Network & source' settings window.
+"""The 'Instellingen' window: tab 'Netwerk & bron' and tab 'Shortcuts'.
 
-Groups two things the user configures before starting:
+The first tab groups two things the user configures before starting:
   * Network card  - which adapter to use for NDI discovery (default: automatic).
   * Source (feed) - capture device, RTSP stream, or NDI, with the NDI source list
                     and a 'Vernieuwen' (refresh) button.
@@ -10,21 +10,70 @@ and the capture lifecycle, reading values from here.
 """
 from __future__ import annotations
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QFont, QKeySequence
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QComboBox,
     QDialog,
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QLineEdit,
     QPushButton,
     QSpinBox,
+    QTableWidget,
+    QTableWidgetItem,
+    QTabWidget,
     QVBoxLayout,
+    QWidget,
 )
 
 from ..system.network import list_network_adapters
+from . import shortcuts
+
+
+def _shortcut_table(rows) -> QTableWidget:
+    table = QTableWidget(len(rows), 3)
+    table.setHorizontalHeaderLabels(["Toets / muis", "Functie", "Waar"])
+    table.verticalHeader().setVisible(False)
+    table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+    table.setSelectionMode(QAbstractItemView.NoSelection)
+    table.setFocusPolicy(Qt.NoFocus)
+    for r, (key, text, where) in enumerate(rows):
+        for c, v in enumerate((key, text, where)):
+            item = QTableWidgetItem(v)
+            if c == 0:
+                f = QFont(item.font())
+                f.setBold(True)
+                item.setFont(f)
+            table.setItem(r, c, item)
+    head = table.horizontalHeader()
+    head.setSectionResizeMode(0, QHeaderView.ResizeToContents)
+    head.setSectionResizeMode(1, QHeaderView.Stretch)
+    head.setSectionResizeMode(2, QHeaderView.ResizeToContents)
+    return table
+
+
+def _shortcuts_page() -> QWidget:
+    page = QWidget()
+    lay = QVBoxLayout(page)
+    lay.setContentsMargins(12, 12, 12, 12)
+    for title, rows in (("TOETSENBORD", [(QKeySequence(k).toString(QKeySequence.NativeText) or k, d, w)
+                                         for k, _a, d, w in shortcuts.KEYS]),
+                        ("MUIS", shortcuts.MOUSE)):
+        lab = QLabel(title)
+        lab.setObjectName("SectionTitle")
+        lay.addWidget(lab)
+        table = _shortcut_table(rows)
+        table.setObjectName("shortcuts-" + ("keys" if title.startswith("T") else "mouse"))
+        lay.addWidget(table, len(rows))
+    note = QLabel("Toetsen werken niet terwijl je in een tekstveld typt (bv. de atleetnaam).")
+    note.setStyleSheet("color:#8a90a0;")
+    lay.addWidget(note)
+    return page
 
 
 class SettingsDialog(QDialog):
@@ -33,12 +82,20 @@ class SettingsDialog(QDialog):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Netwerk & bron")
-        self.setMinimumWidth(520)
+        self.setWindowTitle("Instellingen")
+        self.setMinimumWidth(620)
 
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(18, 18, 18, 18)
+        root = QVBoxLayout(self)
+        root.setContentsMargins(18, 18, 18, 18)
+        root.setSpacing(12)
+        self.tabs = QTabWidget()
+        root.addWidget(self.tabs, 1)
+        page = QWidget()
+        outer = QVBoxLayout(page)
+        outer.setContentsMargins(12, 12, 12, 12)
         outer.setSpacing(16)
+        self.tabs.addTab(page, "Netwerk && bron")
+        self.tabs.addTab(_shortcuts_page(), "Shortcuts")
 
         # ---- Network ---------------------------------------------------------
         net_box = QGroupBox("Netwerk")
@@ -84,6 +141,7 @@ class SettingsDialog(QDialog):
         src_form.addRow(self.ndi_row_label, ndi_row)
 
         outer.addWidget(src_box)
+        outer.addStretch(1)
 
         # ---- Close -----------------------------------------------------------
         btn_row = QHBoxLayout()
@@ -91,7 +149,7 @@ class SettingsDialog(QDialog):
         self.close_btn = QPushButton("Sluiten")
         self.close_btn.clicked.connect(self.accept)
         btn_row.addWidget(self.close_btn)
-        outer.addLayout(btn_row)
+        root.addLayout(btn_row)
 
         self._on_type(self.source_type.currentIndex())
 

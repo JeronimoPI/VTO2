@@ -42,6 +42,7 @@ class CaptureThread(QThread):
         self._record_until = 0.0
         self._record_frames: list = []
         self._output_path: Optional[str] = None
+        self._burn = None
 
     # ---- lifecycle -----------------------------------------------------------
     def stop(self) -> None:
@@ -82,11 +83,13 @@ class CaptureThread(QThread):
             source.release()
 
     # ---- recording -----------------------------------------------------------
-    def start_recording(self, output_path: str) -> None:
-        """Begin a clip: pre-roll from the buffer + post_seconds of new frames."""
+    def start_recording(self, output_path: str, burn=None) -> None:
+        """Begin a clip: pre-roll from the buffer + post_seconds of new frames.
+        `burn(frame) -> frame` draws the reference into every saved frame."""
         with self._lock:
             if self._recording:
                 return
+            self._burn = burn
             self._output_path = output_path
             self._record_frames = list(self._buffer)  # pre-roll snapshot
             self._record_until = time.time() + self.post_seconds
@@ -102,10 +105,13 @@ class CaptureThread(QThread):
         self._output_path = None
         fps = measured_fps([t for t, _ in frames], self.fps)
         frames = [f for _, f in frames]
+        burn, self._burn = self._burn, None
 
         def _worker():
             try:
-                self.recording_saved.emit(write_clip(frames, path, fps))
+                # Burning happens off the capture loop, so the live image keeps running.
+                clip = [burn(f) for f in frames] if burn is not None else frames
+                self.recording_saved.emit(write_clip(clip, path, fps))
             except Exception as exc:  # noqa: BLE001
                 self.recording_failed.emit(str(exc))
 

@@ -46,6 +46,8 @@ from .analysis_dialog import AnalysisDialog
 from .competition_dialog import CompetitionDialog
 from .live_panel import LivePanel
 from .up_next_window import UpNextWindow
+from . import shortcuts
+from ..core.burn import make_burner
 from .results_dialog import ResultsDialog
 from .settings_dialog import SettingsDialog
 from .style import APP_QSS
@@ -189,8 +191,7 @@ class MainWindow(QMainWindow):
         self._build_ui()
         self._restore_settings()
         self._build_menu()
-        esc = QShortcut(QKeySequence(Qt.Key_Escape), self)
-        esc.activated.connect(self._remove_measurement)
+        self._install_shortcuts()
 
     # ===================================================================== UI
     def _build_ui(self) -> None:
@@ -715,7 +716,8 @@ class MainWindow(QMainWindow):
         seq = next_sequence_in_folder(folder, prefix)
         path = clip_path(folder, prefix, seq)
         self._pending_athlete = (self._current_athlete(), self._competition_context())
-        self.capture.start_recording(path)
+        # Null line, 20 cm line and points 1-4 are burned into every saved clip.
+        self.capture.start_recording(path, burn=make_burner(self.video.reference().points))
 
     def _on_recording_failed(self, error: str) -> None:
         self._set_status(f"Opname mislukt: {error}")
@@ -898,6 +900,39 @@ class MainWindow(QMainWindow):
         if self._review_mode and self._current_jump_id is not None:
             self.results.set_measurement(self._current_jump_id, cm, foul)
             self._refresh_verdict_panel()
+
+    # ============================================================ shortcuts
+    def _install_shortcuts(self) -> None:
+        actions = {
+            "play_pause": lambda: self._review_mode and self.review.play_btn.toggle(),
+            "step_back": lambda: self._step_clip(-1),
+            "step_fwd": lambda: self._step_clip(1),
+            "step_back10": lambda: self._step_clip(-10),
+            "step_fwd10": lambda: self._step_clip(10),
+            "first_frame": lambda: self._review_mode and self._seek_clip(0),
+            "last_frame": lambda: self._review_mode and self._seek_clip(len(self._clip_frames) - 1),
+            "speed_up": lambda: self._review_mode and self.review.nudge_speed(0.1),
+            "speed_down": lambda: self._review_mode and self.review.nudge_speed(-0.1),
+            "record": lambda: not self._review_mode and self.record_btn.isEnabled() and self.record_btn.click(),
+            "toggle_review": lambda: self.mode_btn.isEnabled() and self.mode_btn.toggle(),
+            "measure": self.measure_btn.toggle,
+            "auto_measure": self.auto_btn.click,
+            "empty_frame": self.empty_btn.click,
+            "remove_measurement": self._remove_measurement,
+            "valid": lambda: self.verdict_panel.isVisible() and self.valid_btn.click(),
+            "foul": lambda: self.verdict_panel.isVisible() and self.foul_btn.click(),
+            "next_athlete": self._next_athlete,
+            "photo_view": self.photo_view_btn.click,
+            "photo_full": self.photo_full_btn.click,
+            "reset_zoom": self.video.reset_view,
+            "overlay": self.ov_toggle.toggle,
+        }
+        self._shortcuts = {}
+        for key, action, _desc, _where in shortcuts.KEYS:
+            if action:
+                sc = QShortcut(QKeySequence(key), self)
+                sc.activated.connect(actions[action])
+                self._shortcuts[key] = sc
 
     def _remove_measurement(self) -> None:
         # Esc while typing (e.g. athlete name) belongs to the text field.
@@ -1126,6 +1161,19 @@ class MainWindow(QMainWindow):
             self._set_cursor(index, self._cursor()[1])
             self._refresh_live()
 
+    def _next_athlete(self) -> None:
+        """Manual 'Volgende atleet': always one step on the start list."""
+        athletes = self._start_list()
+        if not athletes:
+            self._set_status("Geen startlijst geladen (Wedstrijd \u2192 Atletiek.nu).")
+            return
+        if self._current_jump_id is not None:
+            self._advanced_jumps.add(self._current_jump_id)  # a later verdict must not skip again
+        index, round_no = next_in_order(*self._cursor(), len(athletes))
+        self._set_cursor(index, round_no)
+        self._apply_athlete_mode()
+        self._set_status(f"Volgende atleet: {self._athlete_key(athletes[index])}  (ronde {round_no})")
+
     def _maybe_advance(self, jump_id: int) -> None:
         """After Geldig/Overtreding on the jump just recorded for the current athlete."""
         athletes = self._start_list()
@@ -1244,6 +1292,10 @@ class MainWindow(QMainWindow):
         self.reason_combo.setToolTip("Reden van de overtreding (bv. landing of uitstappen).")
         self.reason_combo.activated.connect(lambda _i: self._set_verdict(FOUL) if self.foul_btn.isChecked() else None)
         lay.addWidget(self.reason_combo)
+        self.next_athlete_btn = QPushButton("Volgende atleet \u25b6")
+        self.next_athlete_btn.setToolTip("Naar de volgende atleet op de startlijst (N).")
+        self.next_athlete_btn.clicked.connect(self._next_athlete)
+        lay.addWidget(self.next_athlete_btn)
         self.verdict_panel.setVisible(False)
         return self.verdict_panel
 
@@ -1251,7 +1303,9 @@ class MainWindow(QMainWindow):
         if self._current_jump_id is None:
             return
         reason = self.reason_combo.currentText() if verdict == FOUL else ""
-        self.results.set_verdict(self._current_jump_id, verdict, reason)
+        row = self.results.set_verdict(self._current_jump_id, verdict, reason)
+        if self.up_next.isVisible() and row:
+            self.up_next.show_result(athlete_label(row), verdict == VALID, row.get("distance_cm"))
         self._refresh_verdict_panel()
         self._maybe_advance(self._current_jump_id)
 
@@ -1259,6 +1313,7 @@ class MainWindow(QMainWindow):
         self._refresh_live()
         row = self.results.get(self._current_jump_id) if self._current_jump_id is not None else None
         self.verdict_panel.setVisible(bool(self._review_mode and row))
+        self.next_athlete_btn.setVisible(bool(self._start_list()))
         if not row:
             return
         from ..core.results import athlete_label
