@@ -73,6 +73,14 @@ class TestDeviceMode(unittest.TestCase):
         with mock.patch.object(sys, "platform", "darwin"):
             self.assertEqual(sources.capture_backends(), [cv2.CAP_AVFOUNDATION])
 
+    def test_snap_fps_on_read(self):
+        self.assertEqual(recorder.snap_fps(238.3561553955078), 240.0)  # macOS Intel CI reading
+        self.assertEqual(recorder.snap_fps(119.18), 120.0)
+        self.assertEqual(recorder.snap_fps(29.97), 30.0)
+        self.assertEqual(recorder.snap_fps(59.94), 60.0)
+        self.assertEqual(recorder.snap_fps(110.0), 110.0)  # not near a standard rate: unchanged
+        self.assertEqual(recorder.snap_fps(36.0), 36.0)
+
     def test_memory_estimate(self):
         self.assertAlmostEqual(sources.clip_memory_gb(1920, 1080, 120, 8), 5.97, places=2)
 

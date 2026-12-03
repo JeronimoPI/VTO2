@@ -40,6 +40,18 @@ def sane_fps(fps, default: float = 30.0) -> float:
     return fps
 
 
+STANDARD_FPS = (24, 25, 30, 48, 50, 60, 72, 90, 100, 120, 144, 150, 180, 200, 240)
+
+
+def snap_fps(fps: float) -> float:
+    """Readers estimate the rate of short MP4s (macOS Intel read a 240 fps clip as 238.36):
+    within 1 % of a standard rate, use that rate."""
+    for s in STANDARD_FPS:
+        if abs(fps - s) <= 0.01 * s:
+            return float(s)
+    return fps
+
+
 def measured_fps(timestamps: List[float], fallback: float) -> float:
     """Real frame rate from capture times; keeps slow motion and duration correct."""
     if len(timestamps) >= 2 and timestamps[-1] > timestamps[0]:
@@ -198,7 +210,7 @@ def load_clip_frames(path: str) -> Tuple[List[np.ndarray], float]:
     cap = cv2.VideoCapture(path)
     if not cap.isOpened():
         raise RuntimeError(f"Could not open clip: {path}")
-    fps = sane_fps(cap.get(cv2.CAP_PROP_FPS))
+    fps = snap_fps(sane_fps(cap.get(cv2.CAP_PROP_FPS)))
     frames: List[np.ndarray] = []
     while True:
         ok, frame = cap.read()
