@@ -146,6 +146,7 @@ class SettingsDialog(QDialog):
         src_form.addRow("", self.cap_mem)
         self._src_form = src_form
         self._clip_seconds = 8.0
+        self._pre_seconds = 3.0
         self.set_capture_mode(DEFAULT_MODE)
 
         self.rtsp_url = QLineEdit()
@@ -191,8 +192,9 @@ class SettingsDialog(QDialog):
             combo.blockSignals(False)
         self._update_memory()
 
-    def set_clip_seconds(self, seconds: float) -> None:
+    def set_clip_seconds(self, seconds: float, pre_seconds: float = 3.0) -> None:
         self._clip_seconds = float(seconds)
+        self._pre_seconds = float(pre_seconds)
         self._update_memory()
 
     def _on_mode_changed(self, *_args) -> None:
@@ -202,10 +204,12 @@ class SettingsDialog(QDialog):
     def _update_memory(self) -> None:
         m = self.capture_mode()
         gb = clip_memory_gb(m["width"], m["height"], m["fps"], self._clip_seconds)
-        warn = "  Let op: veel geheugen, gebruik bij voorkeur een computer met 16 GB of meer." if gb > 4 else ""
-        self.cap_mem.setText(f"Geheugen per opname ({self._clip_seconds:.0f} s): ca. {gb:.1f} GB.{warn} "
+        pre = clip_memory_gb(m["width"], m["height"], m["fps"], self._pre_seconds)
+        warn = "  Let op: veel geheugen, gebruik bij voorkeur een computer met 16 GB of meer." if gb + pre > 4 else ""
+        self.cap_mem.setText(f"Geheugen per opname ({self._clip_seconds:.0f} s): ca. {gb:.1f} GB, plus "
+                             f"{pre:.1f} GB voorbuffer die altijd gevuld is (piek ca. {gb + pre:.1f} GB).{warn} "
                              "Het apparaat moet deze modus ondersteunen; de echte fps staat na Start bij de bron.")
-        self.cap_mem.setStyleSheet("color:#ff6b35;" if gb > 4 else "color:#8a90a0;")
+        self.cap_mem.setStyleSheet("color:#ff6b35;" if gb + pre > 4 else "color:#8a90a0;")
 
     def _on_type(self, idx: int) -> None:
         for w in (self.cap_res, self.cap_fps, self.cap_fmt, self.cap_mem):

@@ -523,7 +523,8 @@ class MainWindow(QMainWindow):
         self.source_type.setCurrentIndex({"device": 0, "rtsp": 1, "ndi": 2}.get(stype, 0))
         self.device_index.setValue(int(src.get("index", 0)))
         self.settings.set_capture_mode(src)
-        self.settings.set_clip_seconds(float(self.config.get("pre_seconds", 3.0)) + float(self.config.get("post_seconds", 5.0)))
+        pre = float(self.config.get("pre_seconds", 3.0))
+        self.settings.set_clip_seconds(pre + float(self.config.get("post_seconds", 5.0)), pre)
         self.rtsp_url.setText(src.get("url", ""))
         if src.get("ndi_name"):
             self.ndi_combo.addItem(src["ndi_name"])

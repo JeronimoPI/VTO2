@@ -6,6 +6,11 @@ versienummer (bv. `## 0.3.0`) heeft voorrang.
 
 ## Unreleased
 
+- Capturekaart: VTO vraagt nu zelf formaat, resolutie en beeldsnelheid (standaard 1920×1080 @ 120 fps, MJPG) en gebruikt het beste stuurprogramma (Windows: DirectShow, Mac: AVFoundation). Eerder opende de kaart in zijn standaardmodus (bv. 16–30 fps).
+- Instellingen → Netwerk & bron: kies resolutie, beeldsnelheid en formaat; VTO toont hoeveel geheugen een opname nodig heeft.
+- De echte beeldsnelheid staat live bij de bron (bv. "1920×1080 · 118 fps"); het live beeld ververst maximaal 60× per seconde zodat het inlezen niet vertraagt.
+- Volgorde-scherm toont onder de naam de beste geldige afzet tot nu toe.
+
 - Eigen VTO-pictogram voor de app op Mac en Windows (Dock, taakbalk, installer en snelkoppelingen).
 - Overtreding pas als de getoonde waarde onder 0 ligt (vanaf −0.1 cm); een meting die 0.0 cm toont is geldig. Overtredingen worden met een minteken getoond.
 

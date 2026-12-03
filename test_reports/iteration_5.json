@@ -1,0 +1,30 @@
+{
+  "summary": "VTO v9 QA (desktop, offscreen Qt, mocked cv2 / FakeCamera, no real hardware). I reproduced the user's case with a fake 120 fps source, pre 3 s + post 5 s: the clip has 961 frames at 120.00 fps, the raw copy in Origineel/ also has 961 frames, burn ran once per frame, and stats came in every ~1 s at 120 fps. The old bug (135 frames, ~16 fps) is gone in the software chain. Checked and working: the order of the device requests (FOURCC, then width, then height, then fps) with the right values; automatic format ('') sends no FOURCC; fallback DSHOW->MSMF releases the first capture; a RuntimeError when no driver opens; the backend lists for Windows, macOS and Linux; mode_text shows the real mode when a card falls back (640x480@30) or reports 0 fps; create_source defaults (old configs without a mode get 1080p120 MJPG); the live view stays at or below 60 fps even with a 240 fps source; the pre-roll is kept by time; an open error emits the error signal. Settings: every one of the 72 resolution/fps/format combinations survives set_capture_mode/capture_mode; the mode rows are only visible for Capture Device; user changes emit source_changed (set_capture_mode does not); the memory label (6.0 GB + 16 GB warning for 8 s, 3.0 GB with no warning at 60 fps). Main window: Start with a fake source shows the live 'Capture #0 · 128×72 · 120 fps'; Stop goes back to the requested mode; config 'source' keeps the mode, and a new window restores it. Volgorde screen: best valid take-off in manual mode updates after _on_measured, fouls are ignored, bib-only athletes work, and it also works with a start list and Volgende atleet (test_v9). Fixed 1 small bug: create_source(None) crashed. Full suite: 195 tests (171 existing + 24 new), all pass, 1 skipped. Not testable here: what fps a real HDMI/USB card gives in MJPG/YUY2, DSHOW/MSMF/AVFoundation driver behaviour, and whether the CPU can decode MJPG at 1080p120.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "vto/video/recorder.py write_clip + measured_fps", "issue": "The real measured fps is a full-precision float (e.g. 119.8734). OpenCV/FFmpeg then sets the mpeg4 timebase to 1000/119873. The mp4v encoder rejects this ('timebase not supported by MPEG 4 standard, max denominator 65535'), avc1 is often missing, and the clip silently falls back to MJPG .avi. Above ~65 fps this hits most real clips (an MP4 only comes out when the rate happens to land within 0.001 of a 2-decimal value). The fallback is still readable and has the right fps, but clips become .avi and are larger. Repro: tests/test_v9_qa.py::TestWriteClipPairQA::test_non_integer_fps_file (prints written=x.avi). Fix: round the fps to 2 decimals before writing (e.g. in measured_fps or write_clip)."},
+      {"endpoint": "vto/video/sources.py create_source", "issue": "create_source(None) raised AttributeError (spec.get on None). FIXED with `spec = spec or {}`. The app itself never passes None."},
+      {"endpoint": "RAM at 1080p120", "issue": "cap_mem only counts the recording (6 GB for 8 s). The 3 s pre-roll ring buffer (~2.2 GB) is always in RAM, and while the worker writes (~22 s here for a 960-frame 1080p clip pair, raw + burned) the next pre-roll keeps filling. Real peak is about 8–9 GB. Consider saying so in the label, or warning at a lower limit."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/vto-desktop/tests/test_v9_qa.py", "/app/vto-desktop/tests/test_v9.py", "/app/test_reports/pytest/pytest_results_iter5.xml", "/app/test_reports/vto_v9_qa/perf_write.py"],
+  "action_items": [
+    "Round the clip fps to 2 decimals before cv2.VideoWriter (measured_fps or write_clip), so that 120-ish fps clips stay .mp4 (mp4v) and do not fall back to .avi. Then add an assertion that the extension is .mp4 in test_non_integer_fps_file.",
+    "Optional: make the memory hint include the pre-roll buffer that is always held (and the overlap while saving).",
+    "Tell the user that the real fps depends on the card. After Start, the source label/status shows the reported and measured fps, so they can check it themselves."
+  ],
+  "critical_code_review_comments": [
+    "main_window.py is now 1590 lines; split it (capture/source, up-next/live, shortcuts).",
+    "MJPG is decoded inside source.read() on the capture thread. At 1080p120 that costs ~4–8 ms per frame, which can cap the rate below 120 on slower PCs. If users still see low fps with MJPG, a separate grab/retrieve or decode thread would help. Not verifiable here.",
+    "_on_capture_stats for non-device sources splits the label on ' · '. Fine today, but fragile if an RTSP URL or NDI name contains that separator."
+  ],
+  "updated_files": ["/app/vto-desktop/tests/test_v9_qa.py (new, 24 tests)", "/app/vto-desktop/vto/video/sources.py (create_source None guard)", "/app/test_reports/vto_v9_qa/perf_write.py (perf probe)"],
+  "success_rate": {"backend": "100% (195 tests pass, 1 skipped; 1 minor bug fixed, 2 minor issues reported)", "frontend": "N/A (desktop app)"},
+  "seed_data_creation": "None; all tests use temp dirs.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/vto-desktop && QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests (195 tests). test_v9_qa.py uses FakeCamera from tests/test_v9.py and patches vto.video.capture.create_source; signals are connected with Qt.DirectConnection. After the fps-rounding fix, test_non_integer_fps_file should produce .mp4.",
+  "rca of the issue": "16 fps: CaptureDeviceSource opened cv2.VideoCapture(index) without requesting a mode, so the card ran in its default mode (often YUY2 at a low rate for 1080p). On top of that, every frame was emitted to the GUI thread. Now the code requests FOURCC/width/height/fps on an explicit backend and throttles the live view to 60 fps, while recording keeps every frame. Verified with the simulation: 961 frames for 3+5 s at 120 fps."
+}

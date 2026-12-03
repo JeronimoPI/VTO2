@@ -97,6 +97,14 @@ only packaging differs for Windows (Phase 2).
 - **Review** — same red null line overlaid, plus:
   - frame-by-frame forward / back (buttons, arrow keys, **mouse wheel**, or Stream Deck jog)
   - adjustable slow-motion **0.1x → 1x**
+- **Capture mode** — capture cards open in their default mode (often 30 fps or less) unless
+  asked, so VTO always requests format (MJPG recommended for high fps), resolution and frame
+  rate — default **1920×1080 @ 120 fps** — via DirectShow (Windows, MSMF fallback), AVFoundation
+  (macOS) or V4L2. Choose them in *Instellingen → Netwerk & bron*, with the RAM a recording
+  needs (1080p120 × 8 s ≈ 6 GB). The real delivered fps is shown next to the source every second.
+  All frames are captured; the live view is limited to 60 fps so painting can't slow reading.
+- **Volgorde-scherm best jump** — under each name: *Beste geldige afzet: x.x cm* or *Nog geen
+  geldige sprong* (running event).
 - **Foul rule** — a foul only when the point is on the sand side *and* the shown value (0.1 cm)
   is below zero: `0.0 cm` is valid, `OVERTREDING −0.1 cm` is the smallest foul.
 - **App icon** — `assets/vto.icns` (macOS bundle), `assets/vto.ico` (Windows exe + installer) and

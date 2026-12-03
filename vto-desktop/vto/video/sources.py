@@ -229,7 +229,8 @@ class NDISource(VideoSource):
 
 
 def create_source(spec: dict) -> VideoSource:
-    stype = (spec or {}).get("type", "device")
+    spec = spec or {}
+    stype = spec.get("type", "device")
     if stype == "device":
         mode = {**DEFAULT_MODE, **{k: spec[k] for k in DEFAULT_MODE if spec.get(k) not in (None, "")}}
         if spec.get("fourcc") == "":

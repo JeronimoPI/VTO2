@@ -135,7 +135,8 @@ def write_clip(frames: List[np.ndarray], path: str, fps: float, transform=None) 
         raise ValueError("Geen beelden om op te slaan.")
     folder = os.path.dirname(os.path.abspath(path))
     check_folder_writable(folder)
-    fps = sane_fps(fps)
+    # 2 decimals: MPEG-4 allows a timebase denominator up to 65535 (119.8734 fps would not fit).
+    fps = round(sane_fps(fps), 2)
     first = to_bgr(frames[0])
     height, width = first.shape[:2]
 
