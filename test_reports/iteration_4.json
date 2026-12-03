@@ -1,0 +1,30 @@
+{
+  "summary": "VTO desktop v7 QA (offscreen Qt, unittest/pytest). Existing suite: 143 tests OK (1 skipped as root). Added tests/test_v7_qa.py (12 tests): 11 pass, 1 FAILS and shows a real bug: the reference burned into the clip hides a foul from auto-detect. Checked and working: burn-in (gray/BGRA/partial/off-image points, burner copies the points, input frame not changed, record passes a burner); frame-bar mouse click, PageDown, wheel and arrow keys move the image, and setting the frame from code does not re-trigger a seek; shortcuts X/G only fire in review, R only in live when enabled, N/O/L/M/Space/Home/End/Up, Esc removes the measurement, letters/Space/Left typed in the start-list athlete field go to the text and trigger no shortcut; Next athlete button sits right of the reason dropdown, is hidden in live mode and without a start list, and a later verdict does not advance again; Up Next banner text and color for GELDIG and OVERTREDING, 6 s default timer, no banner when the window is hidden; Shortcuts tab tables. release.sh: bash -n OK, reviewed by reading only, never run.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "vto/core/burn.py + capture.py (burn into the saved clip) -> vto/core/autodetect.py scan/auto-measure", "issue": "Saved clips now carry the burned red null line (6 px thick at 1080p), and review, the auto scan and auto-measure all load that same file. Under the line both the foot frame and the empty frame are pure red, so the frame difference is 0. A shoe tip that crosses the line splits into two separate pieces, and the detector keeps the largest piece, which is behind the line. Repro: tests/test_v7_qa.py::TestBurnVsAutodetect. A tip 8 px (~1.6 cm) over the line is found at y=531 (foul) on the raw frames but at y=543 (valid) on the burned frames. A foul is read as Geldig. The line also hides the shoe pixels exactly where the jury must judge a touch, and turning OVERLAY off no longer shows the raw image.", "priority": "CRITICAL"}
+    ],
+    "minor": [
+      {"endpoint": "burn-in vs. later reference edits", "issue": "If the reference is set again after recording, the old burned line and the new overlay line show at the same time in review and in 'Volledig beeld' photos. When they match, the line is simply drawn twice."},
+      {"endpoint": "/app/memory/release.sh", "issue": "Logic is sound: compare LOCAL...REMOTE accepts identical/ahead, the PATCH uses force:false, an existing tag stops the script (exit 3), and the default version is the highest vX.Y.Z tag + 1 patch. Small points: (a) finding the run with created_at>=START depends on the local clock matching GitHub's, and the script could pick up someone else's run started at the same moment; (b) when the local commit is not on GitHub, the empty compare output gives a Python traceback on stderr before the STOP message; (c) LOCAL is taken from git -C /app, so this assumes /app is the VTO2 repo root."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/vto-desktop/tests/test_v7_qa.py", "/app/vto-desktop/tests/test_v7.py", "/app/test_reports/pytest/pytest_results_iter4.xml"],
+  "action_items": [
+    "CRITICAL: do not analyse burned frames. Keep the raw clip for review, auto-scan and auto-measure, and write the burned version as a separate file (e.g. VTO_sprong_001_ref.mp4), or burn only on export. Alternatively keep raw frames in memory for analysis. Make tests/test_v7_qa.py::TestBurnVsAutodetect pass.",
+    "Optional: make release.sh match the run by head_sha/inputs as well as created_at, and handle an empty compare response without a traceback."
+  ],
+  "critical_code_review_comments": [
+    "main_window.py is 1552 lines; split it (shortcuts/verdict/startlist mixins).",
+    "Shortcuts 'measure' and 'overlay' call QPushButton.toggle() directly, which also works on a disabled button. Guard them with isEnabled() the way record/toggle_review do.",
+    "Up/Down (speed) is a window shortcut: with focus in the athlete combo during review it changes the slow-motion speed instead of the combo item. Minor."
+  ],
+  "updated_files": ["/app/vto-desktop/tests/test_v7_qa.py (new)"],
+  "success_rate": {"backend": "99% (154/155 incl. new QA tests; the 1 failure is a real bug)", "frontend": "N/A (desktop app)"},
+  "seed_data_creation": "None; all tests use temp dirs.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/vto-desktop && QT_QPA_PLATFORM=offscreen python -m pytest tests -q. test_v7_qa.py::TestBurnVsAutodetect should pass after the burn/analysis split. Do NOT execute /app/memory/release.sh.",
+  "rca of the issue": "_on_record passes make_burner(points) and CaptureThread._worker writes the burned frames to the only clip file. _on_recording_saved then calls _load_clip(path), so _clip_frames hold burned frames, and these feed _ClipScanThread / _auto_measure (TipDetector.mask = absdiff(frame, empty)). Static burned pixels give a diff of 0 on the null line, which cuts the foot blob in two at exactly the decision line."
+}

@@ -154,6 +154,35 @@ def write_clip(frames: List[np.ndarray], path: str, fps: float) -> str:
     return written
 
 
+RAW_FOLDER = "Origineel"
+
+
+def raw_path_for(path: str) -> str:
+    """Untouched copy of a clip (without burned-in reference), used for review and analysis."""
+    return os.path.join(os.path.dirname(os.path.abspath(path)), RAW_FOLDER, os.path.basename(path))
+
+
+def find_raw(path: str) -> Optional[str]:
+    """The raw copy of `path` if it exists (any of the clip extensions)."""
+    base = os.path.splitext(raw_path_for(path))[0]
+    for ext in [os.path.splitext(path)[1]] + [e for _c, e in CODECS]:
+        if os.path.isfile(base + ext):
+            return base + ext
+    return None
+
+
+def write_clip_pair(frames: List[np.ndarray], path: str, fps: float, burn) -> str:
+    """Raw clip into Origineel/, the version with the reference burned in at `path`.
+    Returns the path of the burned (shareable) clip."""
+    if burn is None:
+        return write_clip(frames, path, fps)
+    folder = os.path.dirname(raw_path_for(path))
+    os.makedirs(folder, exist_ok=True)
+    raw = write_clip(frames, raw_path_for(path), fps)
+    main = write_clip([burn(f) for f in frames], os.path.splitext(path)[0] + os.path.splitext(raw)[1], fps)
+    return main
+
+
 def load_clip_frames(path: str) -> Tuple[List[np.ndarray], float]:
     """Load all frames of a clip into memory for frame-accurate review.
 

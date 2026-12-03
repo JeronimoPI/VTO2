@@ -36,7 +36,7 @@ from PySide6.QtWidgets import (
 from ..config import Config
 from ..core.reference import Reference
 from ..video.capture import CaptureThread
-from ..video.recorder import load_clip_frames
+from ..video.recorder import find_raw, load_clip_frames
 from .control_bar import ZowieCamBar
 from .review_controls import ReviewControls
 from ..core.results import (FOUL, REASONS, VALID, ResultsStore, athlete_label, context_rows, live_summary,
@@ -738,7 +738,8 @@ class MainWindow(QMainWindow):
     # ================================================================ review
     def _load_clip(self, path: str) -> None:
         try:
-            frames, fps = load_clip_frames(path)
+            # Review/measure on the raw copy; the overlay is drawn live on top.
+            frames, fps = load_clip_frames(find_raw(path) or path)
         except Exception as exc:  # noqa: BLE001
             QMessageBox.warning(self, "Could not open clip", str(exc))
             return
@@ -911,11 +912,11 @@ class MainWindow(QMainWindow):
             "step_fwd10": lambda: self._step_clip(10),
             "first_frame": lambda: self._review_mode and self._seek_clip(0),
             "last_frame": lambda: self._review_mode and self._seek_clip(len(self._clip_frames) - 1),
-            "speed_up": lambda: self._review_mode and self.review.nudge_speed(0.1),
-            "speed_down": lambda: self._review_mode and self.review.nudge_speed(-0.1),
+            "speed_up": lambda: self._review_mode and not self._in_combo() and self.review.nudge_speed(0.1),
+            "speed_down": lambda: self._review_mode and not self._in_combo() and self.review.nudge_speed(-0.1),
             "record": lambda: not self._review_mode and self.record_btn.isEnabled() and self.record_btn.click(),
             "toggle_review": lambda: self.mode_btn.isEnabled() and self.mode_btn.toggle(),
-            "measure": self.measure_btn.toggle,
+            "measure": lambda: self.measure_btn.isEnabled() and self.measure_btn.toggle(),
             "auto_measure": self.auto_btn.click,
             "empty_frame": self.empty_btn.click,
             "remove_measurement": self._remove_measurement,
@@ -925,7 +926,7 @@ class MainWindow(QMainWindow):
             "photo_view": self.photo_view_btn.click,
             "photo_full": self.photo_full_btn.click,
             "reset_zoom": self.video.reset_view,
-            "overlay": self.ov_toggle.toggle,
+            "overlay": lambda: self.ov_toggle.isEnabled() and self.ov_toggle.toggle(),
         }
         self._shortcuts = {}
         for key, action, _desc, _where in shortcuts.KEYS:
@@ -933,6 +934,12 @@ class MainWindow(QMainWindow):
                 sc = QShortcut(QKeySequence(key), self)
                 sc.activated.connect(actions[action])
                 self._shortcuts[key] = sc
+
+    @staticmethod
+    def _in_combo() -> bool:
+        """Up/Down belong to a focused dropdown (e.g. the athlete list)."""
+        w = QApplication.focusWidget()
+        return isinstance(w, QComboBox) or isinstance(getattr(w, "parent", lambda: None)(), QComboBox)
 
     def _remove_measurement(self) -> None:
         # Esc while typing (e.g. athlete name) belongs to the text field.

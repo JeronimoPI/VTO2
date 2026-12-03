@@ -97,6 +97,22 @@ only packaging differs for Windows (Phase 2).
 - **Review** — same red null line overlaid, plus:
   - frame-by-frame forward / back (buttons, arrow keys, **mouse wheel**, or Stream Deck jog)
   - adjustable slow-motion **0.1x → 1x**
+- **Reference in every saved clip** — the null line (red), the dashed 20 cm line and the
+  numbered points 1–4 are burned into each recording (drawn off the capture loop, so the live
+  image keeps running). An untouched copy is saved in the subfolder **`Origineel/`** with the
+  same name: VTO reviews, measures and auto-detects on that copy (a burned line would hide the
+  shoe exactly at the null line and turn a foul into "geldig"), with the overlay drawn live on top.
+  Clips without a raw copy (older recordings) still open. Disk use per jump doubles.
+- **Keyboard & mouse** — every shortcut and mouse function is listed in **Instellingen → Shortcuts**
+  (`vto/ui/shortcuts.py` is the single source for the keys and that tab). Review: Space play/pause,
+  ←/→ one frame, Shift+←/→ ten frames, Home/End, ↑/↓ slow-motion; R REC, L Live/Review, M measure,
+  A auto-meten, E leeg beeld, Esc remove measurement, G Geldig, X Overtreding, N next athlete,
+  P / Shift+P photo, F reset zoom, O overlay. Keys are ignored while typing in a text field.
+  The frame bar follows click, drag, scroll wheel and arrow keys, and the image moves with it.
+- **Volgende atleet ▶** — in the result bar next to the foul reason: one step on the start list
+  (also key N); a later verdict on the same jump does not skip another athlete.
+- **Volgorde-scherm result** — after Geldig/Overtreding a green/red banner shows the athlete's
+  result (e.g. `5415 – Rachel Baffour — GELDIG · 4.2 cm`) for 6 seconds.
 - **Overlay** — the **OVERLAY** button switches it on/off; tint the area **in front of** OR
   **behind** the null line (colour + opacity adjustable; "Flip side" if it lands the wrong way)
 - **Cam Control bar** (collapsed by default — click **▼ CAM CONTROL** to open) — shutter, gain, exposure, white balance, gamma, noise reduction

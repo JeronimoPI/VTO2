@@ -54,11 +54,19 @@ class TestBurnIn(unittest.TestCase):
                 cap._finish_recording()
             self.assertTrue(done.wait(20), result)
             self.assertNotIn("error", result)
+            self.assertEqual(result["path"], path)
             frames, _ = recorder.load_clip_frames(result["path"])
             self.assertEqual(len(frames), 10)
             for f in (frames[0], frames[-1]):
                 self.assertTrue(_close(f[300, 300], RED, 80), f[300, 300])
                 self.assertTrue(_close(f[100, 300], (60, 60, 60), 25))  # rest of the image unchanged
+            raw, _ = recorder.load_clip_frames(recorder.find_raw(path))
+            self.assertEqual(len(raw), 10)
+            self.assertTrue(_close(raw[0][300, 300], (60, 60, 60), 25))  # untouched copy in Origineel/
+            self.assertEqual(sorted(os.listdir(d)), ["Origineel", "VTO_sprong_001.mp4"])
+            from vto.core.naming import next_sequence_in_folder
+
+            self.assertEqual(next_sequence_in_folder(d, "VTO_sprong"), 2)
             self.assertIsNone(cap._burn)
 
 
@@ -111,6 +119,21 @@ class _WindowCase(unittest.TestCase):
         widget.setFocus()
         QTest.keyClick(widget, key, mod or Qt.NoModifier)
         self.app.processEvents()
+
+
+class TestReviewUsesRawCopy(_WindowCase):
+    def test_review_and_measure_on_raw_frames(self):
+        frames = [np.full((400, 600, 3), 60, np.uint8)] * 5
+        path = recorder.write_clip_pair(frames, os.path.join(self.tmp.name, "VTO_sprong_001.mp4"), 25,
+                                        make_burner(PTS))
+        self.win.results.add_jump(path, self.win._current_athlete(), self.win._competition_context())
+        self.win._load_clip(path)
+        self.assertEqual(self.win._clip_path, path)  # results stay linked to the shared clip
+        self.assertIsNotNone(self.win._current_jump_id)
+        self.assertTrue(_close(self.win._clip_frames[0][300, 300], (60, 60, 60), 25))  # no burned line
+        os.remove(recorder.find_raw(path))
+        self.win._load_clip(path)  # older clips without a raw copy still open
+        self.assertTrue(_close(self.win._clip_frames[0][300, 300], RED, 80))
 
 
 class TestReviewNavigation(_WindowCase):

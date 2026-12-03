@@ -15,7 +15,8 @@ j() { python3 -c "import sys,json;d=json.load(sys.stdin);print($1)"; }
 LOCAL=$(git -C /app rev-parse HEAD)
 REMOTE=$(gh "$API/$REPO/branches/$BRANCH" | j "d['commit']['sha']")
 if [ "$LOCAL" != "$REMOTE" ]; then
-  if gh "$API/$REPO/compare/$LOCAL...$REMOTE" 2>/dev/null | j "d['status']" | grep -qE "identical|ahead"; then
+  STATUS=$( (gh "$API/$REPO/compare/$LOCAL...$REMOTE" 2>/dev/null || echo '{}') | j "d.get('status','')" 2>/dev/null || true)
+  if echo "$STATUS" | grep -qE "identical|ahead"; then
     echo "OK: $BRANCH ($REMOTE) contains local HEAD $LOCAL"
   else
     echo "STOP: local HEAD $LOCAL is not on GitHub branch $BRANCH ($REMOTE). Ask the user to click 'Save to GitHub' first."
@@ -43,7 +44,7 @@ else
   echo "main already at ${REMOTE:0:10}"
 fi
 
-START=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+START=$(date -u -d '-2 min' +%Y-%m-%dT%H:%M:%SZ)  # tolerate clock skew with GitHub
 gh -X POST "$API/$REPO/actions/workflows/release.yml/dispatches" -d "{\"ref\":\"main\",\"inputs\":{\"version\":\"$VERSION\"}}" >/dev/null
 echo "Release v$VERSION started"
 RUN=""
@@ -51,7 +52,7 @@ for _ in $(seq 1 20); do
   sleep 5
   RUN=$(gh "$API/$REPO/actions/workflows/release.yml/runs?event=workflow_dispatch&per_page=5" | python3 -c "
 import sys,json
-r=[x for x in json.load(sys.stdin)['workflow_runs'] if x['created_at']>='$START']
+r=[x for x in json.load(sys.stdin)['workflow_runs'] if x['head_sha']=='$REMOTE' and x['created_at']>='$START']
 print(r[0]['id'] if r else '')")
   [ -n "$RUN" ] && break
 done

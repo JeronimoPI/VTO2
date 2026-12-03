@@ -137,3 +137,12 @@ app, **VTO — Video Take-Off**, to judge the take-off in long jump / triple jum
 - Fast-forwarded main -> VideoTakeOff (3211619) via API (user approved), dispatched release 0.3.1: all jobs success; Windows runner 132 tests OK incl. test_fallback_to_avi_when_mp4_unavailable.
 - v0.3.1 in VTO2 and public JeronimoPI/VTO-releases; anonymous update check finds 0.3.1; all 3 builds have UPDATE_REPO JeronimoPI/VTO-releases. RELEASES_TOKEN secret present.
 - FUTURE: after Save to GitHub, main must be updated from VideoTakeOff before releasing (or release from VideoTakeOff).
+
+## Dec 3 2026 — v0.3.2 work (not yet released)
+- ONE-CLICK RELEASE: when the user says "release": get connector token (connectors__list github -> access-token), then `GH_TOKEN=... bash /app/memory/release.sh [version]` (default next patch). Script checks VideoTakeOff contains local HEAD (else ask user to Save to GitHub), fast-forwards main, dispatches release, waits (WAIT_ROUNDS*30s), reports both repos.
+- Burn-in: vto/core/burn.py, capture.start_recording(path, burn=make_burner(points)); burned in writer thread.
+- Review bug ROOT CAUSE: ReviewControls only seeked while isSliderDown(); wheel/keys/click moved slider without image. Now every unblocked valueChanged seeks. No keyboard shortcuts existed -> vto/ui/shortcuts.py + MainWindow._install_shortcuts (QShortcut, window context).
+- Settings: tabs "Netwerk & bron" + "Shortcuts" (keys + mouse tables).
+- next_athlete_btn after reason_combo (hidden without start list) + key N; up_next.show_result banner 6 s after verdict.
+- 143 tests OK (tests/test_v7.py new).
+- iteration_4 CRITICAL fixed: burned null line hid shoe pixels -> foul read as valid. Now write_clip_pair: burned clip at path + raw copy in Origineel/; _load_clip uses find_raw(path) (fallback path). 156 tests OK. release.sh: compare traceback fixed, run matched by head_sha, START -2 min.

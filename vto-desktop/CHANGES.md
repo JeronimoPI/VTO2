@@ -6,6 +6,12 @@ versienummer (bv. `## 0.3.0`) heeft voorrang.
 
 ## Unreleased
 
+- Opgeslagen video's bevatten nu de nullijn, de 20 cm-lijn en de referentiepunten 1–4. Een onbewerkte kopie staat in de submap "Origineel"; VTO gebruikt die voor review en meten, zodat de lijn de schoen op de nullijn niet verbergt.
+- Review: scrollen of klikken op de framebalk en de pijltjestoetsen verplaatsen nu ook echt het beeld.
+- Sneltoetsen voor afspelen, frames, meten, uitslag, volgende atleet, foto's en meer; alles staat in Instellingen → tabblad Shortcuts, samen met de muisbediening.
+- Knop "Volgende atleet ▶" in de uitslagbalk, rechts naast de keuze van de fout (ook toets N).
+- Volgorde-scherm toont na Geldig/Overtreding enkele seconden het resultaat van de atleet (groen of rood).
+
 - Atletiek.nu: kies de proef uit het tijdschema op startuur en naam (bv. "14:30 verspringen").
 - Meten: elke klik is een nieuwe meting; Esc verwijdert de meting.
 - Cam Control (was ZowieCam) is een inklapbare balk, standaard dicht; open met ▼.

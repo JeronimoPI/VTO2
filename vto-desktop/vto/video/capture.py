@@ -14,7 +14,7 @@ from typing import Optional
 
 from PySide6.QtCore import QThread, Signal
 
-from .recorder import measured_fps, sane_fps, write_clip
+from .recorder import measured_fps, sane_fps, write_clip_pair
 from .sources import create_source
 
 
@@ -109,9 +109,10 @@ class CaptureThread(QThread):
 
         def _worker():
             try:
-                # Burning happens off the capture loop, so the live image keeps running.
-                clip = [burn(f) for f in frames] if burn is not None else frames
-                self.recording_saved.emit(write_clip(clip, path, fps))
+                # Off the capture loop, so the live image keeps running. The raw copy
+                # (Origineel/) is what VTO reviews and measures: burned lines would hide the
+                # shoe exactly at the null line.
+                self.recording_saved.emit(write_clip_pair(frames, path, fps, burn))
             except Exception as exc:  # noqa: BLE001
                 self.recording_failed.emit(str(exc))
 
