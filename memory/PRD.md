@@ -98,3 +98,8 @@ app, **VTO — Video Take-Off**, to judge the take-off in long jump / triple jum
 - Build workflows: workflow_call input, unique concurrency groups, step tools/write_build_info.py (dev builds: <__version__>-dev.<run_number>), ISCC /DMyAppVersion. vto.spec sets CFBundleShortVersionString/CFBundleVersion.
 - vto/version.py (get_version, build date, repo, window_title, semver compare), vto/updates.py (GitHub releases/latest, platform asset pick incl. Rosetta, 404=private → UpdateUnavailable). Main window: title with version+build date, startup check (2.5 s, config updates.check_on_start), notice Downloaden/Later/Overslaan (updates.skip_version), Help menu (check, Over VTO).
 - User: repo PRIVATE → update notice silent until repo/releases public (explained in README). PyYAML added as test dep (requirements-build + constraints). 94 tests pass.
+
+## CI verified on GitHub (Dec 2 2026, via GitHub connector, repo JeronimoPI/VTO2, private)
+- main push 77ac258 (07:56 UTC): macOS Intel, macOS Apple Silicon, Windows all SUCCESS (earlier 06:22 runs failed = reported dependency bug).
+- Dependabot opened PRs (pip group, actions checkout/setup-python/upload/download-artifact); all 3 builds green on each.
+- "VTO — Release" workflow present, not yet run. GitHub connection_id 18cef014-1660-4b9b-afa3-6c292d0a7215 (agent-side reads only; app does not use it).
