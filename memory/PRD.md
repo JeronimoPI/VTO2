@@ -131,3 +131,9 @@ app, **VTO — Video Take-Off**, to judge the take-off in long jump / triple jum
 - Up Next display: vto/ui/up_next_window.py, button "Volgorde-scherm", fullscreen on 2nd monitor, F11/double-click, follows start-list cursor.
 - Updates with private repo: user chose separate public download repo JeronimoPI/VTO-releases. UPDATE_REPO in build info (--update-repo), version.get_update_repo, release.yml publishes there with secret RELEASES_TOKEN (fine-grained PAT, Contents RW on VTO-releases only; user adds it). v0.2.0 installs never see updates (baked REPO private) -> install next release manually once.
 - 132 tests OK locally.
+
+## Dec 3 2026 — v0.3.1 released (correct code)
+- Cause of "changes missing in v0.3.0": Save to GitHub pushes to branch **VideoTakeOff**; releases ran on main (stale 77ac258). v0.3.0 == v0.2.0 code.
+- Fast-forwarded main -> VideoTakeOff (3211619) via API (user approved), dispatched release 0.3.1: all jobs success; Windows runner 132 tests OK incl. test_fallback_to_avi_when_mp4_unavailable.
+- v0.3.1 in VTO2 and public JeronimoPI/VTO-releases; anonymous update check finds 0.3.1; all 3 builds have UPDATE_REPO JeronimoPI/VTO-releases. RELEASES_TOKEN secret present.
+- FUTURE: after Save to GitHub, main must be updated from VideoTakeOff before releasing (or release from VideoTakeOff).
