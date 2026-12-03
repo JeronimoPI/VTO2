@@ -60,10 +60,10 @@ done
 echo "Run: https://github.com/$OWNER/$REPO/actions/runs/$RUN"
 echo "$RUN" > /tmp/vto_release_run
 for _ in $(seq 1 "${WAIT_ROUNDS:-8}"); do
-  ST=$(gh "$API/$REPO/actions/runs/$RUN" | j "d['status']+' '+str(d['conclusion'])")
+  ST=$( (gh "$API/$REPO/actions/runs/$RUN" || echo '{}') | j "d.get('status','?')+' '+str(d.get('conclusion'))" 2>/dev/null || echo "?")
   echo "$(date +%T) $ST"; [[ $ST == completed* ]] && break; sleep 30
 done
-gh "$API/$REPO/actions/runs/$RUN/jobs" | python3 -c "
+(gh "$API/$REPO/actions/runs/$RUN/jobs" || echo '{"jobs":[]}') | python3 -c "
 import sys,json
 for x in json.load(sys.stdin)['jobs']: print('  ', x['name'], x['status'], x['conclusion'])"
 for R in $REPO $PUBLIC; do

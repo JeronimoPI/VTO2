@@ -16,7 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CHANGES = os.path.join(HERE, "..", "CHANGES.md")
 CHANGES_IN_GIT = "vto-desktop/CHANGES.md"
 MAX_ITEMS = 10
-SKIP = re.compile(r"^(auto-generated changes|merge |bump |initial commit|wip\b|update \S+\.md$)", re.I)
+SKIP = re.compile(r"^(auto-generated changes|checkpoint|merge |bump |initial commit|wip\b|update \S+\.md$)", re.I)
 
 
 def section(text: str, title: str) -> str:

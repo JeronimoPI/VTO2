@@ -146,3 +146,5 @@ app, **VTO — Video Take-Off**, to judge the take-off in long jump / triple jum
 - next_athlete_btn after reason_combo (hidden without start list) + key N; up_next.show_result banner 6 s after verdict.
 - 143 tests OK (tests/test_v7.py new).
 - iteration_4 CRITICAL fixed: burned null line hid shoe pixels -> foul read as valid. Now write_clip_pair: burned clip at path + raw copy in Origineel/; _load_clip uses find_raw(path) (fallback path). 156 tests OK. release.sh: compare traceback fixed, run matched by head_sha, START -2 min.
+- v0.3.2 RELEASED Dec 3 2026 (run 47184413018, commit 65a526f): 156 tests OK on all 3 runners, in VTO2 + VTO-releases, update check 0.3.1 -> 0.3.2 works. CHANGES.md: items moved under "## 0.3.2"; new items go under "## Unreleased".
+- Always fill CHANGES.md '## Unreleased' when changing VTO (release notes source).

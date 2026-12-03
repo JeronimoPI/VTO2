@@ -171,14 +171,16 @@ class TestReleaseNotes(unittest.TestCase):
         self.assertNotIn("Auto-generated", same)
 
     def test_commit_items_cleaned_and_capped(self):
-        subs = [f"## **Item {i}** done" for i in range(15)] + ["Merge branch x", "Bump numpy"]
+        subs = [f"## **Item {i}** done" for i in range(15)] + ["Merge branch x", "Bump numpy", "checkpoint before x"]
         items = release_notes.commit_items(subs)
         self.assertEqual(len(items), release_notes.MAX_ITEMS)
         self.assertEqual(items[0], "Item 0 done")
 
     def test_repo_changes_file_has_unreleased(self):
         with open(release_notes.CHANGES, encoding="utf-8") as fh:
-            self.assertTrue(release_notes.section(fh.read(), "Unreleased"))
+            text = fh.read()
+        self.assertRegex(text, r"(?m)^## Unreleased\s*$")
+        self.assertTrue(release_notes.section(text, "0.3.2"))
 
     def test_plain_notes_generated_star_bullets(self):
         body = "## What's Changed\n* Fix export by @jan in https://github.com/a/b/pull/3\n"

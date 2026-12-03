@@ -6,6 +6,8 @@ versienummer (bv. `## 0.3.0`) heeft voorrang.
 
 ## Unreleased
 
+## 0.3.2
+
 - Opgeslagen video's bevatten nu de nullijn, de 20 cm-lijn en de referentiepunten 1–4. Een onbewerkte kopie staat in de submap "Origineel"; VTO gebruikt die voor review en meten, zodat de lijn de schoen op de nullijn niet verbergt.
 - Review: scrollen of klikken op de framebalk en de pijltjestoetsen verplaatsen nu ook echt het beeld.
 - Sneltoetsen voor afspelen, frames, meten, uitslag, volgende atleet, foto's en meer; alles staat in Instellingen → tabblad Shortcuts, samen met de muisbediening.
