@@ -103,3 +103,10 @@ app, **VTO — Video Take-Off**, to judge the take-off in long jump / triple jum
 - main push 77ac258 (07:56 UTC): macOS Intel, macOS Apple Silicon, Windows all SUCCESS (earlier 06:22 runs failed = reported dependency bug).
 - Dependabot opened PRs (pip group, actions checkout/setup-python/upload/download-artifact); all 3 builds green on each.
 - "VTO — Release" workflow present, not yet run. GitHub connection_id 18cef014-1660-4b9b-afa3-6c292d0a7215 (agent-side reads only; app does not use it).
+
+## First release v0.2.0 published (Dec 3 2026)
+- Release run 47007280421: prepare/windows/macos-intel/macos-apple-silicon/publish all success (~5 min). https://github.com/JeronimoPI/VTO2/releases/tag/v0.2.0
+- Assets: VTO-0.2.0-macOS-Intel.dmg (94.6 MB, x86_64), -macOS-AppleSilicon.dmg (97.2 MB, arm64), -Windows-Setup.exe (81.8 MB), SHA256SUMS.txt — checksums OK.
+- DMG Info.plist: com.vto.videotakeoff, 0.2.0/0.2.0, LSMinimumSystemVersion 14.0. Embedded build info VERSION 0.2.0, REPO JeronimoPI/VTO2, COMMIT 77ac258. Self-tests (all 3): frozen, 0 errors, numpy 2.4.6, cv2 4.14.0, 36 vto modules. Windows setup ProductVersion 0.2.0.
+- Not verifiable here: actual install/launch on a Mac/PC; update notice inactive while repo private.
+- Helper script: /app/memory/gh_status.sh (release run status via connector token).

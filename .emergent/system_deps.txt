@@ -1,0 +1,2 @@
+7zip=22.01+really26.02+dfsg-0+deb12u1
+innoextract=1.9-0.1
