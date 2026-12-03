@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from vto.core.results import FOUL, VALID, ResultsStore, context_rows, live_summary, next_in_order  # noqa: E402
+from vto.core.results import FOUL, VALID, context_rows, live_summary, next_in_order  # noqa: E402
 
 ATHLETES = [{"name": "An", "bib": "1"}, {"name": "Bo", "bib": "2"}, {"name": "Cas", "bib": "3"}]
 CTX = {"competition": "Meeting", "discipline": "Verspringen", "group": "18:20 Pupillen"}
@@ -122,6 +122,38 @@ class TestJumpOrderInWindow(unittest.TestCase):
         self.win.live_btn.click()
         self.assertFalse(panel.isVisibleTo(self.win))
         self.assertFalse(self.win.config.get("live_panel"))
+
+    def test_up_next_display_follows_order(self):
+        win = self.win
+        win.up_next.show()
+        win._refresh_up_next()
+        up = win.up_next
+        self.assertEqual((up.now_name.text(), up.now_info.text()), ("An", "1"))
+        self.assertEqual((up.next_title.text(), up.next_name.text()), ("VOLGENDE", "Bo"))
+        self.assertIn("RONDE 1", up.event_label.text())
+        self.assertIn("Verspringen", up.event_label.text())
+        for _ in range(2):
+            self._record()
+            win.valid_btn.click()
+        self.assertEqual((up.now_name.text(), up.next_name.text()), ("Cas", "An"))
+        self.assertEqual(up.next_title.text(), "VOLGENDE  ·  RONDE 2")
+        win.athlete_combo.activated.emit(0)  # official picks An by hand
+        self.assertEqual(up.now_name.text(), "An")
+        up.close()
+
+    def test_up_next_manual_mode(self):
+        from vto.ui.up_next_window import athlete_lines
+
+        self.win.competition.enable.setChecked(False)
+        self.win._on_link_toggled(False)
+        self.win.up_next.show()
+        self.win.athlete_combo.setEditText("512 Lisa Peeters")
+        self.assertEqual(self.win.up_next.now_name.text(), "Lisa Peeters")
+        self.assertEqual(self.win.up_next.now_info.text(), "512")
+        self.assertEqual(self.win.up_next.next_name.text(), "—")
+        self.assertEqual(athlete_lines({"bib": "77", "name": ""}), ("Borstnummer 77", ""))
+        self.assertEqual(athlete_lines({"name": "An", "bib": "1", "club": "AC X"}), ("An", "1 · AC X"))
+        self.win.up_next.close()
 
     def test_manual_mode_has_no_auto_advance(self):
         self.win.competition.enable.setChecked(False)

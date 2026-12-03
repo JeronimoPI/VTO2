@@ -16,6 +16,16 @@ import numpy as np
 
 # Tried in order; the AVI/MJPG fallback works on every OpenCV build.
 CODECS = [("mp4v", ".mp4"), ("avc1", ".mp4"), ("MJPG", ".avi")]
+
+
+def writer_backends(fourcc: str) -> List[int]:
+    """Explicit backends per codec. Never CAP_ANY: on Windows, Media Foundation then
+    'opens' codecs that FFmpeg rejected, so the fallback to AVI would never happen."""
+    import cv2  # lazy
+
+    if fourcc == "MJPG":
+        return [cv2.CAP_OPENCV_MJPEG]  # OpenCV's built-in AVI writer, always present
+    return [cv2.CAP_FFMPEG] + ([cv2.CAP_AVFOUNDATION] if sys.platform == "darwin" else [])
 MAX_FPS = 240.0
 
 
@@ -73,25 +83,53 @@ def _ascii_work_dir(folder: str) -> Optional[str]:
     return None
 
 
-def _open_writer(base: str, fps: float, size: Tuple[int, int]):
+def _readable(path: str) -> bool:
+    """The written clip must open and give back at least one frame."""
     import cv2  # lazy
 
+    if not os.path.exists(path) or os.path.getsize(path) == 0:
+        return False
+    cap = cv2.VideoCapture(path)
+    try:
+        return cap.isOpened() and cap.read()[0]
+    finally:
+        cap.release()
+
+
+def _try_write(frames: List[np.ndarray], path: str, fourcc: str, backend: int, fps: float,
+               size: Tuple[int, int]) -> bool:
+    import cv2  # lazy
+
+    writer = cv2.VideoWriter(path, backend, cv2.VideoWriter_fourcc(*fourcc), fps, size)
+    if not writer.isOpened():
+        writer.release()
+        return False
+    try:
+        for frame in frames:
+            frame = to_bgr(frame)
+            if frame.shape[1] != size[0] or frame.shape[0] != size[1]:
+                frame = cv2.resize(frame, size)
+            writer.write(frame)
+    finally:
+        writer.release()
+    return _readable(path)
+
+
+def _write_first_working(frames: List[np.ndarray], base: str, fps: float, size: Tuple[int, int]) -> Optional[str]:
+    """Try each codec/backend until a clip is written that can be read back."""
     for fourcc, ext in CODECS:
         path = base + ext
-        writer = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*fourcc), fps, size)
-        if writer.isOpened():
-            return writer, path
-        writer.release()
-        if os.path.exists(path) and os.path.getsize(path) == 0:
-            os.remove(path)
-    return None, None
+        for backend in writer_backends(fourcc):
+            if _try_write(frames, path, fourcc, backend, fps, size):
+                return path
+            if os.path.exists(path):
+                os.remove(path)
+    return None
 
 
 def write_clip(frames: List[np.ndarray], path: str, fps: float) -> str:
     """Write frames as a video near `path`. Returns the path actually written
     (the extension becomes .avi when no MP4 encoder is available)."""
-    import cv2  # lazy
-
     if not frames:
         raise ValueError("Geen beelden om op te slaan.")
     folder = os.path.dirname(os.path.abspath(path))
@@ -103,17 +141,11 @@ def write_clip(frames: List[np.ndarray], path: str, fps: float) -> str:
     work = _ascii_work_dir(folder)
     stem = os.path.splitext(os.path.basename(path))[0]
     base = os.path.join(work, stem) if work else os.path.splitext(os.path.abspath(path))[0]
-    writer, written = _open_writer(base, fps, (width, height))
-    if writer is None:
+    written = _write_first_working(frames, base, fps, (width, height))
+    if written is None:
+        if work:
+            shutil.rmtree(work, ignore_errors=True)
         raise RuntimeError(f"Geen video-encoder beschikbaar voor {width}×{height} @ {fps:.1f} fps in {folder}.")
-    try:
-        for frame in frames:
-            frame = to_bgr(frame)
-            if frame.shape[0] != height or frame.shape[1] != width:
-                frame = cv2.resize(frame, (width, height))
-            writer.write(frame)
-    finally:
-        writer.release()
     if work:
         final = os.path.join(folder, os.path.basename(written))
         shutil.move(written, final)

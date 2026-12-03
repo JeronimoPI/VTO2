@@ -1,7 +1,7 @@
 """Check GitHub Releases for a newer VTO and pick the right installer for this machine.
 
-Uses the public GitHub API (no token). For a private repository GitHub answers 404, so the
-check reports 'not available' and the app stays silent at start-up.
+Uses the public GitHub API (no token) on the public download repository (UPDATE_REPO, e.g.
+owner/VTO-releases), so the source repository can stay private.
 """
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import subprocess
 import sys
 from typing import Dict, List, Optional
 
-from .version import get_repo, get_version, is_newer
+from .version import get_update_repo, get_version, is_newer
 
 API = "https://api.github.com/repos/{repo}/releases/latest"
 
@@ -85,7 +85,7 @@ def parse_release(data: Dict, keyword: str) -> Dict:
 def fetch_latest(repo: Optional[str] = None, timeout: float = 8.0) -> Dict:
     import requests
 
-    repo = repo or get_repo()
+    repo = repo or get_update_repo()
     if not repo:
         raise UpdateUnavailable("Deze build weet niet uit welke GitHub-repository hij komt (ontwikkelversie).")
     try:
@@ -95,7 +95,7 @@ def fetch_latest(repo: Optional[str] = None, timeout: float = 8.0) -> Dict:
     except requests.RequestException as exc:
         raise UpdateUnavailable(f"Geen verbinding met GitHub: {exc}")
     if resp.status_code == 404:
-        raise UpdateUnavailable("Geen updategegevens: de repository is privé of heeft nog geen release.")
+        raise UpdateUnavailable(f"Geen updategegevens: {repo} is privé of heeft nog geen release.")
     if resp.status_code in (403, 429):
         raise UpdateUnavailable("GitHub beperkt tijdelijk het aantal aanvragen; probeer later opnieuw.")
     if resp.status_code != 200:

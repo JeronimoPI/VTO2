@@ -63,7 +63,7 @@ jobs:
           if [ -z "$VERSION" ]; then
             VERSION="$(python -c 'import vto; print(vto.__version__)')-dev.${{ github.run_number }}"
           fi
-          python tools/write_build_info.py --version "$VERSION" --repo "${{ github.repository }}" --commit "${{ github.sha }}"
+          python tools/write_build_info.py --version "$VERSION" --repo "${{ github.repository }}" --commit "${{ github.sha }}" --update-repo "${{ vars.VTO_RELEASES_REPO || format('{0}/VTO-releases', github.repository_owner) }}"
           echo "VTO_VERSION=$VERSION" >> "$GITHUB_ENV"
 
       - name: Install create-dmg

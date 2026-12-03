@@ -29,6 +29,11 @@ def get_repo() -> str:
     return getattr(_bi, "REPO", "") or ""
 
 
+def get_update_repo() -> str:
+    """Public repository with the installers (source repo may be private)."""
+    return getattr(_bi, "UPDATE_REPO", "") or get_repo()
+
+
 def get_commit() -> str:
     return getattr(_bi, "COMMIT", "") or ""
 

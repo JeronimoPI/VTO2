@@ -110,3 +110,20 @@ jobs:
             --title "VTO $V" \
             --notes-file notes.md \
             --generate-notes
+      - name: Publish installers to the public download repository
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          PUBLIC_REPO: ${{ vars.VTO_RELEASES_REPO || format('{0}/VTO-releases', github.repository_owner) }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          V: ${{ needs.prepare.outputs.version }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::Secret RELEASES_TOKEN is missing: installers were NOT published to $PUBLIC_REPO, so VTO will not see this update."
+            exit 0
+          fi
+          if gh release view "$TAG" --repo "$PUBLIC_REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" release/* --repo "$PUBLIC_REPO" --clobber
+          else
+            gh release create "$TAG" release/* --repo "$PUBLIC_REPO" --title "VTO $V" --notes-file notes.md
+          fi
+          echo "Published to https://github.com/$PUBLIC_REPO/releases/tag/$TAG"

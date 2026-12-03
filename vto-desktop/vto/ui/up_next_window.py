@@ -1,0 +1,103 @@
+"""Large 'Nu aan de beurt / Volgende' screen for the jury and athletes (second monitor)."""
+from __future__ import annotations
+
+from typing import Optional
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut
+from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout, QWidget
+
+
+def athlete_lines(a: Optional[dict]) -> tuple:
+    """(big line, small line) for an athlete: name (or bib) and 'bib · club'."""
+    if not a or not (a.get("name") or a.get("bib")):
+        return "—", ""
+    name = a.get("name") or f"Borstnummer {a['bib']}"
+    small = " · ".join(v for v in (a.get("bib") if a.get("name") else "", a.get("club", "")) if v)
+    return name, small
+
+
+class UpNextWindow(QWidget):
+    def __init__(self, parent=None):
+        super().__init__(parent, Qt.Window)
+        self.setWindowTitle("VTO — Volgorde")
+        self.setObjectName("UpNext")
+        self.setStyleSheet("QWidget#UpNext{background:#07080a;} QLabel{color:#f2f4f7;}")
+        self.resize(1280, 720)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(60, 40, 60, 40)
+        lay.setSpacing(6)
+
+        self.event_label = self._label("event", "#8a90a0")
+        lay.addWidget(self.event_label)
+        lay.addStretch(1)
+        self.now_title = self._label("now_title", "#00e0a4", "NU AAN DE BEURT")
+        self.now_name = self._label("now_name")
+        self.now_info = self._label("now_info", "#c9ced8")
+        for w in (self.now_title, self.now_name, self.now_info):
+            lay.addWidget(w)
+        lay.addStretch(1)
+        line = QFrame()
+        line.setFixedHeight(2)
+        line.setStyleSheet("background:#2b2f38;")
+        lay.addWidget(line)
+        lay.addStretch(1)
+        self.next_title = self._label("next_title", "#ff6b35", "VOLGENDE")
+        self.next_name = self._label("next_name", "#d7dbe2")
+        self.next_info = self._label("next_info", "#8a90a0")
+        for w in (self.next_title, self.next_name, self.next_info):
+            lay.addWidget(w)
+        lay.addStretch(1)
+        self.hint = self._label("hint", "#4a4f5a", "F11 of dubbelklik = volledig scherm · Esc = venster")
+        lay.addWidget(self.hint)
+
+        QShortcut(QKeySequence(Qt.Key_F11), self, activated=self.toggle_fullscreen)
+        QShortcut(QKeySequence(Qt.Key_Escape), self, activated=self.showNormal)
+        self._rescale()
+
+    def _label(self, name: str, color: str = "#f2f4f7", text: str = "") -> QLabel:
+        lab = QLabel(text)
+        lab.setObjectName(name)
+        lab.setWordWrap(True)
+        lab.setProperty("color", color)
+        return lab
+
+    def set_state(self, now: Optional[dict], nxt: Optional[dict], event: str, next_title: str = "VOLGENDE") -> None:
+        self.event_label.setText(event)
+        self.now_name.setText(athlete_lines(now)[0])
+        self.now_info.setText(athlete_lines(now)[1])
+        self.next_title.setText(next_title)
+        self.next_name.setText(athlete_lines(nxt)[0])
+        self.next_info.setText(athlete_lines(nxt)[1])
+
+    def show_on_best_screen(self) -> None:
+        """Full screen on a second monitor if there is one, else a normal window."""
+        screens = QGuiApplication.screens()
+        primary = QGuiApplication.primaryScreen()
+        other = [s for s in screens if s is not primary]
+        if other:
+            self.setGeometry(other[-1].geometry())
+            self.showFullScreen()
+        else:
+            self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
+    def toggle_fullscreen(self) -> None:
+        self.showNormal() if self.isFullScreen() else self.showFullScreen()
+
+    def mouseDoubleClickEvent(self, _event) -> None:
+        self.toggle_fullscreen()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._rescale()
+
+    def _rescale(self) -> None:
+        h = max(300, self.height())
+        sizes = {"event": 0.04, "now_title": 0.05, "now_name": 0.14, "now_info": 0.05,
+                 "next_title": 0.04, "next_name": 0.085, "next_info": 0.035, "hint": 0.018}
+        for lab in self.findChildren(QLabel):
+            weight = 800 if lab.objectName() in ("now_name", "next_name", "now_title", "next_title") else 500
+            lab.setStyleSheet(f"color:{lab.property('color')}; font-size:{int(h * sizes[lab.objectName()])}px;"
+                              f"font-weight:{weight}; letter-spacing:{1 if 'title' in lab.objectName() else 0}px;")

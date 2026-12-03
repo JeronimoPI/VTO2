@@ -125,3 +125,9 @@ app, **VTO — Video Take-Off**, to judge the take-off in long jump / triple jum
 ## Jump order + Live results (Dec 3 2026) — implemented, self-tested (126 tests OK, tests/test_v6.py)
 - User choices: advance only after Geldig/Overtreding; after last athlete -> first, next round; panel shows best valid + fouls only; right side, hideable (remembered, config live_panel).
 - results.py: context_rows, live_summary, next_in_order. main_window: _cursor/_set_cursor (atletieknu.cursor {index, round}), _maybe_advance (only latest recorded jump, athlete == cursor athlete, once per jump), _refresh_live. ui/live_panel.py. ResultsDialog.changed signal.
+
+## Dec 3 2026 (later)
+- Windows CI failure (release run 47014445746, test_fallback_to_avi_when_mp4_unavailable): ROOT CAUSE cv2.VideoWriter with CAP_ANY -> on Windows MSMF opens codecs FFmpeg rejected, so no AVI fallback. Fix: explicit backends (CAP_FFMPEG [+AVFOUNDATION on mac]; MJPG -> CAP_OPENCV_MJPEG), each written clip read back, else next codec. Not yet re-run on GitHub (needs Save to GitHub).
+- Up Next display: vto/ui/up_next_window.py, button "Volgorde-scherm", fullscreen on 2nd monitor, F11/double-click, follows start-list cursor.
+- Updates with private repo: user chose separate public download repo JeronimoPI/VTO-releases. UPDATE_REPO in build info (--update-repo), version.get_update_repo, release.yml publishes there with secret RELEASES_TOKEN (fine-grained PAT, Contents RW on VTO-releases only; user adds it). v0.2.0 installs never see updates (baked REPO private) -> install next release manually once.
+- 132 tests OK locally.

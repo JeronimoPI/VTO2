@@ -45,6 +45,7 @@ from ..version import get_version, window_title
 from .analysis_dialog import AnalysisDialog
 from .competition_dialog import CompetitionDialog
 from .live_panel import LivePanel
+from .up_next_window import UpNextWindow
 from .results_dialog import ResultsDialog
 from .settings_dialog import SettingsDialog
 from .style import APP_QSS
@@ -305,6 +306,12 @@ class MainWindow(QMainWindow):
         self.live_btn.setStyleSheet("QPushButton#LiveToggle:checked{background:#00e0a4;color:#0b0d10;}")
         self.live_btn.toggled.connect(self._on_live_toggled)
         lay.addWidget(self.live_btn)
+        self.up_next = UpNextWindow()
+        self.up_next_btn = QPushButton("Volgorde-scherm")
+        self.up_next_btn.setToolTip("Groot scherm 'Nu aan de beurt / Volgende' voor jury en atleten "
+                                    "(volledig scherm op een tweede monitor).")
+        self.up_next_btn.clicked.connect(self._open_up_next)
+        lay.addWidget(self.up_next_btn)
 
         lay.addStretch(1)
         self.start_btn = QPushButton("Start")
@@ -352,6 +359,7 @@ class MainWindow(QMainWindow):
         self.athlete_combo.completer().setFilterMode(Qt.MatchContains)
         self.athlete_combo.completer().setCompletionMode(QCompleter.PopupCompletion)
         self.athlete_combo.activated.connect(self._on_athlete_picked)
+        self.athlete_combo.editTextChanged.connect(lambda _t: self._refresh_up_next())
         ath_head = QHBoxLayout()
         ath_head.addWidget(ath_title)
         ath_head.addStretch(1)
@@ -1140,7 +1148,30 @@ class MainWindow(QMainWindow):
         self.config.save()
         self._refresh_live()
 
+    def _open_up_next(self) -> None:
+        self._refresh_up_next()
+        self.up_next.show_on_best_screen()
+
+    def _up_next_state(self):
+        """(now, next, event text, next title) for the large display."""
+        athletes = self._start_list()
+        context = self._competition_context()
+        event = " · ".join(v for v in (context.get("discipline", ""), context.get("group", "")) if v)
+        if not athletes:
+            return self._current_athlete(), None, event, "VOLGENDE"
+        index, round_no = self._cursor()
+        index = index if index < len(athletes) else 0
+        nxt, nxt_round = next_in_order(index, round_no, len(athletes))
+        title = "VOLGENDE" if nxt_round == round_no else f"VOLGENDE  ·  RONDE {nxt_round}"
+        event = f"{event}  ·  RONDE {round_no}" if event else f"RONDE {round_no}"
+        return athletes[index], (athletes[nxt] if len(athletes) > 1 else None), event, title
+
+    def _refresh_up_next(self) -> None:
+        if self.up_next.isVisible():
+            self.up_next.set_state(*self._up_next_state())
+
     def _refresh_live(self) -> None:
+        self._refresh_up_next()
         if not self.live_panel.isVisibleTo(self):
             return
         context = self._competition_context()
@@ -1460,6 +1491,7 @@ class MainWindow(QMainWindow):
             self._scan_thread.wait(5000)
         if not self.config.get("atletieknu", {}).get("enabled"):
             self.config.set("athlete_text", self.athlete_combo.currentText().strip())
+        self.up_next.close()
         self.results.close()
         self.config.save()
         super().closeEvent(event)

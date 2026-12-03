@@ -53,10 +53,34 @@ class TestRecordingFps(unittest.TestCase):
             with tempfile.TemporaryDirectory() as d:
                 out = recorder.write_clip([np.zeros((240, 320, 3), np.uint8)] * 3,
                                           os.path.join(d, "VTO_sprong_001.mp4"), 25)
-                self.assertTrue(out.endswith("VTO_sprong_001.avi"))
+                self.assertTrue(out.endswith("VTO_sprong_001.avi"), repr(out))
+                self.assertTrue(os.path.isfile(out), repr(out))
+                self.assertFalse(os.path.exists(os.path.join(d, "VTO_sprong_001.mp4")))
+                got, _ = recorder.load_clip_frames(out)
+                self.assertEqual(len(got), 3)
                 self.assertEqual(naming.next_sequence_in_folder(d, "VTO_sprong"), 2)
         finally:
             recorder.CODECS = saved
+
+    def test_never_uses_cap_any(self):
+        import cv2
+
+        for fourcc, _ext in recorder.CODECS + [("XXXX", ".mp4")]:
+            self.assertNotIn(cv2.CAP_ANY, recorder.writer_backends(fourcc))
+        self.assertEqual(recorder.writer_backends("MJPG"), [cv2.CAP_OPENCV_MJPEG])
+
+    def test_unreadable_output_falls_through_to_next_codec(self):
+        saved = recorder._readable
+        calls = []
+        recorder._readable = lambda p: calls.append(p) or p.endswith(".avi")
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                out = recorder.write_clip([np.zeros((240, 320, 3), np.uint8)] * 3,
+                                          os.path.join(d, "VTO_sprong_001.mp4"), 25)
+                self.assertTrue(out.endswith(".avi"), repr(out))
+                self.assertEqual(sorted(os.listdir(d)), ["VTO_sprong_001.avi"])
+        finally:
+            recorder._readable = saved
 
     @unittest.skipIf(sys.platform.startswith("win") or (hasattr(os, "geteuid") and os.geteuid() == 0),
                      "permissions not enforceable here")

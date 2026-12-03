@@ -217,6 +217,18 @@ build development versions (`0.1.0-dev.<run>`) as workflow artifacts, without a 
 running from source shows *ontwikkelversie*). **Help → Over VTO** also shows commit and repository.
 The version is also set in the Mac app (`CFBundleShortVersionString`) and the Windows installer.
 
+**Public download repository (source stays private):** the release workflow also publishes the
+installers to `<owner>/VTO-releases` (or the repository in the Actions variable
+`VTO_RELEASES_REPO`), and builds check *that* repository for updates (`UPDATE_REPO` in the build
+info). One-time setup:
+1. Create a **public** repository `VTO-releases` with a README (it needs one commit).
+2. Create a fine-grained personal access token: *Settings → Developer settings → Fine-grained
+   tokens*, repository access **only VTO-releases**, permission **Contents: Read and write**.
+3. In **VTO2 → Settings → Secrets and variables → Actions**, add secret **`RELEASES_TOKEN`**.
+Without the secret the release still succeeds, with a warning that the public copy was skipped.
+Versions up to 0.2.0 checked the private repository and never see updates: install the next
+release once by hand, and from then on the notice works.
+
 **Update notice:** shortly after start VTO asks GitHub for the latest release. If it is newer, a
 window offers **Downloaden** (opens the installer for this Mac/PC), **Later** or **Deze versie
 overslaan**. **Help → Controleren op updates…** checks on demand.

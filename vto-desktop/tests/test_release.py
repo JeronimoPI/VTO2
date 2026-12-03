@@ -121,7 +121,7 @@ class TestUpdates(unittest.TestCase):
                 updates.fetch_latest("o/r")
 
     def test_no_repo_in_dev_build(self):
-        with mock.patch.object(updates, "get_repo", return_value=""):
+        with mock.patch.object(updates, "get_update_repo", return_value=""):
             with self.assertRaises(updates.UpdateUnavailable):
                 updates.fetch_latest()
 
@@ -145,6 +145,26 @@ class TestWorkflows(unittest.TestCase):
             self.assertEqual(jobs[j]["uses"], f"./.github/workflows/{f}")
         self.assertEqual(set(jobs["publish"]["needs"]), {"prepare", "macos-intel", "macos-apple-silicon", "windows"})
 
+    def test_release_publishes_to_public_repo(self):
+        steps = self._load("release.yml")["jobs"]["publish"]["steps"]
+        pub = next(st for st in steps if "public download" in st.get("name", ""))
+        self.assertEqual(pub["env"]["GH_TOKEN"], "${{ secrets.RELEASES_TOKEN }}")
+        self.assertIn("VTO-releases", pub["env"]["PUBLIC_REPO"])
+        self.assertIn('--repo "$PUBLIC_REPO"', pub["run"])
+        self.assertIn("exit 0", pub["run"])  # missing secret: warning, the private release still stands
+
+    def test_update_repo_preferred_over_source_repo(self):
+        fake = mock.Mock(VERSION="1.0.0", BUILD_DATE="", REPO="o/private", UPDATE_REPO="o/VTO-releases", COMMIT="")
+        with mock.patch.object(version, "_bi", fake):
+            self.assertEqual(version.get_update_repo(), "o/VTO-releases")
+        fake.UPDATE_REPO = ""
+        with mock.patch.object(version, "_bi", fake):
+            self.assertEqual(version.get_update_repo(), "o/private")
+        with mock.patch.object(updates, "get_update_repo", return_value="o/VTO-releases"), \
+                mock.patch("requests.get", return_value=mock.Mock(status_code=200, json=lambda: {"tag_name": "v9.0.0"})) as get:
+            self.assertEqual(updates.check_for_update("1.0.0")["version"], "9.0.0")
+            self.assertIn("/repos/o/VTO-releases/releases/latest", get.call_args.args[0])
+
     def test_build_workflows_callable_with_version(self):
         groups = set()
         for f in ("build-macos-intel.yml", "build-macos-apple-silicon.yml", "build-windows.yml"):
@@ -155,6 +175,8 @@ class TestWorkflows(unittest.TestCase):
             groups.add(wf["concurrency"]["group"])
             steps = " ".join(str(s.get("run", "")) for s in wf["jobs"]["build"]["steps"])
             self.assertIn("tools/write_build_info.py", steps)
+            self.assertIn("--update-repo", steps)
+            self.assertIn("VTO-releases", steps)
         self.assertEqual(len(groups), 3, "concurrency groups must differ, or the release jobs cancel each other")
 
 
