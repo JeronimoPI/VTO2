@@ -102,7 +102,69 @@ def parse_athletes(page: str) -> List[Dict[str, str]]:
     return out
 
 
+JUMP_WORDS = ("ver", "hink", "drie", "long", "triple", "weit", "longueur")
+
+
+def is_jump(name: str) -> bool:
+    return any(k in (name or "").lower() for k in JUMP_WORDS)
+
+
+def parse_timetable(page: str) -> List[Dict[str, str]]:
+    """Rows of the time schedule: start time, event name, group and start-list ids."""
+    out, seen = [], set()
+    for block in page.split('<li class="timetable-rij')[1:]:
+        rij = re.search(r'data-rij="([^"]+)"', block)
+        url = re.search(r"startlijst_id=(\d+)&(?:amp;)?onderdeel_id=(\d+)", block)
+        name = re.search(r'class="timetable-onderdeel">(.*?)</span>', block, re.S)
+        if not rij or not url or not name or rij.group(1) in seen:
+            continue
+        seen.add(rij.group(1))
+        begin = re.search(r'data-begin="(\d+)"', block)
+        shown = re.search(r'timetable-tijd"[^>]*>(.*?)</div>', block, re.S)
+        sub = re.search(r'class="subtitle">(.*?)</div>', block, re.S)
+        group = re.sub(r"<span[^>]*timetable-status.*?</span>", "", sub.group(1), flags=re.S) if sub else ""
+        ts = int(begin.group(1)) if begin else 0
+        out.append({
+            "startlist_id": url.group(1),
+            "discipline_id": url.group(2),
+            "name": _text(name.group(1)),
+            "group": _text(group),
+            "time": _text(shown.group(1)) if shown else (time.strftime("%H:%M", time.localtime(ts)) if ts else ""),
+            "date": time.strftime("%d-%m-%Y", time.localtime(ts)) if ts else "",
+            "begin": ts,
+        })
+    out.sort(key=lambda r: (r["begin"], r["name"], r["group"]))
+    return out
+
+
+def parse_startlist(page: str) -> List[Dict[str, str]]:
+    out = []
+    for block in page.split('<li data-deelnemer="')[1:]:
+        m_name = re.search(r'class="item-title">(.*?)<div class="item-footer">(.*?)</div>', block, re.S)
+        if not m_name:
+            continue
+        bib = re.search(r"class='bibnumber'>(.*?)</span>", block)
+        category, _, club = _text(m_name.group(2)).partition("|")
+        out.append({
+            "id": block.split('"', 1)[0],
+            "name": _text(m_name.group(1)),
+            "bib": _text(bib.group(1)) if bib else "",
+            "category": category.strip(),
+            "club": club.strip(),
+        })
+    return out
+
+
 # ---- network calls -------------------------------------------------------------
+def timetable(event_id: str):
+    return parse_timetable(_get({"page": "event", "do": "timetable", "event_id": event_id}))
+
+
+def startlist(event_id: str, startlist_id: str, discipline_id: str):
+    return parse_startlist(_get({"page": "event", "do": "getstartlist", "event_id": event_id,
+                                 "startlijst_id": startlist_id, "onderdeel_id": discipline_id}))
+
+
 def search_competitions(country: str, query: str = "", days_back: int = 14, days_ahead: int = 120):
     now = int(time.time())
     page = _get({

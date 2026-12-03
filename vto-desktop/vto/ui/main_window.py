@@ -1,6 +1,6 @@
 """VTO main window: wires sources, live view, recording, the re-callable reference,
 distance measurement, overlays, review playback, the Stream Deck jog wheel and the
-ZowieCam control bar together, and persists settings locally.
+Cam Control bar together, and persists settings locally.
 """
 from __future__ import annotations
 
@@ -9,14 +9,15 @@ import sys
 from typing import List, Optional
 
 import numpy as np
-from PySide6.QtCore import QProcess, Qt, QThread, QTimer, Signal
-from PySide6.QtGui import QAction, QColor
+from PySide6.QtCore import QPoint, QProcess, QRect, Qt, QThread, QTimer, Signal
+from PySide6.QtGui import QAction, QColor, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
     QColorDialog,
     QComboBox,
     QCompleter,
+    QDialog,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -27,6 +28,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QRadioButton,
     QSlider,
+    QToolTip,
     QVBoxLayout,
     QWidget,
 )
@@ -182,6 +184,8 @@ class MainWindow(QMainWindow):
         self._build_ui()
         self._restore_settings()
         self._build_menu()
+        esc = QShortcut(QKeySequence(Qt.Key_Escape), self)
+        esc.activated.connect(self._remove_measurement)
 
     # ===================================================================== UI
     def _build_ui(self) -> None:
@@ -342,20 +346,11 @@ class MainWindow(QMainWindow):
 
         row_a.addWidget(self._vsep())
 
-        ref_box = QVBoxLayout()
-        ref_title = QLabel("REFERENCE  (null line + 20 cm)")
-        ref_title.setObjectName("SectionTitle")
-        ref_btns = QHBoxLayout()
-        self.set_ref_btn = QPushButton("Set / Recall")
-        self.set_ref_btn.setToolTip("Re-set the 4 reference points at any time, even if the camera moved.")
-        self.set_ref_btn.clicked.connect(self._begin_set_reference)
-        self.clear_ref_btn = QPushButton("Clear")
-        self.clear_ref_btn.clicked.connect(self._clear_reference)
-        ref_btns.addWidget(self.set_ref_btn)
-        ref_btns.addWidget(self.clear_ref_btn)
-        ref_box.addWidget(ref_title)
-        ref_box.addLayout(ref_btns)
-        row_a.addLayout(ref_box)
+        self.ref_btn = QPushButton("Reference \u25be")
+        self.ref_btn.setToolTip("Nullijn + 20 cm-referentie zetten of wissen.")
+        self.ref_btn.clicked.connect(self._open_reference_popup)
+        row_a.addWidget(self.ref_btn)
+        self._build_reference_popup()
 
         row_a.addWidget(self._vsep())
 
@@ -395,16 +390,20 @@ class MainWindow(QMainWindow):
         row_b = QHBoxLayout()
         row_b.setSpacing(18)
 
-        ov_title = QLabel("OVERLAY")
-        ov_title.setObjectName("SectionTitle")
-        row_b.addWidget(ov_title)
+        self.ov_toggle = QPushButton("OVERLAY")
+        self.ov_toggle.setObjectName("OverlayToggle")
+        self.ov_toggle.setCheckable(True)
+        self.ov_toggle.setToolTip("Overlay aan of uit.")
+        self.ov_toggle.setStyleSheet("QPushButton#OverlayToggle:checked{background:#00e0a4;color:#0b0d10;"
+                                     "font-weight:700;}")
+        self.ov_toggle.toggled.connect(self._on_overlay_toggled)
+        row_b.addWidget(self.ov_toggle)
 
         self.ov_group = QButtonGroup(self)
-        self.ov_none = QRadioButton("None")
         self.ov_front = QRadioButton("In front")
         self.ov_behind = QRadioButton("Behind")
-        self.ov_none.setChecked(True)
-        for i, rb in enumerate((self.ov_none, self.ov_front, self.ov_behind)):
+        self.ov_front.setChecked(True)
+        for i, rb in enumerate((self.ov_front, self.ov_behind)):
             self.ov_group.addButton(rb, i)
             row_b.addWidget(rb)
         self.ov_group.idToggled.connect(lambda _id, on: self._apply_overlay() if on else None)
@@ -508,13 +507,11 @@ class MainWindow(QMainWindow):
 
         ov = self.config.get("overlay", {})
         side = ov.get("side")
-        if side == "front":
-            self.ov_front.setChecked(True)
-        elif side == "behind":
-            self.ov_behind.setChecked(True)
-        else:
-            self.ov_none.setChecked(True)
-        self._apply_overlay()
+        (self.ov_behind if side == "behind" else self.ov_front).setChecked(True)
+        self.ov_toggle.blockSignals(True)
+        self.ov_toggle.setChecked(bool(ov.get("enabled", side in ("front", "behind"))))
+        self.ov_toggle.blockSignals(False)
+        self._on_overlay_toggled(self.ov_toggle.isChecked())
         self._update_active_source_label()
 
         self.analysis.load(self.config.get("auto_measure", {}))
@@ -614,7 +611,7 @@ class MainWindow(QMainWindow):
             "Er zijn geen NDI-bronnen gevonden.\n\n"
             "Verwacht je wel camera's op het netwerk, zet dan de toegang aan via:\n"
             "Systeeminstellingen → Privacy en beveiliging → Lokaal netwerk → VTO.\n\n"
-            "RTSP-streams en het ZowieCam-adres kun je altijd handmatig invoeren.",
+            "RTSP-streams en het camera-adres (Cam Control) kun je altijd handmatig invoeren.",
         )
 
     def _toggle_capture(self) -> None:
@@ -643,7 +640,7 @@ class MainWindow(QMainWindow):
         self.capture.info.connect(self._set_status)
         self.capture.recording_started.connect(lambda: self._set_status("Recording… (buffering 3s + 5s)"))
         self.capture.recording_saved.connect(self._on_recording_saved)
-        self.capture.recording_failed.connect(lambda e: self._set_status(f"Recording failed: {e}"))
+        self.capture.recording_failed.connect(self._on_recording_failed)
         self.capture.start()
         self.start_btn.setText("Stop")
         self.record_btn.setEnabled(True)
@@ -683,6 +680,10 @@ class MainWindow(QMainWindow):
         self._pending_athlete = (self._current_athlete(), self._competition_context())
         self.capture.start_recording(path)
 
+    def _on_recording_failed(self, error: str) -> None:
+        self._set_status(f"Opname mislukt: {error}")
+        QMessageBox.warning(self, "Opname mislukt", error)
+
     def _on_recording_saved(self, path: str) -> None:
         self.config.set("sequence", self.config.get("sequence", 1) + 1)
         self.config.save()
@@ -706,6 +707,7 @@ class MainWindow(QMainWindow):
         self._clip_frames = frames
         self._clip_path = path
         self._empty_frame = None  # default: first frame of this clip
+        self._update_empty_btn()
         row = self.results.by_clip(path)
         self._current_jump_id = row["id"] if row else None
         self.video.clear_measurement()
@@ -783,6 +785,51 @@ class MainWindow(QMainWindow):
         self._show_clip_frame(self._clip_index + 1)
 
     # ============================================================= reference
+    def _build_reference_popup(self) -> None:
+        self.ref_popup = QDialog(self, Qt.Popup)
+        self.ref_popup.setObjectName("Panel")
+        lay = QVBoxLayout(self.ref_popup)
+        lay.setContentsMargins(12, 12, 12, 12)
+        lay.setSpacing(8)
+        title = QLabel("REFERENCE  (nullijn + 20 cm)")
+        title.setObjectName("SectionTitle")
+        lay.addWidget(title)
+        self.set_ref_btn = QPushButton("Set / Recall")
+        self.set_ref_btn.setToolTip("De 4 referentiepunten opnieuw zetten, bv. als de camera bewogen is.")
+        self.set_ref_btn.clicked.connect(lambda: self._reference_action(
+            "Referentie opnieuw zetten?",
+            "De huidige referentie wordt gewist en je klikt de 4 punten opnieuw aan.",
+            self._begin_set_reference))
+        self.clear_ref_btn = QPushButton("Clear")
+        self.clear_ref_btn.setToolTip("De referentie (nullijn en 20 cm) wissen.")
+        self.clear_ref_btn.clicked.connect(lambda: self._reference_action(
+            "Referentie wissen?", "De nullijn en de 20 cm-schaal worden verwijderd.", self._clear_reference))
+        lay.addWidget(self.set_ref_btn)
+        lay.addWidget(self.clear_ref_btn)
+
+    def _open_reference_popup(self) -> None:
+        self.ref_popup.adjustSize()
+        self.ref_popup.move(self.ref_btn.mapToGlobal(QPoint(0, -self.ref_popup.sizeHint().height() - 4)))
+        self.ref_popup.show()
+
+    def _reference_action(self, title: str, text: str, action) -> None:
+        self.ref_popup.hide()
+        if self._confirm(title, text + "\n\nWeet je het zeker?"):
+            action()
+
+    def _confirm(self, title: str, text: str) -> bool:
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Question)
+        box.setWindowTitle(title)
+        box.setText(title)
+        box.setInformativeText(text)
+        yes = box.addButton("Ja", QMessageBox.YesRole)
+        no = box.addButton("Nee", QMessageBox.NoRole)
+        box.setDefaultButton(no)
+        box.setEscapeButton(no)
+        box.exec()
+        return box.clickedButton() is yes
+
     def _begin_set_reference(self) -> None:
         self.measure_btn.setChecked(False)
         self.video.begin_set_reference()
@@ -814,6 +861,18 @@ class MainWindow(QMainWindow):
             self.results.set_measurement(self._current_jump_id, cm, foul)
             self._refresh_verdict_panel()
 
+    def _remove_measurement(self) -> None:
+        if not self.video.has_measurement():
+            return
+        self.video.clear_measurement()
+        self._last_measure = (None, False)
+        self.readout.setText("— cm")
+        self.readout.setStyleSheet("")
+        if self._review_mode and self._current_jump_id is not None:
+            self.results.clear_measurement(self._current_jump_id)
+            self._refresh_verdict_panel()
+        self._set_status("Meting verwijderd.")
+
     def _style_readout(self) -> None:
         cm, foul = getattr(self, "_last_measure", (None, False))
         if cm is None:
@@ -833,17 +892,20 @@ class MainWindow(QMainWindow):
 
     # =============================================================== overlay
     def _selected_side(self) -> Optional[str]:
-        if self.ov_front.isChecked():
-            return "front"
-        if self.ov_behind.isChecked():
-            return "behind"
-        return None
+        return "behind" if self.ov_behind.isChecked() else "front"
+
+    def _on_overlay_toggled(self, on: bool) -> None:
+        self.ov_toggle.setText("OVERLAY  AAN" if on else "OVERLAY  UIT")
+        for w in (self.ov_front, self.ov_behind):
+            w.setEnabled(on)
+        self._apply_overlay()
 
     def _apply_overlay(self, *_args) -> None:
         side = self._selected_side()
+        on = self.ov_toggle.isChecked()
         alpha = self.alpha_slider.value() / 100.0
-        self.video.set_overlay(side, self._overlay_color_bgr, alpha)
-        self.config.update("overlay", side=side,
+        self.video.set_overlay(side if on else None, self._overlay_color_bgr, alpha)
+        self.config.update("overlay", side=side, enabled=on,
                            color_bgr=list(self._overlay_color_bgr), alpha=alpha)
         self.config.save()
 
@@ -881,11 +943,12 @@ class MainWindow(QMainWindow):
         )
         self.config.update("camera", host=host, port=port, protocol=protocol)
         self.config.save()
-        self._set_status(f"ZowieCam controller set for {host} ({protocol}).")
+        self._set_status(f"Camera verbonden: {host} ({protocol}).")
 
     def _cam_call(self, method: str, value: int) -> None:
         if self.camera is None:
-            self._set_status("Connect the ZowieCam first.")
+            self.camera_bar.set_expanded(True)
+            self._set_status("Verbind eerst de camera via Cam Control.")
             return
         try:
             getattr(self.camera, method)(value)
@@ -990,7 +1053,8 @@ class MainWindow(QMainWindow):
                 combo.addItem(f"{a['bib']} – {a['name']}" if a.get("bib") else a["name"], a)
             combo.setCurrentIndex(-1)
             combo.lineEdit().setPlaceholderText(
-                f"Kies atleet · {(cfg.get('discipline') or {}).get('name', '')} {(cfg.get('group') or {}).get('name', '')}")
+                f"Kies atleet · {(cfg.get('event') or {}).get('time', '')} "
+                f"{(cfg.get('discipline') or {}).get('name', '')} {(cfg.get('group') or {}).get('name', '')}")
         else:
             combo.lineEdit().setPlaceholderText(
                 "Laad eerst atleten via Wedstrijd" if cfg.get("enabled") else "Naam of borstnummer")
@@ -1015,9 +1079,11 @@ class MainWindow(QMainWindow):
         cfg = self.config.get("atletieknu", {}) or {}
         if not cfg.get("enabled"):
             return {}
+        start = (cfg.get("event") or {}).get("time", "")
+        group = (cfg.get("group") or {}).get("name", "")
         return {"competition": (cfg.get("competition") or {}).get("name", ""),
                 "discipline": (cfg.get("discipline") or {}).get("name", ""),
-                "group": (cfg.get("group") or {}).get("name", "")}
+                "group": f"{start} {group}".strip() if start else group}
 
     # ============================================================== verdict
     def _build_verdict_panel(self) -> QFrame:
@@ -1133,13 +1199,24 @@ class MainWindow(QMainWindow):
         self.config.set("auto_measure", self.analysis.values())
         self.config.save()
 
+    def _hint(self, widget, msg: str) -> None:
+        """Status line plus a balloon at the button, so feedback is always visible."""
+        self._set_status(msg)
+        QToolTip.showText(widget.mapToGlobal(QPoint(0, widget.height() + 2)), msg, widget, QRect(), 6000)
+
+    def _update_empty_btn(self) -> None:
+        has = self._empty_frame is not None
+        self.empty_btn.setText("Leeg beeld \u2713" if has else "Leeg beeld")
+        self.empty_btn.setStyleSheet("color:#00e0a4;" if has else "")
+
     def _set_empty_frame(self) -> None:
         frame = self.video.current_frame()
         if frame is None:
-            self._set_status("Geen beeld om als leeg beeld te gebruiken.")
+            self._hint(self.empty_btn, "Geen beeld: start eerst een bron of open een opname.")
             return
         self._empty_frame = frame.copy()
-        self._set_status("Leeg beeld ingesteld: dit frame wordt gebruikt om de schoen te vinden.")
+        self._update_empty_btn()
+        self._hint(self.empty_btn, "Leeg beeld ingesteld: dit frame wordt gebruikt om de schoen te vinden.")
 
     def _auto_measure(self) -> None:
         if self._auto_thread is not None and self._auto_thread.isRunning():
@@ -1147,10 +1224,10 @@ class MainWindow(QMainWindow):
         frame = self.video.current_frame()
         ref = self.video.reference()
         if frame is None:
-            self._set_status("Geen beeld om te meten.")
+            self._hint(self.auto_btn, "Geen beeld om te meten: start eerst een bron of open een opname.")
             return
         if not ref.is_complete():
-            self._set_status("Zet eerst de volledige referentie (4 punten).")
+            self._hint(self.auto_btn, "Zet eerst de volledige referentie (Reference \u2192 Set / Recall, 4 punten).")
             return
         params = self.analysis.values()
         method = params["method"]
@@ -1158,7 +1235,10 @@ class MainWindow(QMainWindow):
         if background is None and self._review_mode and self._clip_frames:
             background = self._clip_frames[0]
         if method == "diff" and background is None:
-            self._set_status("Klik eerst op 'Leeg beeld' wanneer er niemand op de plank staat.")
+            self._hint(self.auto_btn, "Klik eerst op 'Leeg beeld' wanneer er niemand op de plank staat.")
+            return
+        if method == "diff" and background.shape != frame.shape:
+            self._hint(self.auto_btn, "Het lege beeld heeft een ander formaat: klik opnieuw op 'Leeg beeld'.")
             return
         self.auto_btn.setEnabled(False)
         self.auto_btn.setText("Zoeken…")
@@ -1172,13 +1252,13 @@ class MainWindow(QMainWindow):
         self.auto_btn.setEnabled(True)
         self.auto_btn.setText("Auto-meten")
         if error:
-            self._set_status(f"Automatisch meten mislukt: {error}")
+            self._hint(self.auto_btn, f"Automatisch meten mislukt: {error}")
             return
         if point is None:
-            self._set_status("Geen schoen gevonden bij de plank. Meet handmatig of kies een ander frame.")
+            self._hint(self.auto_btn, "Geen schoen gevonden bij de plank. Meet handmatig of kies een ander frame.")
             return
         self.video.set_measure_point(point, auto=True)
-        self._set_status("Voorstel geplaatst. Shift+klik om het meetpunt te verplaatsen.")
+        self._hint(self.auto_btn, "Voorstel geplaatst. Shift+klik verplaatst het meetpunt, Esc verwijdert het.")
 
     # ============================================================ network
     def _on_adapter_chosen(self, _idx: int) -> None:

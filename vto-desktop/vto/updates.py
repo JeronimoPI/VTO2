@@ -51,6 +51,22 @@ def pick_asset(assets: List[Dict], keyword: str) -> Optional[Dict]:
     return None
 
 
+def plain_notes(body: str) -> str:
+    """Release markdown -> short plain text for the update dialog."""
+    import re
+
+    lines = []
+    for line in (body or "").splitlines():
+        t = line.strip()
+        if not t or t.lower().startswith(("**full changelog**", "## what's changed", "## wat is er nieuw")):
+            continue
+        t = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", t)
+        t = re.sub(r"[*`]", "", t)
+        t = re.sub(r"^[-*]\s+", "\u2022 ", t)
+        lines.append(t.lstrip("# "))
+    return "\n".join(lines)
+
+
 def parse_release(data: Dict, keyword: str) -> Dict:
     tag = data.get("tag_name") or ""
     asset = pick_asset(data.get("assets") or [], keyword)
@@ -58,7 +74,7 @@ def parse_release(data: Dict, keyword: str) -> Dict:
         "tag": tag,
         "version": tag.lstrip("v"),
         "name": data.get("name") or tag,
-        "notes": (data.get("body") or "").strip(),
+        "notes": plain_notes(data.get("body") or ""),
         "page_url": data.get("html_url") or "",
         "download_url": (asset or {}).get("browser_download_url") or data.get("html_url") or "",
         "asset_name": (asset or {}).get("name") or "",

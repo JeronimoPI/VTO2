@@ -75,6 +75,18 @@ class ResultsStore:
         self._db.commit()
         return self.get(jump_id)
 
+    def clear_measurement(self, jump_id: int) -> dict:
+        """Remove the distance; an overruled verdict stays, an automatic one goes."""
+        self._db.execute(
+            """UPDATE jumps SET distance_cm = NULL, auto_verdict = NULL,
+               verdict = CASE WHEN overridden = 1 THEN verdict ELSE NULL END,
+               reason = CASE WHEN overridden = 1 THEN reason ELSE '' END
+               WHERE id = ?""",
+            (jump_id,),
+        )
+        self._db.commit()
+        return self.get(jump_id)
+
     def set_verdict(self, jump_id: int, verdict: str, reason: str = "") -> dict:
         row = self.get(jump_id) or {}
         overridden = 0 if (verdict == row.get("auto_verdict") and not reason

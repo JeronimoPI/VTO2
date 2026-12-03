@@ -12,10 +12,9 @@ import time
 from collections import deque
 from typing import Optional
 
-import numpy as np
 from PySide6.QtCore import QThread, Signal
 
-from .recorder import write_clip
+from .recorder import measured_fps, sane_fps, write_clip
 from .sources import create_source
 
 
@@ -56,10 +55,9 @@ class CaptureThread(QThread):
             self.error.emit(str(exc))
             return
 
-        self.fps = source.fps or 30.0
+        self.fps = sane_fps(source.fps)
         self.info.emit(f"Source opened at ~{self.fps:.0f} fps")
         self._running = True
-        max_pre_frames = max(1, int(self.fps * self.pre_seconds))
 
         try:
             while self._running:
@@ -69,11 +67,12 @@ class CaptureThread(QThread):
                     continue
                 now = time.time()
                 with self._lock:
-                    self._buffer.append(frame)
-                    while len(self._buffer) > max_pre_frames:
+                    # Pre-roll is kept by time, so a wrong reported fps cannot bloat it.
+                    self._buffer.append((now, frame))
+                    while self._buffer and now - self._buffer[0][0] > self.pre_seconds:
                         self._buffer.popleft()
                     if self._recording:
-                        self._record_frames.append(frame)
+                        self._record_frames.append((now, frame))
                         if now >= self._record_until:
                             self._finish_recording()
                 self.frame_ready.emit(frame)
@@ -101,12 +100,12 @@ class CaptureThread(QThread):
         self._recording = False
         self._record_frames = []
         self._output_path = None
-        fps = self.fps
+        fps = measured_fps([t for t, _ in frames], self.fps)
+        frames = [f for _, f in frames]
 
         def _worker():
             try:
-                write_clip(frames, path, fps)
-                self.recording_saved.emit(path)
+                self.recording_saved.emit(write_clip(frames, path, fps))
             except Exception as exc:  # noqa: BLE001
                 self.recording_failed.emit(str(exc))
 

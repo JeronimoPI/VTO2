@@ -100,7 +100,7 @@ class VideoView(QWidget):
     def set_mode(self, mode: str) -> None:
         self._mode = mode
         if mode == MODE_MEASURE:
-            self.status.emit("Measure: click a point to read its distance to the null line.")
+            self.status.emit("Meten: elke klik is een nieuwe meting tot de nullijn. Esc verwijdert de meting.")
         elif mode == MODE_SET_REF:
             nxt = self._reference.next_unset_index()
             self._emit_ref_prompt(nxt)
@@ -121,6 +121,9 @@ class VideoView(QWidget):
         self._measure_foul = False
         self._measure_auto = False
         self.update()
+
+    def has_measurement(self) -> bool:
+        return self._measure_point is not None
 
     def set_foul_alert(self, on: bool) -> None:
         self._foul_alert = bool(on)
@@ -351,10 +354,8 @@ class VideoView(QWidget):
                 self._do_measure(src)
             return
 
-        if self._mode == MODE_MEASURE:
-            if self._measure_point is not None:
-                self.status.emit("Meetpunt staat al: gebruik Shift+klik om het te verplaatsen.")
-                return
+        if self._mode == MODE_MEASURE and event.button() == Qt.LeftButton:
+            # Every click is a new measurement; Esc removes it.
             src = self._widget_to_src(event.position())
             if src is not None:
                 self._measure_auto = False

@@ -30,9 +30,11 @@ only packaging differs for Windows (Phase 2).
     drawn as a fixed **red line**
   - points **3 & 4** → the outer ends of the **take-off board**, which sits **20 cm in front**
     of the null line; the perpendicular gap between the two lines = 20 cm → image scale
-  - clear / re-set live or during review
+  - clear / re-set live or during review via the **Reference ▾** button: a popup with
+    **Set / Recall** and **Clear**, each asking *"Weet je het zeker?"* (**Ja / Nee**)
 - **Distance measurement** to the null line (perpendicular), with an on-image readout in cm:
-  clicking on the board line reads **20 cm**, on the null line **0 cm**
+  clicking on the board line reads **20 cm**, on the null line **0 cm**. In **Measure** mode
+  every click is a new measurement; **Esc** removes the measurement (also from the jump result)
 - **Zoom (viewing aid, live & review)** — **Ctrl + scroll wheel** zooms at the cursor,
   **Ctrl + drag** zooms into a box, **drag** pans when zoomed, **double-click** resets to fit.
   The null line and reference lines zoom with the image; the stored clip and reference points
@@ -42,8 +44,9 @@ only packaging differs for Windows (Phase 2).
   sand side (away from the board) turns red with **OVERTREDING**. On/off is remembered
   (now in **Meetinstellingen**).
 - **Auto-meten** — VTO proposes the front tip of the shoe in the current frame, shown as
-  *(voorstel)*. Move the measuring point only with **Shift + click** (plain clicks never move
-  an existing point). Method chosen in **Meetinstellingen**:
+  *(voorstel)*. **Shift + click** moves the point (outside Measure mode too). Auto-meten and
+  Leeg beeld always answer with a balloon at the button (e.g. "klik eerst op Leeg beeld");
+  a set empty frame shows as **Leeg beeld ✓**. Method chosen in **Meetinstellingen**:
   - *Vergelijken met leeg beeld* (default, offline, free): compares with an empty frame —
     the clip's first (pre-roll) frame, or one you set with **Leeg beeld**; adjustable threshold.
   - *AI-beeldherkenning (Gemini)*: sends a crop around the plank to Google Gemini
@@ -58,8 +61,10 @@ only packaging differs for Windows (Phase 2).
 - **Live sensitivity preview** in *Meetinstellingen*: red = pixels seen as shoe/athlete,
   green cross = found tip; updates while you drag the threshold.
 - **Athlete per jump**: *ATLEET* field on the main screen (type a name or bib), or with the
-  **Atletiek.nu** link (*Wedstrijd*): country → competition → discipline → group → athletes,
-  then pick from the list (search by name or bib). Uses the public pages of the Atletiek.nu
+  **Atletiek.nu** link (*Wedstrijd*): country → competition → **event from the time schedule**
+  (search by start time and event name, e.g. `14:30 verspringen`; *Alleen springnummers* on
+  by default) → start list → athletes, then pick from the list (search by name or bib).
+  Competitions without a published schedule fall back to discipline + group. Uses the public pages of the Atletiek.nu
   app (no official API) — if they change, typing a name keeps working.
 - **Uitslag per sprong**: every clip is stored as a jump (local `results.db`): athlete,
   distance and VTO's verdict (valid/foul from the measurement). The *UITSLAG* bar in review
@@ -72,16 +77,20 @@ only packaging differs for Windows (Phase 2).
   `<clip folder>/Pictures/`, e.g. `VTO_sprong_003_foto_01.png` (or `VTO_sprong_live_foto_01.png`).
 - **Network card for NDI** — VTO writes its own `ndi-config.v1.json` (NDI_CONFIG_DIR) so NDI
   discovers and receives **only via the chosen adapter**; changing it asks to restart VTO.
-- **ZowieCam search** — *Zoeken* in the ZowieCam bar finds cameras via VISCA-over-IP
+- **Camera search** — *Zoeken* in the Cam Control bar finds cameras via VISCA-over-IP
   (UDP 52380) and ONVIF WS-Discovery on the chosen adapter; pick one from the list and it
   fills in the address and connects.
 - **Auto-saved clips** — to a folder you choose, named `PREFIX_001.mp4`, `PREFIX_002.mp4`, …
+  The clip's frame rate is measured from the real capture times (sources such as RTSP often
+  report nonsense like 90000 fps). If no MP4 encoder opens, VTO falls back to `.avi` (MJPG);
+  a missing or read-only folder gives a clear message (macOS: *Privacy en beveiliging →
+  Bestanden en mappen → VTO*).
 - **Review** — same red null line overlaid, plus:
   - frame-by-frame forward / back (buttons, arrow keys, **mouse wheel**, or Stream Deck jog)
   - adjustable slow-motion **0.1x → 1x**
-- **Overlay** — tint the area **in front of** OR **behind** the null line (colour + opacity
-  adjustable; only one side at a time, or none; "Flip side" if it lands the wrong way)
-- **ZowieCam control bar** — shutter, gain, exposure, white balance, gamma, noise reduction
+- **Overlay** — the **OVERLAY** button switches it on/off; tint the area **in front of** OR
+  **behind** the null line (colour + opacity adjustable; "Flip side" if it lands the wrong way)
+- **Cam Control bar** (collapsed by default — click **▼ CAM CONTROL** to open) — shutter, gain, exposure, white balance, gamma, noise reduction
   over VISCA-over-IP / HTTP, with a configurable camera address
 - **Local settings** — source, camera address, save folder, prefix, sequence, reference
   points and overlay presets persist in a local JSON file
@@ -188,7 +197,10 @@ launch SmartScreen shows an "unknown publisher" prompt — click **More info →
 The release workflow (`.github/workflows/release.yml`) validates the version (form `1.2.3`, not
 already used), runs the three build workflows with that version, and publishes a GitHub Release
 with `VTO-1.2.3-macOS-Intel.dmg`, `VTO-1.2.3-macOS-AppleSilicon.dmg`,
-`VTO-1.2.3-Windows-Setup.exe`, `SHA256SUMS.txt` and generated release notes. Normal pushes still
+`VTO-1.2.3-Windows-Setup.exe`, `SHA256SUMS.txt` and a **"Wat is er nieuw"** text
+(`tools/release_notes.py`): the `## 1.2.3` section of `CHANGES.md`, else its `## Unreleased`
+section (only if it changed since the previous release), else the commit titles since the
+previous tag. The same text appears in VTO's update notice. Normal pushes still
 build development versions (`0.1.0-dev.<run>`) as workflow artifacts, without a release.
 
 **Version in the app:** the title bar shows e.g. `VTO — Video Take-Off · v1.2.3 · build

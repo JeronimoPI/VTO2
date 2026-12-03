@@ -1,7 +1,8 @@
-"""'Wedstrijd' window: optional Atletiek.nu link to load the athletes of a group.
+"""'Wedstrijd' window: optional Atletiek.nu link to load the athletes of an event.
 
-Country -> competition -> discipline -> group -> athletes. When the link is off, the
-main screen shows a free name / bib field instead.
+Country -> competition -> event from the time schedule (start time + event name) ->
+athletes of that start list. Competitions without a published schedule fall back to
+discipline + group. When the link is off, the main screen shows a free name / bib field.
 """
 from __future__ import annotations
 
@@ -19,9 +20,12 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QPushButton,
     QVBoxLayout,
+    QWidget,
 )
 
 from ..integrations import atletieknu
+
+ROLE = 256
 
 
 class _Worker(QThread):
@@ -38,6 +42,26 @@ class _Worker(QThread):
             self.done.emit(None, str(exc))
 
 
+def schedule_label(row: dict, with_date: bool) -> str:
+    parts = [f"{row['date']}  {row['time']}" if with_date else row["time"], row["name"]]
+    if row.get("group"):
+        parts.append(row["group"])
+    return "  ·  ".join(parts)
+
+
+def filter_schedule(rows: list, query: str, jumps_only: bool) -> list:
+    """Match each word of the query against start time, event name and group."""
+    words = query.lower().split()
+    out = []
+    for r in rows:
+        if jumps_only and not atletieknu.is_jump(r["name"]):
+            continue
+        hay = f"{r['time']} {r['name']} {r.get('group', '')} {r.get('date', '')}".lower()
+        if all(w in hay for w in words):
+            out.append(r)
+    return out
+
+
 class CompetitionDialog(QDialog):
     athletes_loaded = Signal(dict)  # full 'atletieknu' config section
     link_toggled = Signal(bool)
@@ -45,9 +69,10 @@ class CompetitionDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Wedstrijd")
-        self.setMinimumWidth(560)
+        self.setMinimumWidth(620)
         self._worker = None
         self._competition = None
+        self._schedule: list = []
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(18, 18, 18, 18)
@@ -76,14 +101,36 @@ class CompetitionDialog(QDialog):
         form.addRow("Wedstrijd", search_row)
 
         self.comp_list = QListWidget()
-        self.comp_list.setMinimumHeight(160)
+        self.comp_list.setMinimumHeight(130)
         self.comp_list.itemClicked.connect(self._on_competition)
         form.addRow("", self.comp_list)
 
+        filter_row = QHBoxLayout()
+        self.schedule_filter = QLineEdit()
+        self.schedule_filter.setPlaceholderText("Zoek op startuur of proef, bv. 14:30 of verspringen")
+        self.schedule_filter.textChanged.connect(self._fill_schedule)
+        self.jumps_only = QCheckBox("Alleen springnummers")
+        self.jumps_only.setChecked(True)
+        self.jumps_only.toggled.connect(self._fill_schedule)
+        filter_row.addWidget(self.schedule_filter, 1)
+        filter_row.addWidget(self.jumps_only)
+        form.addRow("Tijdschema", filter_row)
+
+        self.schedule_list = QListWidget()
+        self.schedule_list.setMinimumHeight(170)
+        self.schedule_list.itemDoubleClicked.connect(lambda _i: self._load_athletes())
+        form.addRow("", self.schedule_list)
+
+        # Fallback for competitions without a published time schedule.
+        self.fallback = QWidget()
+        fb = QFormLayout(self.fallback)
+        fb.setContentsMargins(0, 0, 0, 0)
         self.discipline = QComboBox()
-        form.addRow("Onderdeel", self.discipline)
+        fb.addRow("Onderdeel", self.discipline)
         self.group = QComboBox()
-        form.addRow("Groep", self.group)
+        fb.addRow("Groep", self.group)
+        self.fallback.setVisible(False)
+        form.addRow(self.fallback)
 
         self.load_btn = QPushButton("Atleten laden")
         self.load_btn.clicked.connect(self._load_athletes)
@@ -110,8 +157,10 @@ class CompetitionDialog(QDialog):
         self.country.setCurrentIndex(max(0, i))
         comp = cfg.get("competition") or {}
         if comp:
+            start = (cfg.get("event") or {}).get("time", "")
             self.status.setText(
-                f"Geladen: {comp.get('name', '')} · {(cfg.get('discipline') or {}).get('name', '')} · "
+                f"Geladen: {comp.get('name', '')} · {start + ' · ' if start else ''}"
+                f"{(cfg.get('discipline') or {}).get('name', '')} · "
                 f"{(cfg.get('group') or {}).get('name', '')} — {len(cfg.get('athletes') or [])} atleten")
 
     def _on_enable(self, on: bool) -> None:
@@ -119,7 +168,7 @@ class CompetitionDialog(QDialog):
         self.link_toggled.emit(on)
 
     def _busy(self, on: bool, msg: str = "") -> None:
-        for w in (self.search_btn, self.load_btn, self.comp_list):
+        for w in (self.search_btn, self.load_btn, self.comp_list, self.schedule_list):
             w.setEnabled(not on)
         if msg:
             self.status.setText(msg)
@@ -146,14 +195,45 @@ class CompetitionDialog(QDialog):
             return
         for c in comps or []:
             item = QListWidgetItem(f"{c['date']}  ·  {c['name']}  ·  {c['place']}")
-            item.setData(256, c)
+            item.setData(ROLE, c)
             self.comp_list.addItem(item)
         self.status.setText(f"{len(comps or [])} wedstrijden gevonden. Kies er een.")
 
     def _on_competition(self, item: QListWidgetItem) -> None:
-        self._competition = item.data(256)
-        self._run(atletieknu.competition_filters, (self._competition["id"],),
-                  self._on_filters, "Onderdelen en groepen laden…")
+        self._competition = item.data(ROLE)
+        self._schedule = []
+        self.schedule_list.clear()
+        self.fallback.setVisible(False)
+        self._run(atletieknu.timetable, (self._competition["id"],),
+                  self._on_timetable, "Tijdschema laden…")
+
+    def _on_timetable(self, rows, error: str) -> None:
+        self._busy(False)
+        if error:
+            self.status.setText(error)
+            return
+        self._schedule = rows or []
+        if not self._schedule:
+            self._run(atletieknu.competition_filters, (self._competition["id"],),
+                      self._on_filters, "Geen tijdschema gepubliceerd — onderdelen en groepen laden…")
+            return
+        self._fill_schedule()
+
+    def _fill_schedule(self, *_args) -> None:
+        self.schedule_list.clear()
+        if not self._schedule:
+            return
+        rows = filter_schedule(self._schedule, self.schedule_filter.text(), self.jumps_only.isChecked())
+        multi_day = len({r["date"] for r in self._schedule}) > 1
+        for r in rows:
+            item = QListWidgetItem(schedule_label(r, multi_day))
+            item.setData(ROLE, r)
+            self.schedule_list.addItem(item)
+        if rows:
+            self.schedule_list.setCurrentRow(0)
+        hidden = "" if not self.jumps_only.isChecked() else " (vink 'Alleen springnummers' uit voor alle proeven)"
+        self.status.setText(f"{len(rows)} proeven in het tijdschema. Kies een proef en klik op 'Atleten laden'."
+                            if rows else f"Geen proeven gevonden{hidden}.")
 
     def _on_filters(self, filters, error: str) -> None:
         self._busy(False)
@@ -162,35 +242,53 @@ class CompetitionDialog(QDialog):
         if error:
             self.status.setText(error)
             return
-        jumps = [d for d in filters["disciplines"]
-                 if any(k in d["name"].lower() for k in ("ver", "hink", "drie", "long", "triple"))]
+        self.fallback.setVisible(True)
+        jumps = [d for d in filters["disciplines"] if atletieknu.is_jump(d["name"])]
         for d in jumps + [d for d in filters["disciplines"] if d not in jumps]:
             self.discipline.addItem(f"{d['name']} ({d['count']})", d)
         for g in filters["groups"]:
             self.group.addItem(f"{g['name']} ({g['count']})", g)
-        self.status.setText("Kies onderdeel en groep, en klik op 'Atleten laden'.")
+        self.status.setText("Geen tijdschema: kies onderdeel en groep, en klik op 'Atleten laden'.")
 
     def _load_athletes(self) -> None:
-        d, g = self.discipline.currentData(), self.group.currentData()
-        if not self._competition or not d:
-            self.status.setText("Kies eerst een wedstrijd en een onderdeel.")
+        if not self._competition:
+            self.status.setText("Kies eerst een wedstrijd.")
             return
-        self._run(atletieknu.athletes, (self._competition["id"], d["id"], (g or {}).get("id", "0")),
-                  self._on_athletes, "Atleten laden…")
+        if self.fallback.isVisible():
+            d, g = self.discipline.currentData(), self.group.currentData()
+            if not d:
+                self.status.setText("Kies eerst een onderdeel.")
+                return
+            self._pending = {"discipline": {"id": d["id"], "name": d["name"]},
+                             "group": {"id": (g or {}).get("id", "0"), "name": (g or {}).get("name", "")}}
+            self._run(atletieknu.athletes, (self._competition["id"], d["id"], (g or {}).get("id", "0")),
+                      self._on_athletes, "Atleten laden…")
+            return
+        item = self.schedule_list.currentItem()
+        if item is None:
+            self.status.setText("Kies eerst een proef uit het tijdschema.")
+            return
+        r = item.data(ROLE)
+        self._pending = {"discipline": {"id": r["discipline_id"], "name": r["name"]},
+                         "group": {"id": r["startlist_id"], "name": r.get("group", "")},
+                         "event": {"startlist_id": r["startlist_id"], "time": r["time"], "date": r["date"]}}
+        self._run(atletieknu.startlist, (self._competition["id"], r["startlist_id"], r["discipline_id"]),
+                  self._on_athletes, f"Startlijst laden: {r['time']} {r['name']}…")
 
     def _on_athletes(self, athletes, error: str) -> None:
         self._busy(False)
         if error:
             self.status.setText(error)
             return
-        d, g = self.discipline.currentData(), self.group.currentData() or {}
+        p = self._pending
         section = {
             "enabled": True,
             "country": self.country.currentData(),
             "competition": {"id": self._competition["id"], "name": self._competition["name"]},
-            "discipline": {"id": d["id"], "name": d["name"]},
-            "group": {"id": g.get("id", "0"), "name": g.get("name", "")},
+            **p,
             "athletes": athletes or [],
         }
-        self.status.setText(f"{len(athletes or [])} atleten geladen voor {d['name']} · {g.get('name', '')}.")
+        start = (p.get("event") or {}).get("time", "")
+        self.status.setText(f"{len(athletes or [])} atleten geladen voor {start + ' ' if start else ''}"
+                            f"{p['discipline']['name']} · {p['group']['name']}.")
         self.athletes_loaded.emit(section)

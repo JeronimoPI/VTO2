@@ -31,8 +31,11 @@ def next_sequence_in_folder(folder: str, prefix: str, ext: str = DEFAULT_EXT) ->
     if not folder or not os.path.isdir(folder):
         return 1
     ext = ext.lstrip(".")
+    # Clips fall back to .avi when no MP4 encoder exists; count both.
+    exts = {ext, "mp4", "avi"} if ext in ("mp4", "avi") else {ext}
     pattern = re.compile(
-        r"^" + re.escape((prefix or "clip").strip() or "clip") + r"_(\d+)\." + re.escape(ext) + r"$",
+        r"^" + re.escape((prefix or "clip").strip() or "clip") + r"_(\d+)\.("
+        + "|".join(re.escape(e) for e in sorted(exts)) + r")$",
         re.IGNORECASE,
     )
     highest = 0

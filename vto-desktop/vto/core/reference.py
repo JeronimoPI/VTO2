@@ -7,7 +7,7 @@ the local config file and unit-tested.
 """
 from __future__ import annotations
 
-from typing import Dict, Optional, Tuple
+from typing import Dict, Optional
 
 from .geometry import (
     Line,

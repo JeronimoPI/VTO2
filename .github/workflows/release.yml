@@ -76,6 +76,15 @@ jobs:
     needs: [prepare, macos-intel, macos-apple-silicon, windows]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Write "What's new"
+        env:
+          V: ${{ needs.prepare.outputs.version }}
+        run: |
+          python3 vto-desktop/tools/release_notes.py "$V" > notes.md
+          cat notes.md
       - uses: actions/download-artifact@v4
         with:
           path: dl
@@ -99,4 +108,5 @@ jobs:
           gh release create "$TAG" release/* \
             --target "$GITHUB_SHA" \
             --title "VTO $V" \
+            --notes-file notes.md \
             --generate-notes

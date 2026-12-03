@@ -1,6 +1,6 @@
-"""ZowieCam control bar: a row of camera controls shown above the image.
+"""Cam Control bar: camera controls above the image, collapsed by default (click ▼).
 
-Emits normalised integer values; MainWindow forwards them to a ZowieCamController. The
+Emits normalised integer values; MainWindow forwards them to a camera controller. The
 exact ranges map to common VISCA tables and can be tuned per camera model.
 """
 from __future__ import annotations
@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QMenu,
     QPushButton,
     QSlider,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -63,13 +64,27 @@ class ZowieCamBar(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("Panel")
-        lay = QHBoxLayout(self)
-        lay.setContentsMargins(14, 10, 14, 10)
-        lay.setSpacing(16)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(14, 6, 14, 6)
+        outer.setSpacing(6)
 
-        title = QLabel("ZOWIECAM")
-        title.setObjectName("SectionTitle")
-        lay.addWidget(title)
+        self.toggle_btn = QToolButton()
+        self.toggle_btn.setObjectName("CollapseHeader")
+        self.toggle_btn.setCheckable(True)
+        self.toggle_btn.setToolButtonStyle(Qt.ToolButtonTextOnly)
+        self.toggle_btn.setToolTip("Camerabediening openen of sluiten.")
+        self.toggle_btn.setStyleSheet(
+            "QToolButton#CollapseHeader{border:none;background:transparent;color:#8a90a0;"
+            "font-weight:700;letter-spacing:1px;padding:2px 0;}"
+            "QToolButton#CollapseHeader:hover{color:#d7dbe2;}")
+        self.toggle_btn.toggled.connect(self.set_expanded)
+        outer.addWidget(self.toggle_btn, 0, Qt.AlignLeft)
+
+        self.content = QWidget()
+        lay = QHBoxLayout(self.content)
+        lay.setContentsMargins(0, 0, 0, 4)
+        lay.setSpacing(16)
+        outer.addWidget(self.content)
 
         self.host_edit = QLineEdit()
         self.host_edit.setPlaceholderText("Camera IP (e.g. 192.168.1.50)")
@@ -123,6 +138,17 @@ class ZowieCamBar(QFrame):
         self.white_balance.currentIndexChanged.connect(
             lambda i: self.white_balance_changed.emit(self._wb_map[i])
         )
+        self.set_expanded(False)
+
+    def set_expanded(self, on: bool) -> None:
+        self.content.setVisible(on)
+        self.toggle_btn.blockSignals(True)
+        self.toggle_btn.setChecked(on)
+        self.toggle_btn.blockSignals(False)
+        self.toggle_btn.setText(("\u25b2" if on else "\u25bc") + "   CAM CONTROL")
+
+    def is_expanded(self) -> bool:
+        return self.toggle_btn.isChecked()
 
     def _on_connect(self) -> None:
         self.connect_requested.emit(
@@ -142,6 +168,7 @@ class ZowieCamBar(QFrame):
 
     def show_discovered(self, cameras: list) -> None:
         """Let the user pick one of the found cameras; fills the address and connects."""
+        self.set_expanded(True)
         menu = QMenu(self)
         for cam in cameras:
             act = menu.addAction(f"{cam['name']}  —  {cam['ip']}  ({cam['via']})")
