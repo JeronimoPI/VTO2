@@ -122,6 +122,42 @@ def athlete_label(row: dict) -> str:
     return f"{bib} – {name}" if bib else name
 
 
+def _local_date(iso: str) -> str:
+    try:
+        return datetime.fromisoformat(iso).astimezone().date().isoformat()
+    except (TypeError, ValueError):
+        return ""
+
+
+def context_rows(rows: List[dict], context: Dict[str, str], today: Optional[str] = None) -> List[dict]:
+    """Jumps of the running event; without an Atletiek.nu event: today's manual jumps."""
+    key = (context.get("competition", ""), context.get("discipline", ""), context.get("group", ""))
+    if any(key):
+        return [r for r in rows
+                if ((r.get("competition") or ""), (r.get("discipline") or ""), (r.get("grp") or "")) == key]
+    today = today or datetime.now().astimezone().date().isoformat()
+    return [r for r in rows if not r.get("competition") and _local_date(r.get("created_at")) == today]
+
+
+def live_summary(rows: List[dict], order: List[str]) -> List[dict]:
+    """summarise() in start-list order (athletes without jumps included), others after."""
+    stats = {s["athlete"]: s for s in summarise(rows)}
+    out = []
+    for i, key in enumerate(order, 1):
+        s = stats.pop(key, {"athlete": key, "club": "", "jumps": 0, "valid": 0, "fouls": 0,
+                            "best_valid_cm": None})
+        out.append({**s, "order": i})
+    return out + [{**s, "order": None} for s in stats.values()]
+
+
+def next_in_order(index: int, round_no: int, count: int):
+    """Next athlete on the start list; after the last one: first athlete, next round."""
+    if count <= 0:
+        return index, round_no
+    index += 1
+    return (0, round_no + 1) if index >= count else (index, round_no)
+
+
 def summarise(rows: List[dict]) -> List[dict]:
     """Per athlete: number of jumps, valid, fouls, smallest valid distance to the line."""
     out: Dict[str, dict] = {}

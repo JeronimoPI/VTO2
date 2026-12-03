@@ -121,3 +121,7 @@ app, **VTO — Video Take-Off**, to judge the take-off in long jump / triple jum
 - Auto-meten / Leeg beeld: visible balloon feedback (_hint), "Leeg beeld ✓".
 - Recording bug ROOT CAUSE: sources report fps 90000/inf -> mp4v writer fails to open. Fix: sane_fps, measured fps from capture timestamps, time-based pre-roll, codec fallback mp4v/avc1/MJPG(.avi), writable-folder check, non-ASCII Windows path workaround, error dialog.
 - Not yet released; user must Save to GitHub then run "VTO — Release" (e.g. 0.3.0).
+
+## Jump order + Live results (Dec 3 2026) — implemented, self-tested (126 tests OK, tests/test_v6.py)
+- User choices: advance only after Geldig/Overtreding; after last athlete -> first, next round; panel shows best valid + fouls only; right side, hideable (remembered, config live_panel).
+- results.py: context_rows, live_summary, next_in_order. main_window: _cursor/_set_cursor (atletieknu.cursor {index, round}), _maybe_advance (only latest recorded jump, athlete == cursor athlete, once per jump), _refresh_live. ui/live_panel.py. ResultsDialog.changed signal.

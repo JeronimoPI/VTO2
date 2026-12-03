@@ -39,10 +39,12 @@ from ..video.capture import CaptureThread
 from ..video.recorder import load_clip_frames
 from .control_bar import ZowieCamBar
 from .review_controls import ReviewControls
-from ..core.results import FOUL, REASONS, VALID, ResultsStore
+from ..core.results import (FOUL, REASONS, VALID, ResultsStore, athlete_label, context_rows, live_summary,
+                            next_in_order)
 from ..version import get_version, window_title
 from .analysis_dialog import AnalysisDialog
 from .competition_dialog import CompetitionDialog
+from .live_panel import LivePanel
 from .results_dialog import ResultsDialog
 from .settings_dialog import SettingsDialog
 from .style import APP_QSS
@@ -170,6 +172,8 @@ class MainWindow(QMainWindow):
         self._update_manual = False
         self._current_jump_id: Optional[int] = None
         self._pending_athlete: Optional[dict] = None
+        self._last_recorded_id: Optional[int] = None
+        self._advanced_jumps: set = set()
         self.results = ResultsStore(os.path.join(os.path.dirname(self.config.path) or ".", "results.db"))
 
         self._review_mode = False
@@ -216,7 +220,12 @@ class MainWindow(QMainWindow):
         self.video.measured.connect(self._on_measured)
         self.video.status.connect(self._set_status)
         self.video.step_requested.connect(self._on_scroll_step)
-        layout.addWidget(self.video, 1)
+        self.live_panel = LivePanel()
+        middle = QHBoxLayout()
+        middle.setSpacing(10)
+        middle.addWidget(self.video, 1)
+        middle.addWidget(self.live_panel)
+        layout.addLayout(middle, 1)
 
         layout.addWidget(self._build_controls())
 
@@ -285,9 +294,17 @@ class MainWindow(QMainWindow):
 
         self.results_dialog = ResultsDialog(self.results, lambda: self.config.get("save_folder", ""), self)
         self.results_dialog.open_clip.connect(self._open_clip_from_results)
+        self.results_dialog.changed.connect(self._refresh_live)
         self.results_btn = QPushButton("Uitslagen")
         self.results_btn.clicked.connect(lambda: self._show_dialog(self.results_dialog))
         lay.addWidget(self.results_btn)
+        self.live_btn = QPushButton("Live uitslagen")
+        self.live_btn.setObjectName("LiveToggle")
+        self.live_btn.setCheckable(True)
+        self.live_btn.setToolTip("Zijpaneel met beste geldige afzet en overtredingen per atleet tonen of verbergen.")
+        self.live_btn.setStyleSheet("QPushButton#LiveToggle:checked{background:#00e0a4;color:#0b0d10;}")
+        self.live_btn.toggled.connect(self._on_live_toggled)
+        lay.addWidget(self.live_btn)
 
         lay.addStretch(1)
         self.start_btn = QPushButton("Start")
@@ -334,7 +351,15 @@ class MainWindow(QMainWindow):
         self.athlete_combo.setMinimumWidth(240)
         self.athlete_combo.completer().setFilterMode(Qt.MatchContains)
         self.athlete_combo.completer().setCompletionMode(QCompleter.PopupCompletion)
-        ath_box.addWidget(ath_title)
+        self.athlete_combo.activated.connect(self._on_athlete_picked)
+        ath_head = QHBoxLayout()
+        ath_head.addWidget(ath_title)
+        ath_head.addStretch(1)
+        self.round_label = QLabel("")
+        self.round_label.setObjectName("SectionTitle")
+        self.round_label.setStyleSheet("color:#00e0a4;")
+        ath_head.addWidget(self.round_label)
+        ath_box.addLayout(ath_head)
         ath_box.addWidget(self.athlete_combo)
         row_a.addLayout(ath_box)
 
@@ -520,6 +545,8 @@ class MainWindow(QMainWindow):
         self.analysis.set_preview_provider(self._preview_data)
         self.competition.load(self.config.get("atletieknu", {}))
         self._apply_athlete_mode()
+        self.live_btn.setChecked(bool(self.config.get("live_panel", True)))
+        self._on_live_toggled(self.live_btn.isChecked())
         self.foul_check.setChecked(bool(self.config.get("foul_alert", True)))
         self.video.set_foul_alert(self.foul_check.isChecked())
         # Only user changes (not the restore above) trigger the restart prompt.
@@ -692,8 +719,9 @@ class MainWindow(QMainWindow):
         self._set_status(f"Saved {os.path.basename(path)} — opening in review…")
         athlete, context = self._pending_athlete or (self._current_athlete(), self._competition_context())
         self._pending_athlete = None
-        self.results.add_jump(path, athlete, context)
+        self._last_recorded_id = self.results.add_jump(path, athlete, context)
         self._load_clip(path)
+        self._refresh_live()
         if self.analysis.values().get("auto_after_record", True):
             self._scan_recorded_clip()
 
@@ -1051,10 +1079,13 @@ class MainWindow(QMainWindow):
         combo.blockSignals(True)
         combo.clear()
         athletes = cfg.get("athletes") or []
+        self.round_label.setText("")
         if cfg.get("enabled") and athletes:
-            for a in athletes:
-                combo.addItem(f"{a['bib']} – {a['name']}" if a.get("bib") else a["name"], a)
-            combo.setCurrentIndex(-1)
+            for i, a in enumerate(athletes, 1):
+                combo.addItem(f"{i}. {self._athlete_key(a)}", a)
+            index, round_no = self._cursor()
+            combo.setCurrentIndex(index if index < len(athletes) else 0)
+            self.round_label.setText(f"RONDE {round_no}")
             combo.lineEdit().setPlaceholderText(
                 f"Kies atleet · {(cfg.get('event') or {}).get('time', '')} "
                 f"{(cfg.get('discipline') or {}).get('name', '')} {(cfg.get('group') or {}).get('name', '')}")
@@ -1063,6 +1094,68 @@ class MainWindow(QMainWindow):
                 "Laad eerst atleten via Wedstrijd" if cfg.get("enabled") else "Naam of borstnummer")
             combo.setEditText(self.config.get("athlete_text", ""))
         combo.blockSignals(False)
+        self._refresh_live()
+
+    # ---- start-list order ------------------------------------------------------
+    @staticmethod
+    def _athlete_key(a: dict) -> str:
+        return athlete_label({"athlete": a.get("name", ""), "bib": a.get("bib", "")})
+
+    def _start_list(self) -> list:
+        cfg = self.config.get("atletieknu", {}) or {}
+        return list(cfg.get("athletes") or []) if cfg.get("enabled") else []
+
+    def _cursor(self):
+        cur = (self.config.get("atletieknu", {}) or {}).get("cursor") or {}
+        return int(cur.get("index", 0)), int(cur.get("round", 1))
+
+    def _set_cursor(self, index: int, round_no: int) -> None:
+        self.config.update("atletieknu", cursor={"index": index, "round": round_no})
+        self.config.save()
+
+    def _on_athlete_picked(self, index: int) -> None:
+        if self._start_list() and index >= 0:
+            self._set_cursor(index, self._cursor()[1])
+            self._refresh_live()
+
+    def _maybe_advance(self, jump_id: int) -> None:
+        """After Geldig/Overtreding on the jump just recorded for the current athlete."""
+        athletes = self._start_list()
+        if not athletes or jump_id != self._last_recorded_id or jump_id in self._advanced_jumps:
+            return
+        index, round_no = self._cursor()
+        row = self.results.get(jump_id) or {}
+        if index >= len(athletes) or athlete_label(row) != self._athlete_key(athletes[index]):
+            return
+        self._advanced_jumps.add(jump_id)
+        index, round_no = next_in_order(index, round_no, len(athletes))
+        self._set_cursor(index, round_no)
+        self._apply_athlete_mode()
+        self._set_status(f"Volgende atleet: {self._athlete_key(athletes[index])}  (ronde {round_no})")
+
+    # ---- live results panel ------------------------------------------------------
+    def _on_live_toggled(self, on: bool) -> None:
+        self.live_panel.setVisible(on)
+        self.config.set("live_panel", bool(on))
+        self.config.save()
+        self._refresh_live()
+
+    def _refresh_live(self) -> None:
+        if not self.live_panel.isVisibleTo(self):
+            return
+        context = self._competition_context()
+        rows = context_rows(self.results.jumps(), context)
+        athletes = self._start_list()
+        order = [self._athlete_key(a) for a in athletes]
+        index, round_no = self._cursor()
+        current = order[index] if athletes and index < len(order) else athlete_label(
+            {"athlete": self._current_athlete().get("name", ""), "bib": self._current_athlete().get("bib", "")})
+        if any(context.values()):
+            text = " · ".join(v for v in (context["discipline"], context["group"]) if v)
+            text += f"  —  ronde {round_no}" if athletes else ""
+        else:
+            text = "Sprongen van vandaag (zonder Atletiek.nu)"
+        self.live_panel.set_rows(live_summary(rows, order), current, text)
 
     def _current_athlete(self) -> dict:
         import re
@@ -1129,8 +1222,10 @@ class MainWindow(QMainWindow):
         reason = self.reason_combo.currentText() if verdict == FOUL else ""
         self.results.set_verdict(self._current_jump_id, verdict, reason)
         self._refresh_verdict_panel()
+        self._maybe_advance(self._current_jump_id)
 
     def _refresh_verdict_panel(self) -> None:
+        self._refresh_live()
         row = self.results.get(self._current_jump_id) if self._current_jump_id is not None else None
         self.verdict_panel.setVisible(bool(self._review_mode and row))
         if not row:

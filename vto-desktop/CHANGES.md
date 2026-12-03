@@ -11,5 +11,7 @@ versienummer (bv. `## 0.3.0`) heeft voorrang.
 - Cam Control (was ZowieCam) is een inklapbare balk, standaard dicht; open met ▼.
 - Reference is één knop met Set / Recall en Clear, telkens met een bevestiging (Ja/Nee).
 - Overlay is een aan/uit-knop.
+- Startvolgorde: het atleetveld toont de startlijst als "1. 5415 – Naam" met de ronde; na Geldig of Overtreding op de net opgenomen sprong gaat VTO naar de volgende atleet, na de laatste naar de eerste in de volgende ronde.
+- Live uitslagen: zijpaneel (verbergbaar) met per atleet de beste geldige afzet en het aantal overtredingen van de lopende proef.
 - Auto-meten en Leeg beeld geven altijd zichtbaar antwoord bij de knop.
 - Opnemen werkt ook als de bron een onmogelijke beeldsnelheid meldt (bv. RTSP); de echte beeldsnelheid wordt gemeten. Lukt MP4 niet, dan wordt het een AVI, en een map zonder schrijfrechten krijgt een duidelijke melding.

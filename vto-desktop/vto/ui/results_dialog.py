@@ -28,6 +28,7 @@ COLUMNS = ["Tijd", "Atleet", "Onderdeel", "Afstand (cm)", "Oordeel", "Reden", "C
 
 class ResultsDialog(QDialog):
     open_clip = Signal(str)
+    changed = Signal()
 
     def __init__(self, store: ResultsStore, default_folder_fn, parent=None):
         super().__init__(parent)
@@ -137,6 +138,7 @@ class ResultsDialog(QDialog):
                                 "(De videoclip zelf blijft bestaan.)") == QMessageBox.Yes:
             self.store.delete(self.table.item(r, 0).data(256))
             self.refresh()
+            self.changed.emit()
 
     def _export(self) -> None:
         rows = self._rows()

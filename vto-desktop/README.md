@@ -64,7 +64,16 @@ only packaging differs for Windows (Phase 2).
   **Atletiek.nu** link (*Wedstrijd*): country → competition → **event from the time schedule**
   (search by start time and event name, e.g. `14:30 verspringen`; *Alleen springnummers* on
   by default) → start list → athletes, then pick from the list (search by name or bib).
-  Competitions without a published schedule fall back to discipline + group. Uses the public pages of the Atletiek.nu
+  Competitions without a published schedule fall back to discipline + group.
+- **Start-list order**: with a loaded start list the athlete field shows `1. 5415 – Name` and
+  **RONDE n**. After **Geldig** or **Overtreding** on the jump just recorded for the athlete
+  in the field, VTO moves to the next athlete; after the last one back to the first, next
+  round. Choosing another athlete continues the order from there; correcting an older jump
+  does not move on. Position and round are remembered.
+- **Live uitslagen** (button in the top bar, remembered): side panel next to the video with,
+  per athlete of the running event in start-list order, the **best valid take-off** (smallest
+  distance to the null line, cm) and the number of **fouls (X)**; the athlete who is up is
+  highlighted. Without Atletiek.nu it shows today's manually entered jumps. Uses the public pages of the Atletiek.nu
   app (no official API) — if they change, typing a name keeps working.
 - **Uitslag per sprong**: every clip is stored as a jump (local `results.db`): athlete,
   distance and VTO's verdict (valid/foul from the measurement). The *UITSLAG* bar in review
