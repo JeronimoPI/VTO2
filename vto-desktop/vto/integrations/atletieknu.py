@@ -102,11 +102,13 @@ def parse_athletes(page: str) -> List[Dict[str, str]]:
     return out
 
 
-JUMP_WORDS = ("ver", "hink", "drie", "long", "triple", "weit", "longueur")
+JUMP_WORDS = ("verspring", "ver springen", "hinkstap", "hink-stap", "hink stap", "driesprong",
+              "long jump", "triple jump", "weitsprung", "dreisprung", "longueur", "triple saut")
 
 
 def is_jump(name: str) -> bool:
-    return any(k in (name or "").lower() for k in JUMP_WORDS)
+    n = (name or "").lower().strip()
+    return n in ("ver", "hss") or any(k in n for k in JUMP_WORDS)
 
 
 def parse_timetable(page: str) -> List[Dict[str, str]]:

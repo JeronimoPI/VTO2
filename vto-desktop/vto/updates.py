@@ -60,9 +60,10 @@ def plain_notes(body: str) -> str:
         t = line.strip()
         if not t or t.lower().startswith(("**full changelog**", "## what's changed", "## wat is er nieuw")):
             continue
-        t = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", t)
-        t = re.sub(r"[*`]", "", t)
         t = re.sub(r"^[-*]\s+", "\u2022 ", t)
+        t = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", t)
+        t = re.sub(r"\s+by @\S+ in https?://\S+$", "", t)
+        t = re.sub(r"[*`]", "", t)
         lines.append(t.lstrip("# "))
     return "\n".join(lines)
 

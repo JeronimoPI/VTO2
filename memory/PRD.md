@@ -110,3 +110,14 @@ app, **VTO — Video Take-Off**, to judge the take-off in long jump / triple jum
 - DMG Info.plist: com.vto.videotakeoff, 0.2.0/0.2.0, LSMinimumSystemVersion 14.0. Embedded build info VERSION 0.2.0, REPO JeronimoPI/VTO2, COMMIT 77ac258. Self-tests (all 3): frozen, 0 errors, numpy 2.4.6, cv2 4.14.0, 36 vto modules. Windows setup ProductVersion 0.2.0.
 - Not verifiable here: actual install/launch on a Mac/PC; update notice inactive while repo private.
 - Helper script: /app/memory/gh_status.sh (release run status via connector token).
+
+## v0.3 work (Dec 3 2026) — implemented, tested (iteration_3: 118 repo + 31 QA tests OK)
+- Release notes: tools/release_notes.py + vto-desktop/CHANGES.md ("## <version>" > changed "## Unreleased" > commit titles since previous tag); release.yml publish uses --notes-file notes.md; updates.plain_notes for update dialog. Keep CHANGES.md Unreleased current before each release.
+- Atletiek.nu: Wedstrijd window picks event from timetable (do=timetable / do=getstartlist), filter on start time + event name, "Alleen springnummers"; fallback discipline/group when no schedule. Context group = "HH:MM group".
+- Measure: every click = new measurement; Esc removes (also clears jump distance; ignored while typing in a text field). ResultsStore.clear_measurement.
+- Cam Control (was ZowieCam) collapsible bar, collapsed by default (▼).
+- Reference ▾ button -> popup Set/Recall + Clear, each confirm Ja/Nee.
+- OVERLAY on/off toggle button (config overlay.enabled).
+- Auto-meten / Leeg beeld: visible balloon feedback (_hint), "Leeg beeld ✓".
+- Recording bug ROOT CAUSE: sources report fps 90000/inf -> mp4v writer fails to open. Fix: sane_fps, measured fps from capture timestamps, time-based pre-roll, codec fallback mp4v/avc1/MJPG(.avi), writable-folder check, non-ASCII Windows path workaround, error dialog.
+- Not yet released; user must Save to GitHub then run "VTO — Release" (e.g. 0.3.0).

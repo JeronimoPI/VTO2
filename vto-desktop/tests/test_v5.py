@@ -114,6 +114,13 @@ class TestTimetable(unittest.TestCase):
         self.assertEqual(athletes[0], {"id": "2972781", "name": "Rachel Baffour", "bib": "5415",
                                        "category": "KAN-V", "club": "Atletiek Volharding"})
 
+    def test_is_jump(self):
+        for name in ("Verspringen", "Hinkstapspringen", "Hink-stap-springen", "Long Jump", "Triple jump",
+                     "Weitsprung", "Saut en longueur", "Ver"):
+            self.assertTrue(atletieknu.is_jump(name), name)
+        for name in ("Overig", "Verenigingsestafette", "Driekamp", "40 meter", "Stoten", "Hoogspringen"):
+            self.assertFalse(atletieknu.is_jump(name), name)
+
     def test_filter_by_time_and_name(self):
         from vto.ui.competition_dialog import filter_schedule, schedule_label
 
@@ -148,6 +155,14 @@ class TestReleaseNotes(unittest.TestCase):
     def test_repo_changes_file_has_unreleased(self):
         with open(release_notes.CHANGES, encoding="utf-8") as fh:
             self.assertTrue(release_notes.section(fh.read(), "Unreleased"))
+
+    def test_plain_notes_generated_star_bullets(self):
+        body = "## What's Changed\n* Fix export by @jan in https://github.com/a/b/pull/3\n"
+        self.assertEqual(plain_notes(body), "\u2022 Fix export")
+
+    def test_long_commit_subject_first_sentence(self):
+        self.assertEqual(release_notes.clean_subject("## VTO 0.2.0 published. After your approval the run"),
+                         "VTO 0.2.0 published.")
 
     def test_plain_notes_for_update_dialog(self):
         body = ("## Wat is er nieuw in VTO 0.3.0 (sinds v0.2.0)\n\n- **Meten**: klik\n- zie [link](http://x)\n\n"
@@ -245,6 +260,22 @@ class TestMainWindowControls(unittest.TestCase):
         self.win.ov_toggle.click()
         self.assertIsNone(self.win.video._overlay_side)
         self.assertEqual(self.win.config.get("overlay")["side"], "behind")
+
+    def test_overlay_restore_behind(self):
+        from vto.config import Config
+        from vto.ui.main_window import MainWindow
+
+        for ov in ({"side": "behind"}, {"side": "behind", "enabled": True}):
+            path = os.path.join(self.tmp.name, "ov.json")
+            cfg = Config(path)
+            cfg.set("overlay", dict(ov))
+            cfg.save()
+            win = MainWindow(Config(path))
+            self.assertTrue(win.ov_toggle.isChecked())
+            self.assertEqual(win.video._overlay_side, "behind")
+            self.assertTrue(win.config.get("overlay")["enabled"])
+            win.results.close()
+            win.deleteLater()
 
     def test_empty_frame_and_auto_measure_respond(self):
         self.win.auto_btn.click()

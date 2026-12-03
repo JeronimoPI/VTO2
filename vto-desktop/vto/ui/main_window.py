@@ -507,9 +507,11 @@ class MainWindow(QMainWindow):
 
         ov = self.config.get("overlay", {})
         side = ov.get("side")
+        # Read 'enabled' first: checking the radio below persists the overlay section.
+        enabled = bool(ov.get("enabled", side in ("front", "behind")))
         (self.ov_behind if side == "behind" else self.ov_front).setChecked(True)
         self.ov_toggle.blockSignals(True)
-        self.ov_toggle.setChecked(bool(ov.get("enabled", side in ("front", "behind"))))
+        self.ov_toggle.setChecked(enabled)
         self.ov_toggle.blockSignals(False)
         self._on_overlay_toggled(self.ov_toggle.isChecked())
         self._update_active_source_label()
@@ -862,7 +864,8 @@ class MainWindow(QMainWindow):
             self._refresh_verdict_panel()
 
     def _remove_measurement(self) -> None:
-        if not self.video.has_measurement():
+        # Esc while typing (e.g. athlete name) belongs to the text field.
+        if not self.video.has_measurement() or isinstance(QApplication.focusWidget(), QLineEdit):
             return
         self.video.clear_measurement()
         self._last_measure = (None, False)

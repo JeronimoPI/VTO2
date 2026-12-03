@@ -29,6 +29,7 @@ def clean_subject(subject: str) -> str:
     s = re.sub(r"^[#\s]+", "", subject).strip()
     s = re.sub(r"\*\*(.*?)\*\*", r"\1", s)
     s = re.sub(r"\s+", " ", s)
+    s = re.split(r"(?<=[.!?])\s", s)[0]
     return s[:117] + "…" if len(s) > 120 else s
 
 
