@@ -8,6 +8,7 @@ NDI note: the NDI runtime (libndi.dylib on macOS / Processing.NDI.Lib.x64.dll on
 is loaded by cyndilib. If you ship NDI, place the runtime next to the app or install the
 NDI Tools/runtime on the target machine, and add it to `binaries` below.
 """
+import os
 import sys
 
 from PyInstaller.utils.hooks import collect_all, collect_submodules
@@ -23,7 +24,9 @@ VTO_BUNDLE_VERSION = ".".join([VTO_SHORT_VERSION] + _dev_numbers[:1])
 
 block_cipher = None
 
-datas = []
+datas = [(os.path.join(SPECPATH, "assets", "vto_icon.png"), "assets")]  # window / taskbar icon
+ICON_WIN = os.path.join(SPECPATH, "assets", "vto.ico")
+ICON_MAC = os.path.join(SPECPATH, "assets", "vto.icns")
 binaries = []
 # Every vto module is bundled automatically, so new modules never get left out.
 hiddenimports = collect_submodules("vto") + [
@@ -68,6 +71,7 @@ exe = EXE(
     strip=False,
     upx=False,
     console=False,
+    icon=ICON_WIN if sys.platform.startswith("win") else None,
 )
 
 coll = COLLECT(
@@ -83,7 +87,7 @@ if sys.platform == "darwin":
     app = BUNDLE(
         coll,
         name="VTO.app",
-        icon=None,
+        icon=ICON_MAC,
         bundle_identifier="com.vto.videotakeoff",
         info_plist={
             "NSCameraUsageDescription": "VTO needs the camera / capture device to show the live feed.",

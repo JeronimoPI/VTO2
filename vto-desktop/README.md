@@ -97,6 +97,10 @@ only packaging differs for Windows (Phase 2).
 - **Review** — same red null line overlaid, plus:
   - frame-by-frame forward / back (buttons, arrow keys, **mouse wheel**, or Stream Deck jog)
   - adjustable slow-motion **0.1x → 1x**
+- **Foul rule** — a foul only when the point is on the sand side *and* the shown value (0.1 cm)
+  is below zero: `0.0 cm` is valid, `OVERTREDING −0.1 cm` is the smallest foul.
+- **App icon** — `assets/vto.icns` (macOS bundle), `assets/vto.ico` (Windows exe + installer) and
+  `assets/vto_icon.png` (window/taskbar icon at runtime), made from `assets/vto_icon_source.png`.
 - **Reference in every saved clip** — the null line (red), the dashed 20 cm line and the
   numbered points 1–4 are burned into each recording (drawn off the capture loop, so the live
   image keeps running). An untouched copy is saved in the subfolder **`Origineel/`** with the

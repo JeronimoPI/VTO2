@@ -68,6 +68,12 @@ def self_test(report_path: str | None = None) -> int:
     return 1 if report["errors"] else 0
 
 
+def icon_path() -> str:
+    """assets/vto_icon.png, also inside the PyInstaller bundle."""
+    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, "assets", "vto_icon.png")
+
+
 def main() -> int:
     if "--self-test" in sys.argv:
         i = sys.argv.index("--self-test")
@@ -79,9 +85,17 @@ def main() -> int:
     from vto.system.network import apply_ndi_adapter
     from vto.ui.main_window import MainWindow
 
+    from PySide6.QtGui import QIcon
+
+    if sys.platform.startswith("win"):
+        import ctypes
+
+        # Own taskbar identity, so Windows shows the VTO icon instead of Python's.
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("com.vto.videotakeoff")
     app = QApplication(sys.argv)
     app.setApplicationName("VTO")
     app.setOrganizationName("VTO")
+    app.setWindowIcon(QIcon(icon_path()))
 
     config = Config()
     # Must happen before the NDI runtime loads: restricts NDI to the chosen adapter.

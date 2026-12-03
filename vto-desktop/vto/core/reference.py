@@ -13,6 +13,7 @@ from .geometry import (
     Line,
     Point,
     cm_per_pixel_from_gap,
+    distance_cm_to_line,
     is_beyond_line,
     line_through,
 )
@@ -77,13 +78,16 @@ class Reference:
         return cm_per_pixel_from_gap(line, self.points[3], self.points[4], self.ref_cm)
 
     def is_foul(self, p: Point) -> bool:
-        """True when p is past the null line on the sand side (away from the board)."""
+        """True when p is past the null line on the sand side AND the shown value (0.1 cm)
+        differs from 0: a point that reads 0.0 cm is on the line, so valid."""
         line = self.null_line()
         if line is None or not self.has_scale():
             return False
         p3, p4 = self.points[3], self.points[4]
         board_mid = ((p3[0] + p4[0]) / 2.0, (p3[1] + p4[1]) / 2.0)
-        return is_beyond_line(line, p, board_mid)
+        if not is_beyond_line(line, p, board_mid):
+            return False
+        return round(distance_cm_to_line(line, p, self.scale_cm_per_px()), 1) > 0
 
     # ---- (de)serialisation ---------------------------------------------------
     def to_dict(self) -> dict:

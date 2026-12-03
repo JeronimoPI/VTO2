@@ -959,7 +959,7 @@ class MainWindow(QMainWindow):
         if cm is None:
             return
         if foul and self.foul_check.isChecked():
-            self.readout.setText(f"OVERTREDING  {cm:.1f} cm")
+            self.readout.setText(f"OVERTREDING  \u2212{cm:.1f} cm")
             self.readout.setStyleSheet("color:#ff2d2d; font-weight:700;")
         else:
             self.readout.setText(f"{cm:.1f} cm")

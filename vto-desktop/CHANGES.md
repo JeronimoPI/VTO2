@@ -6,6 +6,9 @@ versienummer (bv. `## 0.3.0`) heeft voorrang.
 
 ## Unreleased
 
+- Eigen VTO-pictogram voor de app op Mac en Windows (Dock, taakbalk, installer en snelkoppelingen).
+- Overtreding pas als de getoonde waarde onder 0 ligt (vanaf −0.1 cm); een meting die 0.0 cm toont is geldig. Overtredingen worden met een minteken getoond.
+
 ## 0.3.2
 
 - Opgeslagen video's bevatten nu de nullijn, de 20 cm-lijn en de referentiepunten 1–4. Een onbewerkte kopie staat in de submap "Origineel"; VTO gebruikt die voor review en meten, zodat de lijn de schoen op de nullijn niet verbergt.

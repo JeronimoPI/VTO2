@@ -295,7 +295,7 @@ class VideoView(QWidget):
         wp = self._src_to_widget(self._measure_point)
         foul = self._foul_alert and self._measure_foul
         color = QColor("#ff2d2d") if foul else QColor("#00e0a4")
-        text = f"OVERTREDING  {self._measure_cm:.1f} cm" if foul else f"{self._measure_cm:.1f} cm"
+        text = f"OVERTREDING  \u2212{self._measure_cm:.1f} cm" if foul else f"{self._measure_cm:.1f} cm"
         if self._measure_auto and not self._hide_hud:
             text += "  (voorstel)"
         painter.setPen(QPen(color, 2))
