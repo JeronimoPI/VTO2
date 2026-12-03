@@ -171,7 +171,10 @@ class TestWorkflows(unittest.TestCase):
             wf = self._load(f)
             on = wf.get("on", wf.get(True))
             self.assertIn("version", on["workflow_call"]["inputs"])
-            self.assertNotIn("tags", on["push"])  # tag builds run only via release.yml
+            # Only via release.yml or the Run workflow button: saves must not burn build minutes.
+            self.assertNotIn("push", on)
+            self.assertNotIn("pull_request", on)
+            self.assertIn("workflow_dispatch", on)
             groups.add(wf["concurrency"]["group"])
             steps = " ".join(str(s.get("run", "")) for s in wf["jobs"]["build"]["steps"])
             self.assertIn("tools/write_build_info.py", steps)

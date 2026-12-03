@@ -1,9 +1,8 @@
 name: VTO — Windows
 
 on:
-  push:
-    branches: [ main, master ]
-  pull_request:
+  # No push / pull_request builds: private repositories have limited (Mac = 10x) build
+  # minutes. Builds run via "VTO — Release" or the Run workflow button.
   workflow_dispatch:
   # Called by release.yml with the release version (tag builds run only via the release).
   workflow_call:
