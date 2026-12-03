@@ -84,7 +84,9 @@ class CaptureThread(QThread):
                             self._finish_recording()
                 # Every frame is captured; the live view gets at most DISPLAY_FPS, so painting
                 # in the GUI thread cannot slow down reading at 100+ fps.
-                if now - last_emit >= 1.0 / DISPLAY_FPS:
+                # 0.9 margin: at 120 fps frames come every 8.3 ms, and an exact 16.67 ms
+                # threshold was often missed by a hair, so only every 3rd frame (~30/s) showed.
+                if now - last_emit >= 0.9 / DISPLAY_FPS:
                     last_emit = now
                     self.frame_ready.emit(frame)
                 stats_n += 1

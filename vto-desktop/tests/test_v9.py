@@ -122,7 +122,7 @@ class TestHighFpsChain(unittest.TestCase):
         self.assertGreater(cam.n, 240)                      # ~120 fps read
         self.assertTrue(stats and stats[-1] > 100, stats)   # measured fps reported
         self.assertLess(len(shown) / 2.3, 70)               # live view <= ~60 fps
-        self.assertGreater(len(shown) / 2.3, 30)
+        self.assertGreater(len(shown) / 2.3, 40)            # ... and close to 60, not every 3rd frame
 
     def test_recording_keeps_120fps(self):
         with tempfile.TemporaryDirectory() as d:
