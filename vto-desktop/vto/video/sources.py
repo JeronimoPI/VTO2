@@ -32,18 +32,66 @@ class VideoSource:
         raise NotImplementedError
 
 
+RESOLUTIONS = [(3840, 2160), (1920, 1080), (1280, 720), (640, 480)]
+FRAME_RATES = [30, 50, 60, 100, 120, 240]
+FORMATS = [("MJPG", "MJPG (aanbevolen voor hoge fps)"), ("YUY2", "YUY2 (ongecomprimeerd)"), ("", "Automatisch")]
+DEFAULT_MODE = {"width": 1920, "height": 1080, "fps": 120, "fourcc": "MJPG"}
+
+
+def clip_memory_gb(width: int, height: int, fps: float, seconds: float) -> float:
+    """RAM for one recording (BGR frames kept in memory until written)."""
+    return width * height * 3 * fps * seconds / 1e9
+
+
+def capture_backends() -> List[int]:
+    """Drivers that honour format/resolution/fps requests, best first."""
+    import sys
+
+    import cv2  # lazy
+
+    if sys.platform.startswith("win"):
+        return [cv2.CAP_DSHOW, cv2.CAP_MSMF]
+    if sys.platform == "darwin":
+        return [cv2.CAP_AVFOUNDATION]
+    return [cv2.CAP_V4L2, cv2.CAP_ANY]
+
+
 class CaptureDeviceSource(VideoSource):
-    def __init__(self, index: int = 0):
+    """USB/HDMI capture. Without explicit requests OpenCV opens the default mode
+    (often 30 fps or less), so format, resolution and frame rate are always requested."""
+
+    def __init__(self, index: int = 0, width: int = 1920, height: int = 1080, fps: float = 120,
+                 fourcc: str = "MJPG"):
         self.index = int(index)
+        self.requested = (int(width), int(height), float(fps), fourcc or "")
+        self.mode_text = ""
         self._cap = None
 
     def open(self) -> None:
         import cv2  # lazy
-        self._cap = cv2.VideoCapture(self.index)
+
+        from .recorder import sane_fps
+
+        width, height, fps, fourcc = self.requested
+        for backend in capture_backends():
+            self._cap = cv2.VideoCapture(self.index, backend)
+            if self._cap.isOpened():
+                break
+            self._cap.release()
         if not self._cap.isOpened():
             raise RuntimeError(f"Could not open capture device #{self.index}.")
-        fps = self._cap.get(cv2.CAP_PROP_FPS)
-        self.fps = float(fps) if fps and fps > 1 else 30.0
+        if fourcc:  # format first: many cards only offer high fps in MJPG
+            self._cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*fourcc))
+        self._cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
+        self._cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
+        self._cap.set(cv2.CAP_PROP_FPS, fps)
+        got_w = int(self._cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+        got_h = int(self._cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        got_fps = self._cap.get(cv2.CAP_PROP_FPS)
+        self.fps = sane_fps(got_fps, fps)
+        self.mode_text = (f"gevraagd {width}\u00d7{height} @ {fps:.0f} fps {fourcc}".rstrip()
+                          + f" \u2014 apparaat meldt {got_w}\u00d7{got_h} @ {sane_fps(got_fps, 0):.0f} fps"
+                          + f" ({self._cap.getBackendName()})")
 
     def read(self):
         if self._cap is None:
@@ -183,7 +231,11 @@ class NDISource(VideoSource):
 def create_source(spec: dict) -> VideoSource:
     stype = (spec or {}).get("type", "device")
     if stype == "device":
-        return CaptureDeviceSource(int(spec.get("index", 0)))
+        mode = {**DEFAULT_MODE, **{k: spec[k] for k in DEFAULT_MODE if spec.get(k) not in (None, "")}}
+        if spec.get("fourcc") == "":
+            mode["fourcc"] = ""
+        return CaptureDeviceSource(int(spec.get("index", 0)), mode["width"], mode["height"], mode["fps"],
+                                   mode["fourcc"])
     if stype == "rtsp":
         return RTSPSource(spec.get("url", ""))
     if stype == "ndi":

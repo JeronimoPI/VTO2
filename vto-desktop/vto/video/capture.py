@@ -18,7 +18,11 @@ from .recorder import measured_fps, sane_fps, write_clip_pair
 from .sources import create_source
 
 
+DISPLAY_FPS = 60.0
+
+
 class CaptureThread(QThread):
+    stats = Signal(float, int, int)     # measured capture fps, width, height (every second)
     frame_ready = Signal(object)        # numpy BGR frame for live display
     recording_started = Signal()
     recording_saved = Signal(str)       # output path
@@ -57,8 +61,10 @@ class CaptureThread(QThread):
             return
 
         self.fps = sane_fps(source.fps)
-        self.info.emit(f"Source opened at ~{self.fps:.0f} fps")
+        self.info.emit(f"Bron geopend: {getattr(source, 'mode_text', '') or f'~{self.fps:.0f} fps'}")
         self._running = True
+        last_emit = 0.0
+        stats_start, stats_n = time.time(), 0
 
         try:
             while self._running:
@@ -76,7 +82,16 @@ class CaptureThread(QThread):
                         self._record_frames.append((now, frame))
                         if now >= self._record_until:
                             self._finish_recording()
-                self.frame_ready.emit(frame)
+                # Every frame is captured; the live view gets at most DISPLAY_FPS, so painting
+                # in the GUI thread cannot slow down reading at 100+ fps.
+                if now - last_emit >= 1.0 / DISPLAY_FPS:
+                    last_emit = now
+                    self.frame_ready.emit(frame)
+                stats_n += 1
+                if now - stats_start >= 1.0:
+                    h, w = frame.shape[:2]
+                    self.stats.emit(stats_n / (now - stats_start), w, h)
+                    stats_start, stats_n = now, 0
         except Exception as exc:  # noqa: BLE001
             self.error.emit(str(exc))
         finally:

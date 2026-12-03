@@ -330,7 +330,10 @@ class MainWindow(QMainWindow):
     def _update_active_source_label(self) -> None:
         idx = self.source_type.currentIndex()
         if idx == 0:
-            txt = f"Capture #{self.device_index.value()}"
+            m = self.settings.capture_mode()
+            txt = f"Capture #{self.device_index.value()} \u00b7 {m['width']}\u00d7{m['height']} @ {m['fps']} fps"
+            if self.capture is not None and getattr(self, "_live_stats", ""):
+                txt = f"Capture #{self.device_index.value()} \u00b7 {self._live_stats}"
         elif idx == 1:
             url = self.rtsp_url.text().strip()
             txt = f"RTSP: {url}" if url else "RTSP: (geen adres)"
@@ -519,6 +522,8 @@ class MainWindow(QMainWindow):
         stype = src.get("type", "device")
         self.source_type.setCurrentIndex({"device": 0, "rtsp": 1, "ndi": 2}.get(stype, 0))
         self.device_index.setValue(int(src.get("index", 0)))
+        self.settings.set_capture_mode(src)
+        self.settings.set_clip_seconds(float(self.config.get("pre_seconds", 3.0)) + float(self.config.get("post_seconds", 5.0)))
         self.rtsp_url.setText(src.get("url", ""))
         if src.get("ndi_name"):
             self.ndi_combo.addItem(src["ndi_name"])
@@ -579,7 +584,7 @@ class MainWindow(QMainWindow):
     def _current_source_spec(self) -> dict:
         idx = self.source_type.currentIndex()
         if idx == 0:
-            return {"type": "device", "index": self.device_index.value()}
+            return {"type": "device", "index": self.device_index.value(), **self.settings.capture_mode()}
         if idx == 1:
             return {"type": "rtsp", "url": self.rtsp_url.text().strip()}
         return {"type": "ndi", "name": self._selected_ndi_name()}
@@ -662,6 +667,7 @@ class MainWindow(QMainWindow):
             "index": self.device_index.value(),
             "url": self.rtsp_url.text().strip(),
             "ndi_name": self._selected_ndi_name(),
+            **self.settings.capture_mode(),
         })
         self.config.set("network_adapter", self.settings.selected_adapter())
         self.config.save()
@@ -676,18 +682,31 @@ class MainWindow(QMainWindow):
         self.capture.frame_ready.connect(self._on_live_frame)
         self.capture.error.connect(self._on_capture_error)
         self.capture.info.connect(self._set_status)
-        self.capture.recording_started.connect(lambda: self._set_status("Recording… (buffering 3s + 5s)"))
+        self.capture.stats.connect(self._on_capture_stats)
+        self.capture.recording_started.connect(lambda: self._set_status(
+            f"Opname… ({self.capture.pre_seconds:.0f} s voor + {self.capture.post_seconds:.0f} s na)"))
         self.capture.recording_saved.connect(self._on_recording_saved)
         self.capture.recording_failed.connect(self._on_recording_failed)
         self.capture.start()
         self.start_btn.setText("Stop")
         self.record_btn.setEnabled(True)
 
+    def _on_capture_stats(self, fps: float, width: int, height: int) -> None:
+        """Real delivered frame rate, so a too-low device mode is visible immediately."""
+        self._live_stats = f"{width}\u00d7{height} \u00b7 {fps:.0f} fps"
+        if self.source_type.currentIndex() == 0:
+            self._update_active_source_label()
+        else:
+            sep = "  \u00b7  "
+            self.active_source_label.setText(self.active_source_label.text().split(sep)[0] + sep + self._live_stats)
+
     def _stop_capture(self) -> None:
         if self.capture is not None:
             self.capture.stop()
             self.capture.wait(1500)
             self.capture = None
+        self._live_stats = ""
+        self._update_active_source_label()
         self.start_btn.setText("Start")
         self.record_btn.setEnabled(False)
         self._set_status("Source stopped.")
@@ -1221,9 +1240,20 @@ class MainWindow(QMainWindow):
         event = f"{event}  ·  RONDE {round_no}" if event else f"RONDE {round_no}"
         return athletes[index], (athletes[nxt] if len(athletes) > 1 else None), event, title
 
+    def _best_valid(self) -> dict:
+        """athlete label -> best valid take-off (cm) in the running event."""
+        rows = context_rows(self.results.jumps(), self._competition_context())
+        return {s["athlete"]: s["best_valid_cm"] for s in live_summary(rows, [])}
+
     def _refresh_up_next(self) -> None:
         if self.up_next.isVisible():
-            self.up_next.set_state(*self._up_next_state())
+            now, nxt, event, title = self._up_next_state()
+            best = self._best_valid()
+
+            def key(a):
+                return athlete_label({"athlete": (a or {}).get("name", ""), "bib": (a or {}).get("bib", "")})
+
+            self.up_next.set_state(now, nxt, event, title, best.get(key(now)), best.get(key(nxt)))
 
     def _refresh_live(self) -> None:
         self._refresh_up_next()

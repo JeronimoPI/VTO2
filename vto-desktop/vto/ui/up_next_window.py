@@ -41,7 +41,8 @@ class UpNextWindow(QWidget):
         self.now_title = self._label("now_title", "#00e0a4", "NU AAN DE BEURT")
         self.now_name = self._label("now_name")
         self.now_info = self._label("now_info", "#c9ced8")
-        for w in (self.now_title, self.now_name, self.now_info):
+        self.now_best = self._label("now_best", "#00e0a4")
+        for w in (self.now_title, self.now_name, self.now_info, self.now_best):
             lay.addWidget(w)
         lay.addStretch(1)
         line = QFrame()
@@ -52,7 +53,8 @@ class UpNextWindow(QWidget):
         self.next_title = self._label("next_title", "#ff6b35", "VOLGENDE")
         self.next_name = self._label("next_name", "#d7dbe2")
         self.next_info = self._label("next_info", "#8a90a0")
-        for w in (self.next_title, self.next_name, self.next_info):
+        self.next_best = self._label("next_best", "#00b383")
+        for w in (self.next_title, self.next_name, self.next_info, self.next_best):
             lay.addWidget(w)
         lay.addStretch(1)
         self.hint = self._label("hint", "#4a4f5a", "F11 of dubbelklik = volledig scherm · Esc = venster")
@@ -69,13 +71,22 @@ class UpNextWindow(QWidget):
         lab.setProperty("color", color)
         return lab
 
-    def set_state(self, now: Optional[dict], nxt: Optional[dict], event: str, next_title: str = "VOLGENDE") -> None:
+    @staticmethod
+    def best_text(best: Optional[float], has_athlete: bool) -> str:
+        if not has_athlete:
+            return ""
+        return "Nog geen geldige sprong" if best is None else f"Beste geldige afzet: {best:.1f} cm"
+
+    def set_state(self, now: Optional[dict], nxt: Optional[dict], event: str, next_title: str = "VOLGENDE",
+                  now_best: Optional[float] = None, next_best: Optional[float] = None) -> None:
         self.event_label.setText(event)
         self.now_name.setText(athlete_lines(now)[0])
         self.now_info.setText(athlete_lines(now)[1])
         self.next_title.setText(next_title)
         self.next_name.setText(athlete_lines(nxt)[0])
         self.next_info.setText(athlete_lines(nxt)[1])
+        self.now_best.setText(self.best_text(now_best, athlete_lines(now)[0] != "\u2014"))
+        self.next_best.setText(self.best_text(next_best, athlete_lines(nxt)[0] != "\u2014"))
 
     def show_result(self, athlete: str, valid: bool, distance_cm: Optional[float], seconds: float = 6.0) -> None:
         """Banner with the result just given, e.g. 'Rachel Baffour — GELDIG · 4.2 cm'."""
@@ -112,7 +123,7 @@ class UpNextWindow(QWidget):
 
     def _rescale(self) -> None:
         h = max(300, self.height())
-        sizes = {"result": 0.06, "event": 0.04, "now_title": 0.05, "now_name": 0.14, "now_info": 0.05,
+        sizes = {"result": 0.06, "event": 0.04, "now_title": 0.05, "now_name": 0.14, "now_info": 0.05, "now_best": 0.055, "next_best": 0.035,
                  "next_title": 0.04, "next_name": 0.085, "next_info": 0.035, "hint": 0.018}
         for lab in self.findChildren(QLabel):
             weight = 800 if lab.objectName() in ("now_name", "next_name", "now_title", "next_title") else 500

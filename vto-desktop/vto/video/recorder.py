@@ -97,7 +97,7 @@ def _readable(path: str) -> bool:
 
 
 def _try_write(frames: List[np.ndarray], path: str, fourcc: str, backend: int, fps: float,
-               size: Tuple[int, int]) -> bool:
+               size: Tuple[int, int], transform=None) -> bool:
     import cv2  # lazy
 
     writer = cv2.VideoWriter(path, backend, cv2.VideoWriter_fourcc(*fourcc), fps, size)
@@ -106,7 +106,7 @@ def _try_write(frames: List[np.ndarray], path: str, fourcc: str, backend: int, f
         return False
     try:
         for frame in frames:
-            frame = to_bgr(frame)
+            frame = to_bgr(transform(frame) if transform is not None else frame)
             if frame.shape[1] != size[0] or frame.shape[0] != size[1]:
                 frame = cv2.resize(frame, size)
             writer.write(frame)
@@ -115,19 +115,20 @@ def _try_write(frames: List[np.ndarray], path: str, fourcc: str, backend: int, f
     return _readable(path)
 
 
-def _write_first_working(frames: List[np.ndarray], base: str, fps: float, size: Tuple[int, int]) -> Optional[str]:
+def _write_first_working(frames: List[np.ndarray], base: str, fps: float, size: Tuple[int, int],
+                         transform=None) -> Optional[str]:
     """Try each codec/backend until a clip is written that can be read back."""
     for fourcc, ext in CODECS:
         path = base + ext
         for backend in writer_backends(fourcc):
-            if _try_write(frames, path, fourcc, backend, fps, size):
+            if _try_write(frames, path, fourcc, backend, fps, size, transform):
                 return path
             if os.path.exists(path):
                 os.remove(path)
     return None
 
 
-def write_clip(frames: List[np.ndarray], path: str, fps: float) -> str:
+def write_clip(frames: List[np.ndarray], path: str, fps: float, transform=None) -> str:
     """Write frames as a video near `path`. Returns the path actually written
     (the extension becomes .avi when no MP4 encoder is available)."""
     if not frames:
@@ -141,7 +142,7 @@ def write_clip(frames: List[np.ndarray], path: str, fps: float) -> str:
     work = _ascii_work_dir(folder)
     stem = os.path.splitext(os.path.basename(path))[0]
     base = os.path.join(work, stem) if work else os.path.splitext(os.path.abspath(path))[0]
-    written = _write_first_working(frames, base, fps, (width, height))
+    written = _write_first_working(frames, base, fps, (width, height), transform)
     if written is None:
         if work:
             shutil.rmtree(work, ignore_errors=True)
@@ -179,7 +180,8 @@ def write_clip_pair(frames: List[np.ndarray], path: str, fps: float, burn) -> st
     folder = os.path.dirname(raw_path_for(path))
     os.makedirs(folder, exist_ok=True)
     raw = write_clip(frames, raw_path_for(path), fps)
-    main = write_clip([burn(f) for f in frames], os.path.splitext(path)[0] + os.path.splitext(raw)[1], fps)
+    # Burned frame by frame while writing: no second full copy in memory (GBs at 1080p120).
+    main = write_clip(frames, os.path.splitext(path)[0] + os.path.splitext(raw)[1], fps, transform=burn)
     return main
 
 

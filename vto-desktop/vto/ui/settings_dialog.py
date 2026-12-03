@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..system.network import list_network_adapters
+from ..video.sources import DEFAULT_MODE, FORMATS, FRAME_RATES, RESOLUTIONS, clip_memory_gb
 from . import shortcuts
 
 
@@ -125,6 +126,28 @@ class SettingsDialog(QDialog):
         self.device_index.setPrefix("Camera #")
         src_form.addRow("Capture-apparaat", self.device_index)
 
+        self.cap_res = QComboBox()
+        for w, h in RESOLUTIONS:
+            self.cap_res.addItem(f"{w} \u00d7 {h}", f"{w}x{h}")
+        self.cap_fps = QComboBox()
+        for f in FRAME_RATES:
+            self.cap_fps.addItem(f"{f} fps", f)
+        self.cap_fmt = QComboBox()
+        for code, label in FORMATS:
+            self.cap_fmt.addItem(label, code)
+        self.cap_mem = QLabel("")
+        self.cap_mem.setWordWrap(True)
+        self.cap_mem.setStyleSheet("color:#8a90a0;")
+        for w in (self.cap_res, self.cap_fps, self.cap_fmt):
+            w.currentIndexChanged.connect(self._on_mode_changed)
+        src_form.addRow("Resolutie", self.cap_res)
+        src_form.addRow("Beeldsnelheid", self.cap_fps)
+        src_form.addRow("Formaat", self.cap_fmt)
+        src_form.addRow("", self.cap_mem)
+        self._src_form = src_form
+        self._clip_seconds = 8.0
+        self.set_capture_mode(DEFAULT_MODE)
+
         self.rtsp_url = QLineEdit()
         self.rtsp_url.setPlaceholderText("rtsp://user:pass@host:554/stream")
         src_form.addRow("RTSP-adres", self.rtsp_url)
@@ -153,7 +176,40 @@ class SettingsDialog(QDialog):
 
         self._on_type(self.source_type.currentIndex())
 
+    # ---- capture mode ------------------------------------------------------
+    def capture_mode(self) -> dict:
+        w, h = (int(v) for v in self.cap_res.currentData().split("x"))
+        return {"width": w, "height": h, "fps": self.cap_fps.currentData(), "fourcc": self.cap_fmt.currentData()}
+
+    def set_capture_mode(self, mode: dict) -> None:
+        mode = {**DEFAULT_MODE, **{k: mode[k] for k in DEFAULT_MODE if k in mode}}
+        for combo, value in ((self.cap_res, f"{int(mode['width'])}x{int(mode['height'])}"),
+                             (self.cap_fps, int(mode["fps"])), (self.cap_fmt, mode["fourcc"])):
+            i = combo.findData(value)
+            combo.blockSignals(True)
+            combo.setCurrentIndex(max(0, i))
+            combo.blockSignals(False)
+        self._update_memory()
+
+    def set_clip_seconds(self, seconds: float) -> None:
+        self._clip_seconds = float(seconds)
+        self._update_memory()
+
+    def _on_mode_changed(self, *_args) -> None:
+        self._update_memory()
+        self.source_changed.emit()
+
+    def _update_memory(self) -> None:
+        m = self.capture_mode()
+        gb = clip_memory_gb(m["width"], m["height"], m["fps"], self._clip_seconds)
+        warn = "  Let op: veel geheugen, gebruik bij voorkeur een computer met 16 GB of meer." if gb > 4 else ""
+        self.cap_mem.setText(f"Geheugen per opname ({self._clip_seconds:.0f} s): ca. {gb:.1f} GB.{warn} "
+                             "Het apparaat moet deze modus ondersteunen; de echte fps staat na Start bij de bron.")
+        self.cap_mem.setStyleSheet("color:#ff6b35;" if gb > 4 else "color:#8a90a0;")
+
     def _on_type(self, idx: int) -> None:
+        for w in (self.cap_res, self.cap_fps, self.cap_fmt, self.cap_mem):
+            self._src_form.setRowVisible(w, idx == 0)
         self.device_index.setVisible(idx == 0)
         self.rtsp_url.setVisible(idx == 1)
         self.ndi_combo.setVisible(idx == 2)
