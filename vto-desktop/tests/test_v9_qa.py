@@ -232,11 +232,13 @@ class TestWriteClipPairQA(unittest.TestCase):
             got, fps = recorder.load_clip_frames(p)
             print(f"\n[non-int fps] written={os.path.basename(p)} fps={fps:.3f} frames={len(got)}")
             self.assertEqual(len(got), 30)
-            self.assertAlmostEqual(fps, 119.87, delta=0.5)
+            self.assertAlmostEqual(fps, 120.0, delta=0.01)  # stored as a whole rate on every platform
             self.assertTrue(p.endswith(".mp4"), p)  # stays MP4, no silent AVI fallback
-        for odd in (59.94006, 119.8801, 100.333, 239.9):
+        for odd in (59.94006, 119.8801, 100.333, 239.9, 29.97, 24.5):
             with tempfile.TemporaryDirectory() as d:
-                self.assertTrue(recorder.write_clip(frames, os.path.join(d, "x.mp4"), odd).endswith(".mp4"), odd)
+                p = recorder.write_clip(frames, os.path.join(d, "x.mp4"), odd)
+                self.assertTrue(p.endswith(".mp4"), odd)
+                self.assertAlmostEqual(recorder.load_clip_frames(p)[1], round(odd), delta=0.01)
 
 
 # ---- settings_dialog.py ------------------------------------------------------------------

@@ -135,8 +135,9 @@ def write_clip(frames: List[np.ndarray], path: str, fps: float, transform=None) 
         raise ValueError("Geen beelden om op te slaan.")
     folder = os.path.dirname(os.path.abspath(path))
     check_folder_writable(folder)
-    # 2 decimals: MPEG-4 allows a timebase denominator up to 65535 (119.8734 fps would not fit).
-    fps = round(sane_fps(fps), 2)
+    # Whole fps: MPEG-4 timebases are limited (119.8734 does not fit) and encoders round odd
+    # rates differently (macOS Intel stored 119.87 as 119.18). 119.87 -> 120 is a 0.1 % change.
+    fps = float(round(sane_fps(fps)))
     first = to_bgr(frames[0])
     height, width = first.shape[:2]
 

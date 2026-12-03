@@ -8,6 +8,7 @@ versienummer (bv. `## 0.3.0`) heeft voorrang.
 
 - Capturekaart: VTO vraagt nu zelf formaat, resolutie en beeldsnelheid (standaard 1920×1080 @ 120 fps, MJPG) en gebruikt het beste stuurprogramma (Windows: DirectShow, Mac: AVFoundation). Eerder opende de kaart in zijn standaardmodus (bv. 16–30 fps).
 - Instellingen → Netwerk & bron: kies resolutie, beeldsnelheid en formaat; VTO toont hoeveel geheugen een opname nodig heeft.
+- Opnames krijgen een hele beeldsnelheid in het bestand (bv. 119,87 → 120 fps), zodat ze op elke computer even snel afspelen en altijd MP4 blijven.
 - De echte beeldsnelheid staat live bij de bron (bv. "1920×1080 · 118 fps"); het live beeld ververst maximaal 60× per seconde zodat het inlezen niet vertraagt.
 - Volgorde-scherm toont onder de naam de beste geldige afzet tot nu toe.
 
