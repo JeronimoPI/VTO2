@@ -176,3 +176,10 @@ app, **VTO — Video Take-Off**, to judge the take-off in long jump / triple jum
   `validate.yml` (Pre-release validation); `release.yml` refuses commits without a green validation run.
 - Helper: `/app/memory/validate.sh` dispatches validation on VideoTakeOff (after Save to GitHub).
 - Status: local 219 tests OK, 20/20 repeats OK, mutants caught, smoke OK. GitHub validation NOT yet run.
+- 2026-12-04 Pre-release validation run 47238833305 on commit ced5499 (main fast-forwarded to VideoTakeOff): SUCCESS on
+  macOS Apple Silicon (macos-15-arm64), macOS Intel (macos-15), Windows. 219 tests OK each; 20/20 repeats each; all mutants
+  caught; bundled-app self-test + startup test OK (clips 241/244/241 frames @ 117–120 fps).
+  Open observation (informational, not gated): real-time live view on macOS runners only 16–53 fps (Windows 60) while
+  capture/recording stay at 120/240. Suspect macOS event-loop wake-up throttling (App Nap/timer coalescing on headless VMs);
+  needs check on a real Mac; candidate fix NSAppSleepDisabled in Info.plist.
+- Helpers: memory/run_status.sh <run>, memory/job_status.sh <job...> (GitHub jobs API intermittently returns 500: retry).
