@@ -39,6 +39,7 @@ class TestNormalizeUrl(unittest.TestCase):
     def test_mask_password(self):
         self.assertEqual(mask_url("rtsp://admin:geheim@cam:554/x"), "rtsp://admin:***@cam:554/x")
         self.assertEqual(mask_url("rtsp://cam/x"), "rtsp://cam/x")
+        self.assertEqual(mask_url("rtsp://admin:p@ss@cam:554/x@y"), "rtsp://admin:***@cam:554/x@y")
 
 
 class FakeRtspServer:
@@ -364,6 +365,14 @@ class TestMirror(unittest.TestCase):
                 self.assertFalse(win.capture.mirror)
                 self.assertFalse(Config(os.path.join(d, "s.json")).get("source")["mirror"])
                 win.capture = None
+                # a changed NDI camera IP starts a new search
+                with mock.patch.object(win, "_start_ndi_scan") as scan:
+                    win.settings.ndi_ip.setText("192.168.0.50")
+                    win.settings.ndi_ip.editingFinished.emit()
+                    scan.assert_called_once()
+                    win.settings.ndi_ip.setText("192.168.0.222")       # unchanged vs saved: no scan
+                    win.settings.ndi_ip.editingFinished.emit()
+                    scan.assert_called_once()
                 # NDI row: IP field only for NDI
                 win.settings.source_type.setCurrentIndex(2)
                 form = win.settings._src_form

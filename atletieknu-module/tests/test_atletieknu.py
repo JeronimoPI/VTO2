@@ -73,6 +73,11 @@ class TestCompetitions(unittest.TestCase):
         kvv = next(r for r in rows if r["id"] == "44483")
         self.assertEqual(kvv["dates_iso"], ["2026-07-11", "2026-07-12"])
 
+    def test_month_names_other_languages(self):
+        self.assertEqual(parse._iso_date("3", "Mai 2026"), "2026-05-03")
+        self.assertEqual(parse._iso_date("14", "juillet 2026"), "2026-07-14")
+        self.assertEqual(parse._iso_date("1", "März 2026"), "2026-03-01")
+
     def test_empty_and_garbage(self):
         self.assertEqual(parse.parse_competitions(""), [])
         self.assertEqual(parse.parse_competitions("<html>onderhoud</html>"), [])

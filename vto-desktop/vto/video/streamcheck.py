@@ -42,7 +42,7 @@ def normalize_stream_url(url: str) -> str:
 
 def mask_url(url: str) -> str:
     """Hide the password in messages."""
-    return re.sub(r"(://[^:/@]+:)[^@]*@", r"\1***@", url or "")
+    return re.sub(r"(://[^:/@]+:)[^/]*@", r"\1***@", url or "")
 
 
 def _host_port(url: str) -> Tuple[str, int]:

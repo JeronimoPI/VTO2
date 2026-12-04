@@ -1,0 +1,34 @@
+{
+  "summary": "VTO desktop v11 (RTSP/NDI connection fix + mirror) tested. I reproduced the customer bug against a real mediamtx RTSP server in the pod. Before the fix, cv2.VideoCapture('//127.0.0.1:8554/stream/main') failed immediately (isOpened False, 0.0 s), while 'rtsp://...' opened in 1.3 s. After the fix, RTSPSource opens all three forms ('//host:port/path', 'host:port/path', 'rtsp://...') and returns 720x1280 frames at 25 fps. CaptureThread with mirror=True also runs on the real RTSP stream. Full suite: 246 OK (1 existing skip, the read-only folder test), with no ResourceWarnings. tests/test_v11.py: 27 OK, including the real NDI sender found through extra_ips=127.0.0.1 and received. My extra QA suite has 17 tests, all OK. Smoke test exits 0 (241 frames at 120 fps, live view 60 fps). atletieknu-module: 30 OK, not the 31 E1 stated. That module also has one new defect: French/German 'mai' (May) is missing from MONTHS.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "atletieknu/parse.py MONTHS", "issue": "French and German 'mai' (May) is missing, so _iso_date('12','mai 2026') returns ''. German 'april', 'juni', 'juli', 'august', 'september', 'oktober' and 'november' match through the NL/EN keys, but 'mai' matches none."},
+      {"endpoint": "atletieknu tests", "issue": "The brief says 31 OK, but discover finds and runs 30 tests (30 test_ functions), all passing."},
+      {"endpoint": "vto/video/streamcheck.mask_url", "issue": "If a password contains an unescaped '@' (rtsp://admin:p@ss@cam/x), only the part before the first '@' is masked, so 'ss' still shows in error messages. Use the last '@' before the host, e.g. regex (://[^:/@]+:).*@ with a greedy match up to the final '@'."},
+      {"endpoint": "vto/video/streamcheck.normalize_stream_url", "issue": "Absolute Linux paths ('/tmp/x.mp4') and 'file://' URLs are turned into 'rtsp://...'. Only /Users, /Volumes, ./ and ~ are kept as file paths. This does not affect the customer case."},
+      {"endpoint": "NDI start without refresh", "issue": "If the user types an NDI-camera IP and presses Start without clicking Vernieuwen, the combo still shows the 'Geen NDI-bronnen gevonden' placeholder. The name is then '', and the error reads 'NDI-bron niet gevonden: ' with a blank name. Consider rescanning automatically when ndi_ip editingFinished fires and the text changed."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/test_reports/vto_v11_qa/test_v11_qa.py", "/app/vto-desktop/tests/test_v11.py"],
+  "action_items": [
+    "atletieknu: add 'mai': 5 to MONTHS (FR+DE) and a test for it",
+    "Optional: make mask_url mask everything up to the last '@' in the netloc",
+    "Optional: trigger an NDI rescan when the NDI-camera IP changes, or show a clearer error when no NDI source is selected",
+    "Customer (Mac Intel) still has to check on a real Mac: the Local Network privacy prompt, EHOSTUNREACH timing, and that the built DMG runs on x86_64 (no arch settings in vto.spec or build_dmg.sh; LSMinimumSystemVersion 14.0)"
+  ],
+  "critical_code_review_comments": [
+    "RTSPSource restores OPENCV_FFMPEG_CAPTURE_OPTIONS correctly. Because it sets a process-wide environment variable, two RTSP sources opening at the same moment could race; not a problem with one capture.",
+    "A failing FFmpeg open can take up to about 20 s (TCP then UDP, 10 s each). It runs on the capture thread, so the UI stays responsive.",
+    "main_window.py is 1640 lines, above the 700-line guideline (this was already the case).",
+    "vto.spec Info.plist includes NSLocalNetworkUsageDescription and NSBonjourServices _ndi._tcp/_ndi._udp, which the macOS permission prompt needs. OK."
+  ],
+  "updated_files": ["/app/test_reports/vto_v11_qa/test_v11_qa.py (new QA test only; no production code changed)"],
+  "success_rate": {"backend": "100% of the VTO features tested (246/246 suite, 27/27 test_v11, 17/17 QA); atletieknu 30/30 but 1 new defect (mai)", "frontend": "N/A"},
+  "seed_data_creation": "None. Only temporary config files in tempdirs.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "mediamtx and ffmpeg in /tmp/rt serve rtsp://127.0.0.1:8554/stream/main. Run the QA suite with: cd /app/vto-desktop && python3 /app/test_reports/vto_v11_qa/test_v11_qa.py. The real-RTSP tests skip if the server is down. The macOS Local Network behaviour is only checked with mocks.",
+  "rca of the issue": "RTSP: the URL reached OpenCV without the 'rtsp:' scheme ('//192.168.0.222:554/stream/main'). FFmpeg treats that as a file path and fails at once; reproduced in the pod (isOpened False in 0.0 s). Fixed by normalize_stream_url in RTSPSource.open, in the settings field and in _current_source_spec, all verified against the real server. NDI: discovery relies on mDNS multicast. When that does not arrive (switch, Wi-Fi or adapter filtering, or macOS Local Network permission), nothing is found. Mitigation: unicast extra_ips via the 'NDI-camera IP' field (verified with a real NDI sender found through extra_ips), plus visible scan errors and a measured hint about the macOS permission."
+}

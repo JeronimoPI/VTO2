@@ -184,3 +184,20 @@ app, **VTO — Video Take-Off**, to judge the take-off in long jump / triple jum
   needs check on a real Mac; candidate fix NSAppSleepDisabled in Info.plist.
 - Helpers: memory/run_status.sh <run>, memory/job_status.sh <job...> (GitHub jobs API intermittently returns 500: retry).
 - 2026-12-04 v0.3.3 RELEASED: run 47282782113 (commit ced5499), all jobs + publish success.
+
+## 2026-12-04 — Atletiek.nu standalone module (Phase 1 of approved plan)
+- /app/atletieknu-module (zip: /app/atletieknu-module.zip, also served at <preview>/atletieknu-module.zip).
+  search_competitions / timetable / startlist / results / find_event / is_jump / configure / Client,
+  errors NetworkError/HTTPStatusError/BlockedError, CLI `python -m atletieknu`, examples/voorbeeld.py,
+  Dutch README, 32 offline tests on saved pages + tests/live_check.py (passed live). VTO unchanged.
+- Phase 2 (cache, retry, live follow) and Phase 3 (pip package, VTO using it, web service) pending.
+
+## 2026-12-04 — Bug: network camera NDI/RTSP not working in VTO (Mac Intel) + mirror option
+- RTSP root cause reproduced: URL without scheme ('//192.168.0.222:554/stream/main') -> OpenCV fails.
+  Fix: streamcheck.normalize_stream_url (field, spec, RTSPSource), check_rtsp pre-diagnosis (port/path/
+  login/timeout/macOS Local Network), FFmpeg TCP first then UDP, 10 s timeouts, first frame verified.
+- NDI: optional 'NDI-camera IP' (unicast discovery via Finder(extra_ips)), rescan on change, scan errors
+  shown, macOS Local Network block detected (immediate EHOSTUNREACH to gateway/camera) -> exact steps.
+- Mirror (left<->right) checkbox in camera selection; applied in CaptureThread before pre-roll/recording/live.
+- tests/test_v11.py (real local NDI sender + receive). Suite 247 OK. testing_agent iteration_8 passed.
+- NOT yet on GitHub / not released: needs Save to GitHub -> validate -> release 0.3.4. Real Mac check pending.

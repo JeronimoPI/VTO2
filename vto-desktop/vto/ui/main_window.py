@@ -278,6 +278,7 @@ class MainWindow(QMainWindow):
         self.settings.refresh_ndi.connect(self._refresh_ndi)
         self.settings.source_changed.connect(self._update_active_source_label)
         self.settings.mirror.toggled.connect(self._on_mirror_toggled)
+        self.settings.ndi_ip.editingFinished.connect(self._on_ndi_ip_changed)
         self.source_type.currentIndexChanged.connect(self._on_source_type_changed)
 
         self.settings_btn = QPushButton("Instellingen")
@@ -588,6 +589,11 @@ class MainWindow(QMainWindow):
         self.config.save()
 
     # ================================================================ sources
+    def _on_ndi_ip_changed(self) -> None:
+        """A new camera IP: search again right away (also saves it)."""
+        if self.settings.ndi_ip.text().strip() != self.config.get("source", {}).get("ndi_ip", ""):
+            self._start_ndi_scan()
+
     def _on_mirror_toggled(self, on: bool) -> None:
         if self.capture is not None:
             self.capture.mirror = on            # takes effect on the next frame
