@@ -1,0 +1,32 @@
+{
+  "summary": "Tested the VTO desktop high-FPS capture/display fix (Python/PySide6, no web UI). Full suite: 218 tests OK (1 skip for root), zero ResourceWarning lines with -W always::ResourceWarning. repeat_tests 20x: 20/20 passed (24 tests per run); also 5/5 passed with all 16 CPUs saturated by busy loops. check_throttle_mutants: all 4 mutants caught (LegacyReset 3 tests, LegacyExact 11, NoThrottle 11, NoGridAdvance 2), exit 0. Smoke test: exit 0, window_visible true, clip_frames 243, clip_fps 120.0, live_view_fps 58.9, errors []. Benchmark: read fps 120/240, clip fps 120/240, display 59-60 (paint 0 ms) and 38 (paint 25 ms, limited by the GUI as expected), exit 0. Workflows: all 5 YAML files parse. Each of the 3 build workflows has the repeat-20x, mutation and benchmark steps plus a bundled-app smoke test (build_dmg.sh --smoke-test for macOS, pwsh Start-Process for Windows). validate.yml calls all three. release.yml prepare refuses a commit with no successful validate.yml run (gh api head_sha&status=success; permissions include actions: read). NDI: poll_ndi replaces wait_for_sources. I checked the installed cyndilib 0.1.4 source: Finder.open() starts a FinderThread that calls _wait_for_sources with timeout_ms=1, so get_source_names() polling is valid and holds the GIL only briefly. The real-runtime probe_ndi(1.5) ran in 1.67 s and test_v10's no-freeze test exercises the real library. My own adversarial checks (25 source rates, including 23.976/25/50/100/144/165/239.76/300/1000, with 0/1/3 ms jitter; 10-minute runs; perf_counter_ns start near 1e15; 200 random-arrival fuzz runs; stall then burst; worst-case late-then-early pattern; concurrent LatestFrame put/take; 239.76 fps recording through _on_frame): the 60 fps cap held everywhere (at most 61 frames in any 1 s window, long-run rate <= 60.0), there was no drift, every frame was recorded (721 frames at 239.76 fps for 1 s pre-roll + 2 s post) and the LatestFrame mailbox stayed race-free. One behavioural weakness found (minor): sources slightly above 60 fps are shown well below 60.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "vto/video/capture.py DisplayThrottle", "issue": "Sources between about 60.5 and 75 fps are displayed well below 60 fps because the 'more than interval/2 late -> resync' rule fires often. Measured on simulated timestamps over 60 s: 61 fps -> 57.4/s, 70 fps -> 46.7/s (jitter 0) or 53/s (jitter 1-3 ms), 72/75 fps with 3 ms jitter -> 54-55/s, 60.5 fps with 3 ms jitter -> 57.4/s. Rates of 59.94 and below, and 90 fps and above, are fine (60.0). This does not break any stated requirement (the cap holds and recording is unaffected), but the live view looks uneven for 70/72 fps sources. Possible fix: resync only when more than 1 interval late, or snap the grid to the frame without resetting phase."},
+      {"endpoint": "vto/video/capture.py _on_frame/LatestFrame", "issue": "The mailbox holds the newest frame that passed the throttle, not the newest captured frame. When the GUI wakes late it can get a frame up to 1 display interval (about 16.7 ms) old: in my run frame 597 (value 84) was delivered while frame 600 (value 87) had already been captured. This is by design and matches the tests, but it is a nuance of 'display uses newest frame'. An alternative is to put every frame in the slot and only rate-limit the notify."},
+      {"endpoint": "DisplayThrottle tolerance", "issue": "The instantaneous gap between two shown frames can be as small as interval/4 (about 4.17 ms) with the adversarial 'half-interval late, then tolerance-early' arrival pattern. The long-run rate and the 1 s-window count stay at or below 60/61. Informational only."},
+      {"endpoint": ".github/workflows build-*.yml", "issue": "No timeout-minutes on the jobs or the smoke-test steps. main.py has a 30 s app.quit watchdog, but a native hang (for example in a frozen-app dependency) would run until GitHub's 6 h default. Suggest timeout-minutes on the smoke/self-test steps."},
+      {"endpoint": "tests/test_v9_qa.py:163", "issue": "window = shown[-1] - shown[0] raises IndexError or ZeroDivisionError if fewer than 2 frames are shown, instead of a clear assertion message. Cosmetic."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/test_reports/vto_v10_qa/adversarial_throttle.py"],
+  "action_items": [
+    "Optional: improve display pacing for 61-75 fps sources (DisplayThrottle resync threshold); add a test case for 70/72 fps",
+    "Optional: add timeout-minutes to the CI smoke/self-test steps",
+    "Optional: guard the shown/s diagnostic in test_v9_qa against fewer than 2 shown frames"
+  ],
+  "critical_code_review_comments": [
+    "DisplayThrottle is correct for the stated requirements: integer-ns grid, no cumulative drift (10-minute runs at 120/240/239.76/119.88/144 give exactly 60.0/s), stall resync with no catch-up burst, cap <= 61 per 1 s window under fuzzing.",
+    "Thread safety is OK. _throttle is touched only by the capture thread. LatestFrame is lock-protected. The put()-returns-was_empty and single queued signal pattern cannot lose the newest frame or build a backlog. _deliver_frame runs on the GUI thread (QThread object affinity plus QueuedConnection).",
+    "A recording never finishes if the source stops producing frames: _record_until is only checked in _on_frame, and stop() during a recording drops it silently. This was there before this change; consider a finish-on-stop path.",
+    "The NDI fix is valid against the cyndilib 0.1.4 source: the background FinderThread updates source_names, and get_source_names() takes only a Python Condition."
+  ],
+  "updated_files": ["/app/test_reports/vto_v10_qa/adversarial_throttle.py (new QA script, outside the discovered suite)"],
+  "success_rate": {"backend": "100% of requested checks pass; 5 minor observations", "frontend": "N/A (desktop app, no web UI)"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run from /app/vto-desktop with QT_QPA_PLATFORM=offscreen. Suite = 218 tests (1 root skip). Adversarial script: python3 /app/test_reports/vto_v10_qa/adversarial_throttle.py (its 'LOW:' prints show the 61-75 fps pacing weakness). The cyndilib NDI runtime is installed here, so probe_ndi really runs (~1.6 s). No production code was modified."
+}

@@ -19,6 +19,7 @@ concurrency:
 
 jobs:
   build:
+    timeout-minutes: 60
     runs-on: macos-15    # Apple Silicon (arm64) native runner
     defaults:
       run:
@@ -57,6 +58,7 @@ jobs:
 
       # Release gate for the high-FPS chain: deterministic tests, 20 runs in a row.
       - name: Repeat high-FPS and NDI tests 20 times
+        timeout-minutes: 15
         run: python tools/repeat_tests.py 20 tests.test_v9.TestDisplayThrottle tests.test_v9.TestLatestFrame tests.test_v9.TestCaptureLoopDeterministic tests.test_v9.TestHighFpsChain tests.test_v10
 
       - name: Mutation check (tests must catch known-bad display rules)
@@ -80,6 +82,7 @@ jobs:
         run: brew install create-dmg || true
 
       - name: Build .app, self-test it and create .dmg
+        timeout-minutes: 20
         run: |
           chmod +x build_dmg.sh
           PYTHON=python ./build_dmg.sh

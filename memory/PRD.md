@@ -156,3 +156,23 @@ app, **VTO — Video Take-Off**, to judge the take-off in long jump / triple jum
 - Dec 3: GitHub Actions blocked (free plan minutes / spending limit). User: raise spending limit + only build on release. Build workflows: removed push/pull_request triggers (workflow_dispatch + workflow_call only). 195 tests OK. Waiting for user: billing + Save to GitHub + release 0.3.3.
 - release 0.3.3 run 47230711751 FAILED macOS Intel: fps fix OK there, but live display throttle gave ~29/s (exact 1/60 threshold missed with 8.3ms frames). Fix: threshold 0.9/DISPLAY_FPS -> 60/s. Test lower bound 40. Needs Save to GitHub + release (0.3.3 still free).
 - release 0.3.3 run 47231964054: Intel+Windows PASS; Apple Silicon FAILED timing assert (39/s shown, CI sleep jitter). Fix: capture.due_for_display() + deterministic TestDisplayRule; threaded test lower bound only >20 shown. 199 tests OK. Needs Save to GitHub + release (0.3.3 still free).
+
+## 2026-12 — Release-blocker RCA (v0.3.3 Apple Silicon `test_all_frames_captured_display_throttled`)
+- Root cause 1 (production): display limiter reset its deadline to each shown frame's arrival
+  (`now - last >= 0.9/60`, wall clock `time.time()`): any late wake-up pushed later deadlines
+  back, so under jitter 120 fps sources were painted at ~48–53/s. Fixed with `DisplayThrottle`
+  (integer-ns fixed grid on `time.perf_counter_ns`, tolerance I/4, min distance I/2 after a stall).
+- Root cause 2 (test): real-thread test divided by a fixed 2.3 s that is not the measured
+  interval (thread start/source open/stop included) and asserted a runner-dependent rate.
+- Root cause 3 (production, found during RCA): `probe_ndi`/`NDISource.open` called cyndilib
+  `Finder.wait_for_sources()`, which holds the GIL in C → GUI + capture loop frozen 2.5 s at
+  startup and on every NDI refresh. Replaced by `poll_ndi()` (GIL-free sleeps).
+- Live view: `LatestFrame` mailbox (newest frame, ≤1 pending notification), no Qt signal queue.
+- Tests: deterministic `TestDisplayThrottle`, `TestCaptureLoopDeterministic` (real run() loop on
+  SimClock/SimCamera), `test_v10` (NDI no-freeze), mutation check `tools/check_throttle_mutants.py`,
+  repeat runner `tools/repeat_tests.py`, informational `benchmarks/bench_capture.py`,
+  packaged-app startup test `VTO --smoke-test startup.json`.
+- CI: build workflows run repeat x20 + mutants + benchmark + bundled-app smoke test; new
+  `validate.yml` (Pre-release validation); `release.yml` refuses commits without a green validation run.
+- Helper: `/app/memory/validate.sh` dispatches validation on VideoTakeOff (after Save to GitHub).
+- Status: local 219 tests OK, 20/20 repeats OK, mutants caught, smoke OK. GitHub validation NOT yet run.

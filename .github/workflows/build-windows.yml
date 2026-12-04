@@ -19,6 +19,7 @@ concurrency:
 
 jobs:
   build:
+    timeout-minutes: 60
     runs-on: windows-latest
     defaults:
       run:
@@ -50,6 +51,7 @@ jobs:
 
       # Release gate for the high-FPS chain: deterministic tests, 20 runs in a row.
       - name: Repeat high-FPS and NDI tests 20 times
+        timeout-minutes: 15
         run: python tools/repeat_tests.py 20 tests.test_v9.TestDisplayThrottle tests.test_v9.TestLatestFrame tests.test_v9.TestCaptureLoopDeterministic tests.test_v9.TestHighFpsChain tests.test_v10
 
       - name: Mutation check (tests must catch known-bad display rules)
@@ -73,12 +75,14 @@ jobs:
         run: python -m PyInstaller vto.spec --noconfirm
 
       - name: Self-test the bundled VTO.exe (all dependencies present?)
+        timeout-minutes: 5
         run: |
           $p = Start-Process -FilePath "dist\VTO\VTO.exe" -ArgumentList "--self-test", "selftest.json" -Wait -PassThru
           if (Test-Path selftest.json) { Get-Content selftest.json } else { Write-Error "No self-test report written" }
           if ($p.ExitCode -ne 0) { exit $p.ExitCode }
 
       - name: Startup test of the bundled VTO.exe (main window + 120 fps capture to file)
+        timeout-minutes: 5
         run: |
           $p = Start-Process -FilePath "dist\VTO\VTO.exe" -ArgumentList "--smoke-test", "startup.json" -Wait -PassThru
           if (Test-Path startup.json) { Get-Content startup.json } else { Write-Error "No startup report written" }

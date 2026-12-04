@@ -41,6 +41,17 @@ class NoGridAdvance(c.DisplayThrottle):        # grid without lateness handling:
         return True
 
 
+class ResyncHalfLate(c.DisplayThrottle):       # first grid fix: restart grid when > interval/2 late
+    def due(self, now):
+        if self._next is not None and now < self._next - self.tolerance:
+            return False
+        if self._next is None or now - self._next > self.interval // 2:
+            self._next = now + self.interval
+        else:
+            self._next += self.interval
+        return True
+
+
 TESTS = ["TestDisplayThrottle", "TestCaptureLoopDeterministic"]
 
 
@@ -61,7 +72,7 @@ def run(mutant):
 
 def main():
     survived = []
-    for m in (LegacyReset, LegacyExact, NoThrottle, NoGridAdvance):
+    for m in (LegacyReset, LegacyExact, NoThrottle, NoGridAdvance, ResyncHalfLate):
         caught = run(m)
         print(f"{m.__name__:14s} caught by {len(caught)} test(s): {caught}")
         if not caught:

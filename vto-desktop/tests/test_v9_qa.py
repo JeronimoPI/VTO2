@@ -160,6 +160,7 @@ class TestUserCase120fps(unittest.TestCase):
             raw = recorder.find_raw(saved["p"])
             self.assertIsNotNone(raw)
             raw_frames, raw_fps = recorder.load_clip_frames(raw)
+            self.assertGreaterEqual(len(shown), 2, "live view never painted")
             window = shown[-1] - shown[0]
             # informational only (real-time, runner dependent): shown frames / their own time span
             print(f"\n[user case] clip={os.path.basename(saved['p'])} frames={len(frames)} fps={fps:.2f} "

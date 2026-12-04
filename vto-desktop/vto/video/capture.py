@@ -2,8 +2,9 @@
 
 A QThread continuously pulls frames from the selected source, keeps the most recent
 `pre_seconds` in an in-memory ring buffer and appends every frame to a running recording.
-The live view is decoupled: at most DISPLAY_FPS frames are offered to the GUI through a
-one-frame mailbox, so a slow GUI can never queue frames or slow down capture.
+The live view is decoupled: the GUI is notified at most DISPLAY_FPS times per second and then
+takes the newest frame from a one-frame mailbox, so a slow GUI never queues frames or slows
+down capture.
 All timing uses one monotonic integer-nanosecond clock (injectable for tests).
 """
 from __future__ import annotations
@@ -25,45 +26,49 @@ NS = 1_000_000_000
 class DisplayThrottle:
     """Live-view limiter on a fixed time grid (integer ns, no float boundary errors).
 
-    Each shown frame moves the deadline by exactly one interval, so ordinary lateness does
-    not push later deadlines back (no cumulative drift) and the long-term rate cannot exceed
-    `max_fps`. Frames up to interval/4 early still count (capture jitter). A frame more than
-    half an interval late restarts the grid at that frame: no catch-up bursts after a stall.
+    Each shown frame moves the deadline one interval along the grid, so lateness does not
+    accumulate (no drift) and the long-term rate cannot exceed `max_fps`. Frames up to
+    interval/4 early still count (capture jitter). The deadline is never closer than half an
+    interval to the frame just shown: after a stall the buffered burst is not painted.
     """
 
     def __init__(self, max_fps: float = DISPLAY_FPS):
         self.interval = round(NS / max_fps)
         self.tolerance = self.interval // 4
-        self.max_late = self.interval // 2
         self._next: Optional[int] = None
 
     def due(self, now_ns: int) -> bool:
         if self._next is not None and now_ns < self._next - self.tolerance:
             return False
-        if self._next is None or now_ns - self._next > self.max_late:
-            self._next = now_ns + self.interval
-        else:
-            self._next += self.interval
+        grid = now_ns + self.interval if self._next is None else self._next + self.interval
+        self._next = max(grid, now_ns + self.interval // 2)
         return True
 
 
 class LatestFrame:
-    """One-slot hand-off to the GUI thread: a newer frame replaces the waiting one."""
+    """One-slot hand-off to the GUI thread: always holds the newest captured frame and at
+    most one pending notification, so a slow GUI never builds a queue of stale frames."""
 
     def __init__(self):
         self._lock = threading.Lock()
         self._frame = None
+        self._pending = False
 
-    def put(self, frame) -> bool:
-        """Store `frame`; True when the slot was empty (the GUI must be notified)."""
+    def put(self, frame) -> None:
         with self._lock:
-            was_empty = self._frame is None
             self._frame = frame
-            return was_empty
+
+    def request(self) -> bool:
+        """True when the GUI must be notified (no notification outstanding)."""
+        with self._lock:
+            if self._pending:
+                return False
+            self._pending = True
+            return True
 
     def take(self):
         with self._lock:
-            frame, self._frame = self._frame, None
+            frame, self._frame, self._pending = self._frame, None, False
             return frame
 
 
@@ -75,7 +80,7 @@ class CaptureThread(QThread):
     recording_failed = Signal(str)
     error = Signal(str)
     info = Signal(str)
-    _frame_waiting = Signal()           # internal: mailbox went from empty to full
+    _frame_waiting = Signal()           # internal: a live frame is due (at most one pending)
 
     def __init__(self, source_spec: dict, pre_seconds: float = 3.0,
                  post_seconds: float = 5.0, parent=None,
@@ -143,7 +148,8 @@ class CaptureThread(QThread):
                 self._record_frames.append((now, frame))
                 if now >= self._record_until:
                     self._finish_recording()
-        if self._throttle.due(now) and self._latest.put(frame):
+        self._latest.put(frame)
+        if self._throttle.due(now) and self._latest.request():
             self._frame_waiting.emit()
         if self._stats_start is None:
             self._stats_start = now

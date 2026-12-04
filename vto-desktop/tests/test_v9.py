@@ -189,6 +189,12 @@ class TestDisplayThrottle(unittest.TestCase):
             shown = throttle_picks(stamps)
             self.assertAlmostEqual(len(shown), min(fps, 60) * 10, delta=2, msg=fps)
 
+    def test_sources_just_above_60_still_near_60(self):
+        for fps in (60.5, 61, 65, 70, 72, 75, 90, 144):
+            for seed in range(3):
+                stamps = oversleep_stamps(fps, 30, 0.003 * seed / 2, seed)
+                self.assertGreater(rate(throttle_picks(stamps), stamps), 58.5, (fps, seed))
+
     def test_sources_up_to_60_show_every_frame(self):
         for fps in (24, 25, 30, 50, 59.94, 60):
             stamps = even_stamps(fps, 5)
@@ -258,14 +264,16 @@ class TestDisplayThrottle(unittest.TestCase):
 
 
 class TestLatestFrame(unittest.TestCase):
-    def test_slot_keeps_only_newest_and_signals_once(self):
+    def test_slot_keeps_only_newest_and_one_pending_notification(self):
         box = capture_mod.LatestFrame()
-        self.assertTrue(box.put("a"))
-        self.assertFalse(box.put("b"))
-        self.assertFalse(box.put("c"))
-        self.assertEqual(box.take(), "c")
+        box.put("a")
+        self.assertTrue(box.request())
+        box.put("b")
+        self.assertFalse(box.request())
+        box.put("c")
+        self.assertEqual(box.take(), "c")                       # newest, not the one requested for
         self.assertIsNone(box.take())
-        self.assertTrue(box.put("d"))
+        self.assertTrue(box.request())
 
 
 class TestCaptureLoopDeterministic(unittest.TestCase):
@@ -280,12 +288,12 @@ class TestCaptureLoopDeterministic(unittest.TestCase):
 
         clock, ref = SimClock(), [None]
         cam = SimCamera(stamps, clock, ref, fps=fps, gui_every=gui_every, hooks=hooks)
-        shown, stats, saved, put = [], [], {}, []
+        shown, stats, saved, due = [], [], {}, []
         done = threading.Event()
         th = capture_mod.CaptureThread({"type": "device"}, pre_seconds=pre, post_seconds=post, clock=clock)
         ref[0] = th
-        orig_put = th._latest.put
-        th._latest.put = lambda f: (put.append((clock.now, f)), orig_put(f))[1]
+        orig_due = th._throttle.due
+        th._throttle.due = lambda t: (orig_due(t) and (due.append(t) or True))
         th.frame_ready.connect(lambda f: (shown.append((clock.now, f)), on_shown and on_shown()),
                                Qt.DirectConnection)
         th.stats.connect(lambda r, w, h: stats.append(r), Qt.DirectConnection)
@@ -300,7 +308,7 @@ class TestCaptureLoopDeterministic(unittest.TestCase):
             th.run()                                  # synchronous: no real-time scheduling
             if hooks:
                 self.assertTrue(done.wait(10), "recording never finished")
-        return th, cam, shown, stats, saved, put
+        return th, cam, shown, stats, saved, due
 
     def test_all_frames_captured_display_throttled(self):
         """Former real-time test: 120 fps for 2.3 s. Exact counts, no wall-clock window."""
@@ -342,19 +350,19 @@ class TestCaptureLoopDeterministic(unittest.TestCase):
     def test_slow_gui_never_blocks_capture_and_gets_latest_frame(self):
         """GUI busy: it only gets a turn every 12 frames (100 ms at 120 fps)."""
         stamps = even_stamps(120, 3)
-        th, cam, shown, _, _, put = self._run(stamps, pre=5.0, gui_every=12)
+        th, cam, shown, _, _, due = self._run(stamps, pre=5.0, gui_every=12)
         self.assertEqual(len(th._buffer), len(stamps))          # no frame lost for recording
         self.assertEqual(len(shown), len(stamps) // 12)         # one paint per GUI turn, no backlog
-        for t, f in shown:                                      # each paint = newest due frame then
-            self.assertIs(f, [p for tp, p in put if tp <= t][-1])
+        for t, f in shown:                                      # each paint = newest captured frame
+            self.assertIs(f, cam.frames[stamps.index(t)])
         self.assertIsNone(th._latest.take())                    # nothing left queued
 
     def test_gui_frozen_whole_run_queues_one_frame(self):
         stamps = even_stamps(120, 2)
-        th, cam, shown, _, _, put = self._run(stamps, pre=5.0, gui_every=None)
-        self.assertEqual(len(put), 120)                         # throttle still decided at 60/s
+        th, cam, shown, _, _, due = self._run(stamps, pre=5.0, gui_every=None)
+        self.assertEqual(len(due), 120)                         # throttle still decided at 60/s
         self.assertEqual(len(shown), 1)                         # delivered once, on release()
-        self.assertIs(shown[0][1], put[-1][1])                     # and it is the newest one
+        self.assertIs(shown[0][1], cam.frames[-1])              # and it is the newest frame
 
 
 class TestHighFpsChain(unittest.TestCase):
