@@ -340,6 +340,24 @@ class TestCaptureLoopDeterministic(unittest.TestCase):
             self.assertAlmostEqual(len(saved["frames"]), n_expected, delta=1, msg=fps)
             self.assertAlmostEqual(saved["fps"], fps, delta=0.01, msg=fps)
 
+    def test_burst_after_stall_does_not_speed_up_device_clip(self):
+        """Release 0.3.4 CI (Intel Mac): capture thread starved, backlog read in a burst ->
+        measured 142 fps for a 120 fps device. A device cannot exceed its rate: clip = 120."""
+        burst = [NS + k * 100_000 for k in range(120)]          # 1 s backlog read in 12 ms
+        stamps = burst + [burst[-1] + round(k * NS / 120) for k in range(1, 360)]
+        k = 120 + 60                                            # 0.5 s later: pre-roll holds the burst
+        hooks = {k: lambda th: th.start_recording("x.mp4")}
+        _th, _cam, _s, _st, saved, _ = self._run(stamps, fps=120, pre=1.0, post=1.0, hooks=hooks)
+        self.assertAlmostEqual(len(saved["frames"]), 120 + 60 + 120, delta=1)  # none dropped
+        self.assertAlmostEqual(saved["fps"], 120.0, delta=0.01)
+
+    def test_device_delivering_less_keeps_measured_rate(self):
+        stamps = even_stamps(100, 6)                            # set to 120, card gives 100
+        k = next(i for i, t in enumerate(stamps) if t >= NS + 2 * NS)
+        hooks = {k: lambda th: th.start_recording("x.mp4")}
+        _th, _cam, _s, _st, saved, _ = self._run(stamps, fps=120, pre=1.0, post=2.0, hooks=hooks)
+        self.assertAlmostEqual(saved["fps"], 100.0, delta=0.1)
+
     def test_irregular_arrival_records_everything(self):
         stamps = oversleep_stamps(120, 4, 0.008, 3)
         th, cam, shown, _, _, _ = self._run(stamps, pre=10.0)

@@ -201,3 +201,8 @@ app, **VTO — Video Take-Off**, to judge the take-off in long jump / triple jum
 - Mirror (left<->right) checkbox in camera selection; applied in CaptureThread before pre-roll/recording/live.
 - tests/test_v11.py (real local NDI sender + receive). Suite 247 OK. testing_agent iteration_8 passed.
 - NOT yet on GitHub / not released: needs Save to GitHub -> validate -> release 0.3.4. Real Mac check pending.
+- 2026-12-04 Validation run 47445418105 (89d0612) green on 3 platforms. Release 0.3.4 run 47447250016 FAILED on
+  macOS Intel smoke test: clip 273 frames @ 142 fps (capture thread starved at start, backlog burst squeezed
+  timestamps). Fix: device sources clamp measured clip fps to negotiated rate (cannot exceed it); tests
+  test_burst_after_stall_does_not_speed_up_device_clip (197 fps without fix) + test_device_delivering_less_keeps_measured_rate.
+  Not yet saved/validated/released. v0.3.4 not published.
