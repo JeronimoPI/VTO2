@@ -1,0 +1,2669 @@
+	<div class="navbar page-event-timetable">
+		<div class="navbar-bg"></div>
+		<div class="navbar-inner navbar-fixed">
+			<div class="left">
+				<a href="#" class="back">
+					<i class="icon icon-back"></i>
+				</a>
+			</div>
+			<div class="title">
+				Tijdschema				<span class="subtitle">Open meeting met jeugd</span>
+			</div>
+			<div class="right">
+														<a class="link icon-only timetable-delen" onclick="tijdschemaDeel( this );"><i class="icon f7-icons">share</i></a>
+					<a class="link icon-only timetable-filter-open" onclick="tijdschemaOpenFilters( this );"><i class="icon fal fa-sliders-h"><span class="badge color-red timetable-filter-badge display-none">0</span></i></a>
+							</div>
+		</div>
+	</div>
+			<div class="page-content page-content-gray page-event-timetable timetable-pagina hide-toolbar-on-scroll" id="tijdschema-45558" data-render="3575753316665241" data-event_id="45558" data-ingelogd="0">
+		<div class="display-none timetable-data" data-blob="eyJldmVudElkIjo0NTU1OCwiZGVlbFVybCI6Imh0dHBzOi8vd3d3LmF0aGxldGljcy5hcHAvd2Vkc3RyaWpkL2Nocm9ub2xvb2cvNDU1NTgvIiwiZWVyc3RlRGFnIjoxNzk1ODIwNDAwLCJlaW5kZUxhYXRzdGVEYWciOjE3OTU5MDY4MDAsInRpamR6b25lIjoiRXVyb3BlL0JydXNzZWxzIiwicmlqZW4iOnsiMTYyNDUzMy0zMyI6eyJkIjoiMjAyNi0xMS0yOCIsIm8iOjEzLCJsIjoxLCJjIjpbMzIzXSwiZyI6WyJtIl0sInYiOlsyNzkxOCwyNzg1NCwyNzg0MiwyNzg0NiwyNzg4NywyNzg0OSwyNzg3NSwyNzkzMiwyNzkwMSwyNzkyNiwyNzkzNiwyNzg2OV0sIm4iOlsyMV0sInQiOltdLCJlIjpbXSwiZiI6W119LCIxNjI0NTQwLTIiOnsiZCI6IjIwMjYtMTEtMjgiLCJvIjoyNiwibCI6MCwiYyI6WzMzMl0sImciOlsidiJdLCJ2IjpbMjc4NTQsMTU5MjEsMjc4NzUsMjc4NjksMjc4NDYsMjc5MzIsMjc4NDIsMjc4NTksMjc5MjYsMjc5MzYsMjc4OTRdLCJuIjpbMjEsMTY1XSwidCI6W10sImUiOltdLCJmIjpbXX0sIjE2MjQ1NTAtMSI6eyJkIjoiMjAyNi0xMS0yOCIsIm8iOjI0LCJsIjowLCJjIjpbMzIwXSwiZyI6WyJ2Il0sInYiOlsyNzg2MywyNzg1NCwyNzg2OSwyNzg0NiwyNzkzMiwyNzg3NSwyNzkxMSwyNzg0MiwyNzg5NCwyNzkyNiwyNzg5MywyNzg4N10sIm4iOlsyMV0sInQiOltdLCJlIjpbXSwiZiI6W119LCIxNjI0NTQ1LTEzIjp7ImQiOiIyMDI2LTExLTI4IiwibyI6MjIsImwiOjAsImMiOlszMjNdLCJnIjpbIm0iXSwidiI6WzI3ODg3LDI3ODU0LDI3ODQyLDI3ODQ2LDI3ODQ5LDI3ODc1LDI3OTMyLDI3OTAxLDI3OTI2LDI3OTM2XSwibiI6WzIxXSwidCI6W10sImUiOltdLCJmIjpbXX0sIjE2MjQ1MzQtMzMiOnsiZCI6IjIwMjYtMTEtMjgiLCJvIjoxMywibCI6MSwiYyI6WzMyNl0sImciOlsidiJdLCJ2IjpbMjc4NzUsMjc4NTQsMjc4NDIsMjc4NjMsMjc5MzIsMjc4OTQsMjc4OTMsMjc5MjZdLCJuIjpbMjFdLCJ0IjpbXSwiZSI6W10sImYiOltdfSwiMTYyNDUzNS0zMyI6eyJkIjoiMjAyNi0xMS0yOCIsIm8iOjEzLCJsIjoxLCJjIjpbMzE3XSwiZyI6WyJtIl0sInYiOlsyNzg0MiwyNzg1NCwyNzkyNiwyNzkyN10sIm4iOlsyMV0sInQiOltdLCJlIjpbXSwiZiI6W119LCIxNjI0NTM2LTMzIjp7ImQiOiIyMDI2LTExLTI4IiwibyI6MTMsImwiOjEsImMiOlszMjBdLCJnIjpbInYiXSwidiI6WzI3ODYzLDI3ODQ2LDI3OTMyLDI3ODU0LDI3ODQyLDI3ODk0LDI3OTI2LDI3ODkzLDI3ODg3XSwibiI6WzIxXSwidCI6W10sImUiOltdLCJmIjpbXX0sIjE2MjQ1NDQtMiI6eyJkIjoiMjAyNi0xMS0yOCIsIm8iOjI2LCJsIjowLCJjIjpbMzM4XSwiZyI6WyJ2Il0sInYiOlsyNzg5NCwyNzkyMSwyNzg1OCwyNzg3NSwyNzkyN10sIm4iOlsyMV0sInQiOltdLCJlIjpbXSwiZiI6W119LCIxNjI0NTE4LTMiOnsiZCI6IjIwMjYtMTEtMjgiLCJvIjo0LCJsIjoxLCJjIjpbMzI2XSwiZyI6WyJ2Il0sInYiOlsyNzg3NSwyNzkyNiwyNzg1NCwyNzg0MiwyNzg3NiwyNzkzMiwyNzg2MywyNzg2OSwyNzg5NCwyOTg0MiwyNzg5MywyNzg1OCwyNzg4MywyNzkyN10sIm4iOlsyMV0sInQiOltdLCJlIjpbXSwiZiI6W119LCIxNjI0NTE3LTMiOnsiZCI6IjIwMjYtMTEtMjgiLCJvIjo0LCJsIjoxLCJjIjpbMzIzXSwiZyI6WyJtIl0sInYiOlsyNzkxOCwyNzg4NywyNzg1NCwyNzg3NSwyNzg0MiwyNzgzOCwyNzg0OSwyNzkzMiwyNzkwMSwyNzg2MywyNzkyNiwyNzkzNiwyNzg2OV0sIm4iOlsyMV0sInQiOltdLCJlIjpbXSwiZiI6W119LCIxNjI0NTQ5LTEiOnsiZCI6IjIwMjYtMTEtMjgiLCJvIjoyNCwibCI6MCwiYyI6WzMxN10sImciOlsibSJdLCJ2IjpbMjc4NDIsMjc4NTQsMjc4ODcsMjc4NzUsMjc4OTQsMjc5MDEsMjc5MjYsMjc5MjcsMjc5MzYsMjc4ODEsMjc4NjldLCJuIjpbMjEsMTY1XSwidCI6W10sImUiOltdLCJmIjpbXX0sIjE2MjQ1MjAtMyI6eyJkIjoiMjAyNi0xMS0yOCIsIm8iOjQsImwiOjEsImMiOlszMjBdLCJnIjpbInYiXSwidiI6WzI3ODYzLDI3ODU0LDI3ODY5LDI3OTMyLDI3ODc1LDI3OTExLDI3ODQyLDI3ODk0LDI3OTI2LDI3ODkzLDI3ODg3LDI3OTM2XSwibiI6WzIxXSwidCI6W10sImUiOltdLCJmIjpbXX0sIjE2MjQ1NDYtMTMiOnsiZCI6IjIwMjYtMTEtMjgiLCJvIjoyMiwibCI6MCwiYyI6WzMyNl0sImciOlsidiJdLCJ2IjpbMjc4NzUsMjc4NTQsMjc4NDIsMjc5MzIsMjc4NjksMjc4OTQsMjc5MjYsMjc4NThdLCJuIjpbMjFdLCJ0IjpbXSwiZSI6W10sImYiOltdfSwiMTYyNDU0Mi0yIjp7ImQiOiIyMDI2LTExLTI4IiwibyI6MjYsImwiOjAsImMiOlsyNiwzNDQsMjddLCJnIjpbInYiXSwidiI6WzI3ODY5LDI3ODYzLDI3ODg2LDI3OTI3LDI3ODg3XSwibiI6WzIxXSwidCI6W10sImUiOltdLCJmIjpbXX0sIjE2MjQ1MTktMyI6eyJkIjoiMjAyNi0xMS0yOCIsIm8iOjQsImwiOjEsImMiOlszMTddLCJnIjpbIm0iXSwidiI6WzI3ODQyLDI3ODU0LDI3ODc1LDI3ODk0LDI3OTAxLDI3ODg3LDI3OTI2LDI3OTI3LDI3OTM2LDI3ODgxLDI3ODY5XSwibiI6WzIxLDE2NV0sInQiOltdLCJlIjpbXSwiZiI6W119LCIxNjI0NTE0LTMiOnsiZCI6IjIwMjYtMTEtMjgiLCJvIjo0LCJsIjoxLCJjIjpbMzMyXSwiZyI6WyJ2Il0sInYiOlsyNzg3NSwyNzg1NCwxNTkyMSwyOTg0MiwyNzg1OSwyNzkyNiwyNzgxMywyNzg2MywyNzg1OCwyNzkzNiwyNzg5NF0sIm4iOlsyMSwxNjVdLCJ0IjpbXSwiZSI6W10sImYiOltdfSwiMTYyNDUyMi0zIjp7ImQiOiIyMDI2LTExLTI4IiwibyI6NCwibCI6MSwiYyI6WzMzOF0sImciOlsidiJdLCJ2IjpbMjc5MzYsMjc5MTEsMjc4NTgsMjc4NzUsMjc4OTRdLCJuIjpbMjFdLCJ0IjpbXSwiZSI6W10sImYiOltdfSwiMTYyNDUxMy0zIjp7ImQiOiIyMDI2LTExLTI4IiwibyI6NCwibCI6MSwiYyI6WzMyOV0sImciOlsibSJdLCJ2IjpbMTU5MjEsMjc4NzUsMjc4ODcsMjc5MzIsMjc4NDIsMjc5MjYsMjc5MjcsMjc4NjNdLCJuIjpbMTY1LDIxXSwidCI6W10sImUiOltdLCJmIjpbXX0sIjE2MjQ1NDMtMiI6eyJkIjoiMjAyNi0xMS0yOCIsIm8iOjI2LCJsIjowLCJjIjpbMzM1XSwiZyI6WyJtIl0sInYiOlsyNzkyMSwyNzkyNywyNzg1NSwyNzg3NSwyNzkyNl0sIm4iOlsyMV0sInQiOltdLCJlIjpbXSwiZiI6W119LCIxNjI0NTQ4LTEiOnsiZCI6IjIwMjYtMTEtMjgiLCJvIjoyNCwibCI6MCwiYyI6WzMzMl0sImciOlsidiJdLCJ2IjpbMjc4NzUsMjc4NTQsMjc4NTksMTU5MjEsMjc4NjksMjc4NDIsMjk4NDIsMjc5MjcsMjc4MTMsMjc4NTgsMjc5MzYsMjc4OTRdLCJuIjpbMjEsMTY1XSwidCI6W10sImUiOltdLCJmIjpbXX0sIjE2MjQ1MjEtMyI6eyJkIjoiMjAyNi0xMS0yOCIsIm8iOjQsImwiOjEsImMiOlszMzVdLCJnIjpbIm0iXSwidiI6WzI3ODc1LDI3ODQyLDI3ODYzLDI3ODg2LDI3ODk0LDI3OTI3XSwibiI6WzIxXSwidCI6W10sImUiOltdLCJmIjpbXX0sIjE2MjQ1MTYtMyI6eyJkIjoiMjAyNi0xMS0yOCIsIm8iOjQsImwiOjEsImMiOlsyNiwzNDRdLCJnIjpbInYiXSwidiI6WzI3ODc1LDI3ODYzXSwibiI6WzIxXSwidCI6W10sImUiOltdLCJmIjpbXX0sIjE2MjQ1MTUtMyI6eyJkIjoiMjAyNi0xMS0yOCIsIm8iOjQsImwiOjEsImMiOlsyMCwxOSwzNDFdLCJnIjpbIm0iXSwidiI6WzE1OTIxLDI3ODQyLDI3ODg2LDI3OTI3LDI3OTExLDI3ODU4LDI3ODY5LDI3OTM2LDI3ODc2LDI3ODU0LDI3OTI2XSwibiI6WzE2NSwyMV0sInQiOltdLCJlIjpbXSwiZiI6W119LCIxNjI0NTM5LTIiOnsiZCI6IjIwMjYtMTEtMjgiLCJvIjoyNiwibCI6MCwiYyI6WzMyOV0sImciOlsibSJdLCJ2IjpbMjc4ODcsMjc4NzUsMjc5MzIsMjc4NzEsMjc5MjYsMjc4NDIsMjc4NjNdLCJuIjpbMjFdLCJ0IjpbXSwiZSI6W10sImYiOltdfSwiMTYyNDUyNC05MyI6eyJkIjoiMjAyNi0xMS0yOCIsIm8iOjQsImwiOjEsImMiOlszMzJdLCJnIjpbInYiXSwidiI6WzI3ODc1LDE1OTIxLDI3OTI2LDI3ODU4XSwibiI6WzIxLDE2NV0sInQiOltdLCJlIjpbXSwiZiI6W119LCIxNjI0NTIzLTkzIjp7ImQiOiIyMDI2LTExLTI4IiwibyI6NCwibCI6MSwiYyI6WzMyOV0sImciOlsibSJdLCJ2IjpbMjc4ODcsMjc4NzUsMjc5MzIsMTU5MjEsMjc5MjZdLCJuIjpbMjEsMTY1XSwidCI6W10sImUiOltdLCJmIjpbXX0sIjE2MjQ1MjgtOTMiOnsiZCI6IjIwMjYtMTEtMjgiLCJvIjo0LCJsIjoxLCJjIjpbMzM4XSwiZyI6WyJ2Il0sInYiOlsyNzkzNiwyNzkxMSwyNzg3NSwyNzg5NF0sIm4iOlsyMV0sInQiOltdLCJlIjpbXSwiZiI6W119LCIxNjI0NTI3LTkzIjp7ImQiOiIyMDI2LTExLTI4IiwibyI6NCwibCI6MSwiYyI6WzMzNV0sImciOlsibSJdLCJ2IjpbMjc4NzUsMjc4NDIsMjc4NjNdLCJuIjpbMjFdLCJ0IjpbXSwiZSI6W10sImYiOltdfSwiMTYyNDUyNi05MyI6eyJkIjoiMjAyNi0xMS0yOCIsIm8iOjQsImwiOjEsImMiOlsyNiwzNDRdLCJnIjpbInYiXSwidiI6WzI3ODc1LDI3ODYzXSwibiI6WzIxXSwidCI6W10sImUiOltdLCJmIjpbXX0sIjE2MjQ1MjUtOTMiOnsiZCI6IjIwMjYtMTEtMjgiLCJvIjo0LCJsIjoxLCJjIjpbMjAsMTldLCJnIjpbIm0iXSwidiI6WzE1OTIxLDI3ODQyLDI3ODg2LDI3ODY5LDI3ODc2XSwibiI6WzE2NSwyMV0sInQiOltdLCJlIjpbXSwiZiI6W119LCIxNjI0NTMwLTMzIjp7ImQiOiIyMDI2LTExLTI4IiwibyI6MTMsImwiOjEsImMiOlszMzJdLCJnIjpbInYiXSwidiI6WzI3ODU5LDI3OTI3LDI3ODQyLDI3ODEzLDI3ODYzXSwibiI6WzIxXSwidCI6W10sImUiOltdLCJmIjpbXX0sIjE2MjQ1NDEtMiI6eyJkIjoiMjAyNi0xMS0yOCIsIm8iOjI2LCJsIjowLCJjIjpbMjAsMTksMzQxXSwiZyI6WyJtIl0sInYiOlsxNTkyMSwyNzkwOCwyNzkzMCwyNzg0MiwyNzg2OSwyNzkxMSwyNzg1OCwyNzg3NiwyNzg1NCwyNzkyNl0sIm4iOlsxNjUsMjFdLCJ0IjpbXSwiZSI6W10sImYiOltdfSwiMTYyNDU0Ny0xIjp7ImQiOiIyMDI2LTExLTI4IiwibyI6MjQsImwiOjAsImMiOlszMjldLCJnIjpbIm0iXSwidiI6WzI3ODg3LDI3ODc1LDI3OTMyLDE1OTIxLDI3OTI2LDI3ODQyLDI3ODYzXSwibiI6WzIxLDE2NV0sInQiOltdLCJlIjpbXSwiZiI6W119LCIxNjI0NTM4LTMzIjp7ImQiOiIyMDI2LTExLTI4IiwibyI6MTMsImwiOjEsImMiOlszMzhdLCJnIjpbInYiXSwidiI6WzI3ODU4LDI3ODEzXSwibiI6WzIxXSwidCI6W10sImUiOltdLCJmIjpbXX0sIjE2MjQ1MzItMzMiOnsiZCI6IjIwMjYtMTEtMjgiLCJvIjoxMywibCI6MSwiYyI6WzM0NF0sImciOlsidiJdLCJ2IjpbMjc4NjNdLCJuIjpbMjFdLCJ0IjpbXSwiZSI6W10sImYiOltdfSwiMTYyNDUyOS0zMyI6eyJkIjoiMjAyNi0xMS0yOCIsIm8iOjEzLCJsIjoxLCJjIjpbMzI5XSwiZyI6WyJtIl0sInYiOlsyNzkyNiwyNzg0MiwyNzkyN10sIm4iOlsyMV0sInQiOltdLCJlIjpbXSwiZiI6W119LCIxNjI0NTM3LTMzIjp7ImQiOiIyMDI2LTExLTI4IiwibyI6MTMsImwiOjEsImMiOlszMzVdLCJnIjpbIm0iXSwidiI6WzI3OTIxLDI3ODM5LDI3ODU1LDI3ODc1LDI3OTI2LDI3ODIwLDI3ODYzXSwibiI6WzIxXSwidCI6W10sImUiOltdLCJmIjpbXX0sIjE2MjQ1MzEtMzMiOnsiZCI6IjIwMjYtMTEtMjgiLCJvIjoxMywibCI6MSwiYyI6WzIwXSwiZyI6WyJtIl0sInYiOlsyNzkxMV0sIm4iOlsyMV0sInQiOltdLCJlIjpbXSwiZiI6W119fSwib25kZXJkZWxlbiI6W3siaWQiOjQsImxhYmVsIjoiNjBtIiwibG9vcCI6dHJ1ZX0seyJpZCI6MTMsImxhYmVsIjoiNjBtSCIsImxvb3AiOnRydWV9LHsiaWQiOjI2LCJsYWJlbCI6IktvZ2VsIiwibG9vcCI6ZmFsc2V9LHsiaWQiOjIyLCJsYWJlbCI6Ikhvb2ciLCJsb29wIjpmYWxzZX0seyJpZCI6MjQsImxhYmVsIjoiVmVyIiwibG9vcCI6ZmFsc2V9XSwidmVyZW5pZ2luZ2VuIjpbeyJpZCI6Mjc4NTQsIm5hYW0iOiJBQyBBbGtlbiJ9LHsiaWQiOjI3ODU1LCJuYWFtIjoiQUMgQnJlYWsifSx7ImlkIjoyNzg2MywibmFhbSI6IkFDIERlIERlbWVyIn0seyJpZCI6Mjc4OTQsIm5hYW0iOiJBQyBHRU5LIn0seyJpZCI6Mjc5MDEsIm5hYW0iOiJBQyBIdWxzaG91dCJ9LHsiaWQiOjI3ODU5LCJuYWFtIjoiQUMgS29ydGVuYmVyZyJ9LHsiaWQiOjI3ODY5LCJuYWFtIjoiQUMgTGFuYWtlbiJ9LHsiaWQiOjI3ODU4LCJuYWFtIjoiQUNITCJ9LHsiaWQiOjI3ODcxLCJuYWFtIjoiQVYgS29udGljaCBBYXJ0c2VsYWFyIn0seyJpZCI6Mjk4NDIsIm5hYW0iOiJBViBMeXJhLUxpZXJzZSJ9LHsiaWQiOjI3ODc1LCJuYWFtIjoiQVYgVG9la29tc3QifSx7ImlkIjoyNzg3NiwibmFhbSI6IkFWWksifSx7ImlkIjoyNzg4MSwibmFhbSI6IkJvbmhlaWRlbiBBQyJ9LHsiaWQiOjI3ODgzLCJuYWFtIjoiQnJlZSBBQyJ9LHsiaWQiOjI3ODEzLCJuYWFtIjoiQ1MgRHlsZSJ9LHsiaWQiOjI3ODg2LCJuYWFtIjoiRGFyaW5nIEF0bGV0aWVrIExvbW1lbCJ9LHsiaWQiOjI3ODg3LCJuYWFtIjoiRGFyaW5nIENsdWIgTGV1dmVuIEF0bGV0aWVrIn0seyJpZCI6Mjc4MjAsIm5hYW0iOiJGQyBIYW5udXQifSx7ImlkIjoyNzg5MywibmFhbSI6IkdlZWxzZSBBQyJ9LHsiaWQiOjI3OTA4LCJuYWFtIjoiTGViYmVla3NlIEFDIn0seyJpZCI6Mjc5MTEsIm5hYW0iOiJMb29pc2UgQVYifSx7ImlkIjoxNTkyMSwibmFhbSI6Ik5lZGVybGFuZCJ9LHsiaWQiOjI3OTE4LCJuYWFtIjoiT0xTRSBBQyJ9LHsiaWQiOjI3OTIxLCJuYWFtIjoiUkFNIn0seyJpZCI6Mjc5MjYsIm5hYW0iOiJSZWdpbyBPb3N0LUJyYWJhbnQgQXRsZXRpZWsifSx7ImlkIjoyNzgzOCwibmFhbSI6IlJGQyBMaWVnZSJ9LHsiaWQiOjI3ODM5LCJuYWFtIjoiUklXQSJ9LHsiaWQiOjI3OTI3LCJuYWFtIjoiU0FDTiJ9LHsiaWQiOjI3ODQyLCJuYWFtIjoiU2VyYWluZyBBdGhsZXRpc21lIn0seyJpZCI6Mjc5MzAsIm5hYW0iOiJTcGFydGEgVmlsdm9vcmRlIn0seyJpZCI6Mjc5MzIsIm5hYW0iOiJUQUNUIn0seyJpZCI6Mjc4NDYsIm5hYW0iOiJVbmlvbiBMb3JyYWluZSBBdGhsZXRpcXVlIEFybG9uIn0seyJpZCI6Mjc5MzYsIm5hYW0iOiJWQUJDTyBNT0wifSx7ImlkIjoyNzg0OSwibmFhbSI6IldhcmVtbWUgQUMgT3JleWUifV0sIm5hdGlvbmFsaXRlaXRlbiI6eyIyMSI6eyJuYWFtIjoiQmVsZ2nDqyIsImlzbzIiOiJiZSJ9LCIxNjUiOnsibmFhbSI6Ik5lZGVybGFuZCIsImlzbzIiOiJubCJ9fSwidGVhbXMiOnt9LCJhdGxldGVuIjp7fSwidmxhZ1VybCI6Imh0dHBzOi8vd3d3LmF0aGxldGljcy5hcHAvaW1nL2NvdW50cnktZmxhZ3MvcG5nMTAwcHgvIiwiem9la01pblRla2VucyI6MywidGVrc3RlbiI6eyJyZXN1bHRhYXQxIjoiMSByZXN1bHRhYXQiLCJyZXN1bHRhYXROIjoiI05VTSMgcmVzdWx0YXRlbiIsImdlZW5SZXN1bHRhYXQiOiJHZWVuIHpvZWtyZXN1bHRhdGVuIiwic3RhcnRsaWpzdDEiOiIxIHN0YXJ0bGlqc3QiLCJzdGFydGxpanN0TiI6IiNOVU0jIHN0YXJ0bGlqc3RlbiIsImdldm9sZ2QiOiJHZXZvbGdkIGRvb3Igam91IiwiZ2VlblRyZWZmZXJzIjoiR2VlbiBhdGxldGVuIGdldm9uZGVuIiwiZm91dCI6IkVyIGdpbmcgaWV0cyBmb3V0LCBlciBpcyBnZWVuIGludGVybmV0IHZlcmJpbmRpbmciLCJ2b2xnIjoiVm9sZyAjTkFBTSMiLCJ2b2xnZW5kIjoiSmUgdm9sZ3QgI05BQU0jIiwiZGVlbFRpdGVsIjoiVGlqZHNjaGVtYSBPcGVuIG1lZXRpbmcgbWV0IGpldWdkIiwiZGVlbFRla3N0IjoiQmVraWprIGhldCB0aWpkc2NoZW1hIHZhbiBPcGVuIG1lZXRpbmcgbWV0IGpldWdkIG9wIEF0bGV0aWVrLm51IiwiZGVlbExpbmsiOiJEZWVsIGRlemUgbGluayIsImFuZGVyZW4iOiIjTkFNRU4jIGVuICNOVU0jIGFuZGVyZW4iLCJnZWtvemVuIjoiI05VTSMgZ2Vrb3plbiJ9fQ=="></div>
+		<div class='display-none startlist-carrousel-bron' data-tijd='1796368517'>		<div class="display-none startlist-carrousel-data" data-blob="eyJyaWplbiI6eyIxNjI0NTMzLTMzIjp7ImQiOiIyMDI2LTExLTI4IiwibyI6MTMsImwiOjEsImMiOlszMjNdLCJnIjpbIm0iXSwidiI6WzI3OTE4LDI3ODU0LDI3ODQyLDI3ODQ2LDI3ODg3LDI3ODQ5LDI3ODc1LDI3OTMyLDI3OTAxLDI3OTI2LDI3OTM2LDI3ODY5XSwibiI6WzIxXSwidCI6W10sImUiOltdLCJmIjpbXX0sIjE2MjQ1NDAtMiI6eyJkIjoiMjAyNi0xMS0yOCIsIm8iOjI2LCJsIjowLCJjIjpbMzMyXSwiZyI6WyJ2Il0sInYiOlsyNzg1NCwxNTkyMSwyNzg3NSwyNzg2OSwyNzg0NiwyNzkzMiwyNzg0MiwyNzg1OSwyNzkyNiwyNzkzNiwyNzg5NF0sIm4iOlsyMSwxNjVdLCJ0IjpbXSwiZSI6W10sImYiOltdfSwiMTYyNDU1MC0xIjp7ImQiOiIyMDI2LTExLTI4IiwibyI6MjQsImwiOjAsImMiOlszMjBdLCJnIjpbInYiXSwidiI6WzI3ODYzLDI3ODU0LDI3ODY5LDI3ODQ2LDI3OTMyLDI3ODc1LDI3OTExLDI3ODQyLDI3ODk0LDI3OTI2LDI3ODkzLDI3ODg3XSwibiI6WzIxXSwidCI6W10sImUiOltdLCJmIjpbXX0sIjE2MjQ1NDUtMTMiOnsiZCI6IjIwMjYtMTEtMjgiLCJvIjoyMiwibCI6MCwiYyI6WzMyM10sImciOlsibSJdLCJ2IjpbMjc4ODcsMjc4NTQsMjc4NDIsMjc4NDYsMjc4NDksMjc4NzUsMjc5MzIsMjc5MDEsMjc5MjYsMjc5MzZdLCJuIjpbMjFdLCJ0IjpbXSwiZSI6W10sImYiOltdfSwiMTYyNDUzNC0zMyI6eyJkIjoiMjAyNi0xMS0yOCIsIm8iOjEzLCJsIjoxLCJjIjpbMzI2XSwiZyI6WyJ2Il0sInYiOlsyNzg3NSwyNzg1NCwyNzg0MiwyNzg2MywyNzkzMiwyNzg5NCwyNzg5MywyNzkyNl0sIm4iOlsyMV0sInQiOltdLCJlIjpbXSwiZiI6W119LCIxNjI0NTM1LTMzIjp7ImQiOiIyMDI2LTExLTI4IiwibyI6MTMsImwiOjEsImMiOlszMTddLCJnIjpbIm0iXSwidiI6WzI3ODQyLDI3ODU0LDI3OTI2LDI3OTI3XSwibiI6WzIxXSwidCI6W10sImUiOltdLCJmIjpbXX0sIjE2MjQ1MzYtMzMiOnsiZCI6IjIwMjYtMTEtMjgiLCJvIjoxMywibCI6MSwiYyI6WzMyMF0sImciOlsidiJdLCJ2IjpbMjc4NjMsMjc4NDYsMjc5MzIsMjc4NTQsMjc4NDIsMjc4OTQsMjc5MjYsMjc4OTMsMjc4ODddLCJuIjpbMjFdLCJ0IjpbXSwiZSI6W10sImYiOltdfSwiMTYyNDU0NC0yIjp7ImQiOiIyMDI2LTExLTI4IiwibyI6MjYsImwiOjAsImMiOlszMzhdLCJnIjpbInYiXSwidiI6WzI3ODk0LDI3OTIxLDI3ODU4LDI3ODc1LDI3OTI3XSwibiI6WzIxXSwidCI6W10sImUiOltdLCJmIjpbXX0sIjE2MjQ1MTgtMyI6eyJkIjoiMjAyNi0xMS0yOCIsIm8iOjQsImwiOjEsImMiOlszMjZdLCJnIjpbInYiXSwidiI6WzI3ODc1LDI3OTI2LDI3ODU0LDI3ODQyLDI3ODc2LDI3OTMyLDI3ODYzLDI3ODY5LDI3ODk0LDI5ODQyLDI3ODkzLDI3ODU4LDI3ODgzLDI3OTI3XSwibiI6WzIxXSwidCI6W10sImUiOltdLCJmIjpbXX0sIjE2MjQ1MTctMyI6eyJkIjoiMjAyNi0xMS0yOCIsIm8iOjQsImwiOjEsImMiOlszMjNdLCJnIjpbIm0iXSwidiI6WzI3OTE4LDI3ODg3LDI3ODU0LDI3ODc1LDI3ODQyLDI3ODM4LDI3ODQ5LDI3OTMyLDI3OTAxLDI3ODYzLDI3OTI2LDI3OTM2LDI3ODY5XSwibiI6WzIxXSwidCI6W10sImUiOltdLCJmIjpbXX0sIjE2MjQ1NDktMSI6eyJkIjoiMjAyNi0xMS0yOCIsIm8iOjI0LCJsIjowLCJjIjpbMzE3XSwiZyI6WyJtIl0sInYiOlsyNzg0MiwyNzg1NCwyNzg4NywyNzg3NSwyNzg5NCwyNzkwMSwyNzkyNiwyNzkyNywyNzkzNiwyNzg4MSwyNzg2OV0sIm4iOlsyMSwxNjVdLCJ0IjpbXSwiZSI6W10sImYiOltdfSwiMTYyNDUyMC0zIjp7ImQiOiIyMDI2LTExLTI4IiwibyI6NCwibCI6MSwiYyI6WzMyMF0sImciOlsidiJdLCJ2IjpbMjc4NjMsMjc4NTQsMjc4NjksMjc5MzIsMjc4NzUsMjc5MTEsMjc4NDIsMjc4OTQsMjc5MjYsMjc4OTMsMjc4ODcsMjc5MzZdLCJuIjpbMjFdLCJ0IjpbXSwiZSI6W10sImYiOltdfSwiMTYyNDU0Ni0xMyI6eyJkIjoiMjAyNi0xMS0yOCIsIm8iOjIyLCJsIjowLCJjIjpbMzI2XSwiZyI6WyJ2Il0sInYiOlsyNzg3NSwyNzg1NCwyNzg0MiwyNzkzMiwyNzg2OSwyNzg5NCwyNzkyNiwyNzg1OF0sIm4iOlsyMV0sInQiOltdLCJlIjpbXSwiZiI6W119LCIxNjI0NTQyLTIiOnsiZCI6IjIwMjYtMTEtMjgiLCJvIjoyNiwibCI6MCwiYyI6WzI2LDM0NCwyN10sImciOlsidiJdLCJ2IjpbMjc4NjksMjc4NjMsMjc4ODYsMjc5MjcsMjc4ODddLCJuIjpbMjFdLCJ0IjpbXSwiZSI6W10sImYiOltdfSwiMTYyNDUxOS0zIjp7ImQiOiIyMDI2LTExLTI4IiwibyI6NCwibCI6MSwiYyI6WzMxN10sImciOlsibSJdLCJ2IjpbMjc4NDIsMjc4NTQsMjc4NzUsMjc4OTQsMjc5MDEsMjc4ODcsMjc5MjYsMjc5MjcsMjc5MzYsMjc4ODEsMjc4NjldLCJuIjpbMjEsMTY1XSwidCI6W10sImUiOltdLCJmIjpbXX0sIjE2MjQ1MTQtMyI6eyJkIjoiMjAyNi0xMS0yOCIsIm8iOjQsImwiOjEsImMiOlszMzJdLCJnIjpbInYiXSwidiI6WzI3ODc1LDI3ODU0LDE1OTIxLDI5ODQyLDI3ODU5LDI3OTI2LDI3ODEzLDI3ODYzLDI3ODU4LDI3OTM2LDI3ODk0XSwibiI6WzIxLDE2NV0sInQiOltdLCJlIjpbXSwiZiI6W119LCIxNjI0NTIyLTMiOnsiZCI6IjIwMjYtMTEtMjgiLCJvIjo0LCJsIjoxLCJjIjpbMzM4XSwiZyI6WyJ2Il0sInYiOlsyNzkzNiwyNzkxMSwyNzg1OCwyNzg3NSwyNzg5NF0sIm4iOlsyMV0sInQiOltdLCJlIjpbXSwiZiI6W119LCIxNjI0NTEzLTMiOnsiZCI6IjIwMjYtMTEtMjgiLCJvIjo0LCJsIjoxLCJjIjpbMzI5XSwiZyI6WyJtIl0sInYiOlsxNTkyMSwyNzg3NSwyNzg4NywyNzkzMiwyNzg0MiwyNzkyNiwyNzkyNywyNzg2M10sIm4iOlsxNjUsMjFdLCJ0IjpbXSwiZSI6W10sImYiOltdfSwiMTYyNDU0My0yIjp7ImQiOiIyMDI2LTExLTI4IiwibyI6MjYsImwiOjAsImMiOlszMzVdLCJnIjpbIm0iXSwidiI6WzI3OTIxLDI3OTI3LDI3ODU1LDI3ODc1LDI3OTI2XSwibiI6WzIxXSwidCI6W10sImUiOltdLCJmIjpbXX0sIjE2MjQ1NDgtMSI6eyJkIjoiMjAyNi0xMS0yOCIsIm8iOjI0LCJsIjowLCJjIjpbMzMyXSwiZyI6WyJ2Il0sInYiOlsyNzg3NSwyNzg1NCwyNzg1OSwxNTkyMSwyNzg2OSwyNzg0MiwyOTg0MiwyNzkyNywyNzgxMywyNzg1OCwyNzkzNiwyNzg5NF0sIm4iOlsyMSwxNjVdLCJ0IjpbXSwiZSI6W10sImYiOltdfSwiMTYyNDUyMS0zIjp7ImQiOiIyMDI2LTExLTI4IiwibyI6NCwibCI6MSwiYyI6WzMzNV0sImciOlsibSJdLCJ2IjpbMjc4NzUsMjc4NDIsMjc4NjMsMjc4ODYsMjc4OTQsMjc5MjddLCJuIjpbMjFdLCJ0IjpbXSwiZSI6W10sImYiOltdfSwiMTYyNDUxNi0zIjp7ImQiOiIyMDI2LTExLTI4IiwibyI6NCwibCI6MSwiYyI6WzI2LDM0NF0sImciOlsidiJdLCJ2IjpbMjc4NzUsMjc4NjNdLCJuIjpbMjFdLCJ0IjpbXSwiZSI6W10sImYiOltdfSwiMTYyNDUxNS0zIjp7ImQiOiIyMDI2LTExLTI4IiwibyI6NCwibCI6MSwiYyI6WzIwLDE5LDM0MV0sImciOlsibSJdLCJ2IjpbMTU5MjEsMjc4NDIsMjc4ODYsMjc5MjcsMjc5MTEsMjc4NTgsMjc4NjksMjc5MzYsMjc4NzYsMjc4NTQsMjc5MjZdLCJuIjpbMTY1LDIxXSwidCI6W10sImUiOltdLCJmIjpbXX0sIjE2MjQ1MzktMiI6eyJkIjoiMjAyNi0xMS0yOCIsIm8iOjI2LCJsIjowLCJjIjpbMzI5XSwiZyI6WyJtIl0sInYiOlsyNzg4NywyNzg3NSwyNzkzMiwyNzg3MSwyNzkyNiwyNzg0MiwyNzg2M10sIm4iOlsyMV0sInQiOltdLCJlIjpbXSwiZiI6W119LCIxNjI0NTI0LTkzIjp7ImQiOiIyMDI2LTExLTI4IiwibyI6NCwibCI6MSwiYyI6WzMzMl0sImciOlsidiJdLCJ2IjpbMjc4NzUsMTU5MjEsMjc5MjYsMjc4NThdLCJuIjpbMjEsMTY1XSwidCI6W10sImUiOltdLCJmIjpbXX0sIjE2MjQ1MjMtOTMiOnsiZCI6IjIwMjYtMTEtMjgiLCJvIjo0LCJsIjoxLCJjIjpbMzI5XSwiZyI6WyJtIl0sInYiOlsyNzg4NywyNzg3NSwyNzkzMiwxNTkyMSwyNzkyNl0sIm4iOlsyMSwxNjVdLCJ0IjpbXSwiZSI6W10sImYiOltdfSwiMTYyNDUyOC05MyI6eyJkIjoiMjAyNi0xMS0yOCIsIm8iOjQsImwiOjEsImMiOlszMzhdLCJnIjpbInYiXSwidiI6WzI3OTM2LDI3OTExLDI3ODc1LDI3ODk0XSwibiI6WzIxXSwidCI6W10sImUiOltdLCJmIjpbXX0sIjE2MjQ1MjctOTMiOnsiZCI6IjIwMjYtMTEtMjgiLCJvIjo0LCJsIjoxLCJjIjpbMzM1XSwiZyI6WyJtIl0sInYiOlsyNzg3NSwyNzg0MiwyNzg2M10sIm4iOlsyMV0sInQiOltdLCJlIjpbXSwiZiI6W119LCIxNjI0NTI2LTkzIjp7ImQiOiIyMDI2LTExLTI4IiwibyI6NCwibCI6MSwiYyI6WzI2LDM0NF0sImciOlsidiJdLCJ2IjpbMjc4NzUsMjc4NjNdLCJuIjpbMjFdLCJ0IjpbXSwiZSI6W10sImYiOltdfSwiMTYyNDUyNS05MyI6eyJkIjoiMjAyNi0xMS0yOCIsIm8iOjQsImwiOjEsImMiOlsyMCwxOV0sImciOlsibSJdLCJ2IjpbMTU5MjEsMjc4NDIsMjc4ODYsMjc4NjksMjc4NzZdLCJuIjpbMTY1LDIxXSwidCI6W10sImUiOltdLCJmIjpbXX0sIjE2MjQ1MzAtMzMiOnsiZCI6IjIwMjYtMTEtMjgiLCJvIjoxMywibCI6MSwiYyI6WzMzMl0sImciOlsidiJdLCJ2IjpbMjc4NTksMjc5MjcsMjc4NDIsMjc4MTMsMjc4NjNdLCJuIjpbMjFdLCJ0IjpbXSwiZSI6W10sImYiOltdfSwiMTYyNDU0MS0yIjp7ImQiOiIyMDI2LTExLTI4IiwibyI6MjYsImwiOjAsImMiOlsyMCwxOSwzNDFdLCJnIjpbIm0iXSwidiI6WzE1OTIxLDI3OTA4LDI3OTMwLDI3ODQyLDI3ODY5LDI3OTExLDI3ODU4LDI3ODc2LDI3ODU0LDI3OTI2XSwibiI6WzE2NSwyMV0sInQiOltdLCJlIjpbXSwiZiI6W119LCIxNjI0NTQ3LTEiOnsiZCI6IjIwMjYtMTEtMjgiLCJvIjoyNCwibCI6MCwiYyI6WzMyOV0sImciOlsibSJdLCJ2IjpbMjc4ODcsMjc4NzUsMjc5MzIsMTU5MjEsMjc5MjYsMjc4NDIsMjc4NjNdLCJuIjpbMjEsMTY1XSwidCI6W10sImUiOltdLCJmIjpbXX0sIjE2MjQ1MzgtMzMiOnsiZCI6IjIwMjYtMTEtMjgiLCJvIjoxMywibCI6MSwiYyI6WzMzOF0sImciOlsidiJdLCJ2IjpbMjc4NTgsMjc4MTNdLCJuIjpbMjFdLCJ0IjpbXSwiZSI6W10sImYiOltdfSwiMTYyNDUzMi0zMyI6eyJkIjoiMjAyNi0xMS0yOCIsIm8iOjEzLCJsIjoxLCJjIjpbMzQ0XSwiZyI6WyJ2Il0sInYiOlsyNzg2M10sIm4iOlsyMV0sInQiOltdLCJlIjpbXSwiZiI6W119LCIxNjI0NTI5LTMzIjp7ImQiOiIyMDI2LTExLTI4IiwibyI6MTMsImwiOjEsImMiOlszMjldLCJnIjpbIm0iXSwidiI6WzI3OTI2LDI3ODQyLDI3OTI3XSwibiI6WzIxXSwidCI6W10sImUiOltdLCJmIjpbXX0sIjE2MjQ1MzctMzMiOnsiZCI6IjIwMjYtMTEtMjgiLCJvIjoxMywibCI6MSwiYyI6WzMzNV0sImciOlsibSJdLCJ2IjpbMjc5MjEsMjc4MzksMjc4NTUsMjc4NzUsMjc5MjYsMjc4MjAsMjc4NjNdLCJuIjpbMjFdLCJ0IjpbXSwiZSI6W10sImYiOltdfSwiMTYyNDUzMS0zMyI6eyJkIjoiMjAyNi0xMS0yOCIsIm8iOjEzLCJsIjoxLCJjIjpbMjBdLCJnIjpbIm0iXSwidiI6WzI3OTExXSwibiI6WzIxXSwidCI6W10sImUiOltdLCJmIjpbXX19LCJsYWJlbHMiOnsicGVyc29vbmxpamsiOnt9LCJzb29ydCI6eyIxIjoiTG9vcCIsIjAiOiJWZWxkIn0sImdlc2xhY2h0Ijp7Im0iOiJNYW4iLCJ2IjoiVnJvdXcifSwiY2F0ZWdvcmllIjp7IjMxNyI6IlBVUC1NIiwiMzIzIjoiTUlOLU0iLCIzMjkiOiJDQUQtTSIsIjMzNSI6IlNDSC1NIiwiMzQxIjoiSlVOLU0iLCIxOSI6IlNFTi1NIiwiMjAiOiJNQVMtTSIsIjMyMCI6IlBVUC1WIiwiMzI2IjoiTUlOLVYiLCIzMzIiOiJDQUQtViIsIjMzOCI6IlNDSC1WIiwiMzQ0IjoiSlVOLVYiLCIyNiI6IlNFTi1WIiwiMjciOiJNQVMtViJ9LCJvbmRlcmRlZWwiOnsiNCI6IjYwbSIsIjEzIjoiNjBtSCIsIjI2IjoiS29nZWwiLCIyMiI6Ikhvb2ciLCIyNCI6IlZlciJ9LCJ2ZXJlbmlnaW5nIjp7IjI3ODU0IjoiQUMgQWxrZW4iLCIyNzg1NSI6IkFDIEJyZWFrIiwiMjc4NjMiOiJBQyBEZSBEZW1lciIsIjI3ODk0IjoiQUMgR0VOSyIsIjI3OTAxIjoiQUMgSHVsc2hvdXQiLCIyNzg1OSI6IkFDIEtvcnRlbmJlcmciLCIyNzg2OSI6IkFDIExhbmFrZW4iLCIyNzg1OCI6IkFDSEwiLCIyNzg3MSI6IkFWIEtvbnRpY2ggQWFydHNlbGFhciIsIjI5ODQyIjoiQVYgTHlyYS1MaWVyc2UiLCIyNzg3NSI6IkFWIFRvZWtvbXN0IiwiMjc4NzYiOiJBVlpLIiwiMjc4ODEiOiJCb25oZWlkZW4gQUMiLCIyNzg4MyI6IkJyZWUgQUMiLCIyNzgxMyI6IkNTIER5bGUiLCIyNzg4NiI6IkRhcmluZyBBdGxldGllayBMb21tZWwiLCIyNzg4NyI6IkRhcmluZyBDbHViIExldXZlbiBBdGxldGllayIsIjI3ODIwIjoiRkMgSGFubnV0IiwiMjc4OTMiOiJHZWVsc2UgQUMiLCIyNzkwOCI6IkxlYmJlZWtzZSBBQyIsIjI3OTExIjoiTG9vaXNlIEFWIiwiMTU5MjEiOiJOZWRlcmxhbmQiLCIyNzkxOCI6Ik9MU0UgQUMiLCIyNzkyMSI6IlJBTSIsIjI3OTI2IjoiUmVnaW8gT29zdC1CcmFiYW50IEF0bGV0aWVrIiwiMjc4MzgiOiJSRkMgTGllZ2UiLCIyNzgzOSI6IlJJV0EiLCIyNzkyNyI6IlNBQ04iLCIyNzg0MiI6IlNlcmFpbmcgQXRobGV0aXNtZSIsIjI3OTMwIjoiU3BhcnRhIFZpbHZvb3JkZSIsIjI3OTMyIjoiVEFDVCIsIjI3ODQ2IjoiVW5pb24gTG9ycmFpbmUgQXRobGV0aXF1ZSBBcmxvbiIsIjI3OTM2IjoiVkFCQ08gTU9MIiwiMjc4NDkiOiJXYXJlbW1lIEFDIE9yZXllIn0sIm5hdGlvbmFsaXRlaXQiOnsiMjEiOiJCZWxnacOrIiwiMTY1IjoiTmVkZXJsYW5kIn0sInRlYW0iOnt9LCJkYWciOnt9fSwidGVrc3RlbiI6eyJhbGxlcyI6IkFsbGUgb25kZXJkZWxlbiIsIm1lZXIiOiIrI05VTSMifX0="></div>
+					<a href="#" class="startlist-kaart prevent-router" data-rij="1624533-33" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795866900" data-eind="1795866900"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624533&onderdeel_id=33">
+				<div class="startlist-kaart-titel">60mH</div>
+				<div class="startlist-kaart-sub">MIN-M</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624540-2" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795867200" data-eind="1795867200"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624540&onderdeel_id=2">
+				<div class="startlist-kaart-titel">Kogel</div>
+				<div class="startlist-kaart-sub">CAD-V</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624550-1" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795867200" data-eind="1795867200"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624550&onderdeel_id=1">
+				<div class="startlist-kaart-titel">Ver</div>
+				<div class="startlist-kaart-sub">PUP-V</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624545-13" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795867500" data-eind="1795867500"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624545&onderdeel_id=13">
+				<div class="startlist-kaart-titel">Hoog</div>
+				<div class="startlist-kaart-sub">MIN-M</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624534-33" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795868100" data-eind="1795868100"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624534&onderdeel_id=33">
+				<div class="startlist-kaart-titel">60mH</div>
+				<div class="startlist-kaart-sub">MIN-V</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624535-33" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795869000" data-eind="1795869000"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624535&onderdeel_id=33">
+				<div class="startlist-kaart-titel">60mH</div>
+				<div class="startlist-kaart-sub">PUP-M</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624536-33" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795869900" data-eind="1795869900"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624536&onderdeel_id=33">
+				<div class="startlist-kaart-titel">60mH</div>
+				<div class="startlist-kaart-sub">PUP-V</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624544-2" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795870200" data-eind="1795870200"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624544&onderdeel_id=2">
+				<div class="startlist-kaart-titel">Kogel</div>
+				<div class="startlist-kaart-sub">SCH-V</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624518-3" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795870800" data-eind="1795870800"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624518&onderdeel_id=3">
+				<div class="startlist-kaart-titel">60m</div>
+				<div class="startlist-kaart-sub">MIN-V</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624517-3" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795871700" data-eind="1795871700"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624517&onderdeel_id=3">
+				<div class="startlist-kaart-titel">60m</div>
+				<div class="startlist-kaart-sub">MIN-M</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624549-1" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795871700" data-eind="1795871700"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624549&onderdeel_id=1">
+				<div class="startlist-kaart-titel">Ver</div>
+				<div class="startlist-kaart-sub">PUP-M</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624520-3" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795872600" data-eind="1795872600"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624520&onderdeel_id=3">
+				<div class="startlist-kaart-titel">60m</div>
+				<div class="startlist-kaart-sub">PUP-V</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624546-13" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795872600" data-eind="1795872600"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624546&onderdeel_id=13">
+				<div class="startlist-kaart-titel">Hoog</div>
+				<div class="startlist-kaart-sub">MIN-V</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624542-2" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795872900" data-eind="1795872900"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624542&onderdeel_id=2">
+				<div class="startlist-kaart-titel">Kogel</div>
+				<div class="startlist-kaart-sub">JSM-V</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624519-3" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795874400" data-eind="1795874400"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624519&onderdeel_id=3">
+				<div class="startlist-kaart-titel">60m</div>
+				<div class="startlist-kaart-sub">PUP-M</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624514-3" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795875000" data-eind="1795875000"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624514&onderdeel_id=3">
+				<div class="startlist-kaart-titel">60m</div>
+				<div class="startlist-kaart-sub">CAD-V</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624522-3" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795875600" data-eind="1795875600"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624522&onderdeel_id=3">
+				<div class="startlist-kaart-titel">60m</div>
+				<div class="startlist-kaart-sub">SCH-V</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624513-3" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795876200" data-eind="1795876200"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624513&onderdeel_id=3">
+				<div class="startlist-kaart-titel">60m</div>
+				<div class="startlist-kaart-sub">CAD-M</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624543-2" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795876200" data-eind="1795876200"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624543&onderdeel_id=2">
+				<div class="startlist-kaart-titel">Kogel</div>
+				<div class="startlist-kaart-sub">SCH-M</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624548-1" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795876200" data-eind="1795876200"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624548&onderdeel_id=1">
+				<div class="startlist-kaart-titel">Ver</div>
+				<div class="startlist-kaart-sub">CAD-V</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624521-3" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795876800" data-eind="1795876800"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624521&onderdeel_id=3">
+				<div class="startlist-kaart-titel">60m</div>
+				<div class="startlist-kaart-sub">SCH-M</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624516-3" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795877400" data-eind="1795877400"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624516&onderdeel_id=3">
+				<div class="startlist-kaart-titel">60m</div>
+				<div class="startlist-kaart-sub">JSM-V</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624515-3" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795878000" data-eind="1795878000"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624515&onderdeel_id=3">
+				<div class="startlist-kaart-titel">60m</div>
+				<div class="startlist-kaart-sub">JSM-M</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624539-2" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795878600" data-eind="1795878600"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624539&onderdeel_id=2">
+				<div class="startlist-kaart-titel">Kogel</div>
+				<div class="startlist-kaart-sub">CAD-M</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624524-93" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795878900" data-eind="1795878900"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624524&onderdeel_id=93">
+				<div class="startlist-kaart-titel">60m Finale</div>
+				<div class="startlist-kaart-sub">CAD-V</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624523-93" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795879080" data-eind="1795879080"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624523&onderdeel_id=93">
+				<div class="startlist-kaart-titel">60m Finale</div>
+				<div class="startlist-kaart-sub">CAD-M</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624528-93" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795879260" data-eind="1795879260"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624528&onderdeel_id=93">
+				<div class="startlist-kaart-titel">60m Finale</div>
+				<div class="startlist-kaart-sub">SCH-V</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624527-93" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795879440" data-eind="1795879440"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624527&onderdeel_id=93">
+				<div class="startlist-kaart-titel">60m Finale</div>
+				<div class="startlist-kaart-sub">SCH-M</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624526-93" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795879740" data-eind="1795879740"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624526&onderdeel_id=93">
+				<div class="startlist-kaart-titel">60m Finale</div>
+				<div class="startlist-kaart-sub">JSM-V</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624525-93" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795880100" data-eind="1795880100"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624525&onderdeel_id=93">
+				<div class="startlist-kaart-titel">60m Finale</div>
+				<div class="startlist-kaart-sub">JSM-M</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624530-33" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795880400" data-eind="1795880400"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624530&onderdeel_id=33">
+				<div class="startlist-kaart-titel">60mH</div>
+				<div class="startlist-kaart-sub">CAD-V</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624541-2" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795881600" data-eind="1795881600"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624541&onderdeel_id=2">
+				<div class="startlist-kaart-titel">Kogel</div>
+				<div class="startlist-kaart-sub">JSM-M</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624547-1" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795880700" data-eind="1795880700"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624547&onderdeel_id=1">
+				<div class="startlist-kaart-titel">Ver</div>
+				<div class="startlist-kaart-sub">CAD-M</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624538-33" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795881000" data-eind="1795881000"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624538&onderdeel_id=33">
+				<div class="startlist-kaart-titel">60mH</div>
+				<div class="startlist-kaart-sub">SCH-V</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624532-33" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795881600" data-eind="1795881600"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624532&onderdeel_id=33">
+				<div class="startlist-kaart-titel">60mH</div>
+				<div class="startlist-kaart-sub">JSM-V</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624529-33" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795882200" data-eind="1795882200"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624529&onderdeel_id=33">
+				<div class="startlist-kaart-titel">60mH</div>
+				<div class="startlist-kaart-sub">CAD-M</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624537-33" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795882500" data-eind="1795882500"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624537&onderdeel_id=33">
+				<div class="startlist-kaart-titel">60mH</div>
+				<div class="startlist-kaart-sub">SCH-M</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+						<a href="#" class="startlist-kaart prevent-router" data-rij="1624531-33" data-gevolgd="0"
+			   data-live="0" data-klaar="1" data-begin="1795883100" data-eind="1795883100"
+			   data-url="/event&do=getstartlist&event_id=45558&startlijst_id=1624531&onderdeel_id=33">
+				<div class="startlist-kaart-titel">60mH</div>
+				<div class="startlist-kaart-sub">JSM-M</div>
+				<div class="startlist-kaart-status"><span class="startlist-kaart-statustekst">Uitslagen</span></div>
+			</a>
+			</div>		<div class="row">
+			<div class="medium-10 large-20"></div>
+			<div class="medium-80 large-60 col-100">
+					<div class="timetable-filters">
+				<div class="timetable-filterkop">
+			<span class="filterTxt">Verfijn je resultaten:</span>
+			<button class="button resetFiltersBtn color-gray timetable-chip-wis" onclick="tijdschemaWis( this );">Reset filters</button>
+		</div>
+				<div class="timetable-chiprij timetable-chiprij-persoonlijk">
+			<span class="timetable-chips-atleet"></span>
+					</div>
+					<div class="timetable-chiprij">
+									<a class="chip timetable-chip" data-groep="soort" data-waarde="1"><div class="chip-label">Loop</div></a>
+					<a class="chip timetable-chip" data-groep="soort" data-waarde="0"><div class="chip-label">Veld</div></a>
+					<span class="timetable-chip-scheiding">&bull;</span>
+										<a class="chip timetable-chip" data-groep="onderdeel" data-waarde="4" data-soort="1"><div class="chip-label">60m</div></a>
+										<a class="chip timetable-chip" data-groep="onderdeel" data-waarde="13" data-soort="1"><div class="chip-label">60mH</div></a>
+										<a class="chip timetable-chip" data-groep="onderdeel" data-waarde="26" data-soort="0"><div class="chip-label">Kogel</div></a>
+										<a class="chip timetable-chip" data-groep="onderdeel" data-waarde="22" data-soort="0"><div class="chip-label">Hoog</div></a>
+										<a class="chip timetable-chip" data-groep="onderdeel" data-waarde="24" data-soort="0"><div class="chip-label">Ver</div></a>
+								</div>
+						<div class="timetable-chiprij timetable-chiprij-categorie">
+									<a class="chip timetable-chip" data-groep="geslacht" data-waarde="m"><div class="chip-label">Man</div></a>
+					<a class="chip timetable-chip" data-groep="geslacht" data-waarde="v"><div class="chip-label">Vrouw</div></a>
+					<span class="timetable-chip-scheiding">&bull;</span>
+										<a class="chip timetable-chip" data-groep="categorie" data-waarde="317" data-geslacht="m"><div class="chip-label">PUP-M</div></a>
+										<a class="chip timetable-chip" data-groep="categorie" data-waarde="323" data-geslacht="m"><div class="chip-label">MIN-M</div></a>
+										<a class="chip timetable-chip" data-groep="categorie" data-waarde="329" data-geslacht="m"><div class="chip-label">CAD-M</div></a>
+										<a class="chip timetable-chip" data-groep="categorie" data-waarde="335" data-geslacht="m"><div class="chip-label">SCH-M</div></a>
+										<a class="chip timetable-chip" data-groep="categorie" data-waarde="341" data-geslacht="m"><div class="chip-label">JUN-M</div></a>
+										<a class="chip timetable-chip" data-groep="categorie" data-waarde="19" data-geslacht="m"><div class="chip-label">SEN-M</div></a>
+										<a class="chip timetable-chip" data-groep="categorie" data-waarde="20" data-geslacht="m"><div class="chip-label">MAS-M</div></a>
+										<a class="chip timetable-chip" data-groep="categorie" data-waarde="320" data-geslacht="v"><div class="chip-label">PUP-V</div></a>
+										<a class="chip timetable-chip" data-groep="categorie" data-waarde="326" data-geslacht="v"><div class="chip-label">MIN-V</div></a>
+										<a class="chip timetable-chip" data-groep="categorie" data-waarde="332" data-geslacht="v"><div class="chip-label">CAD-V</div></a>
+										<a class="chip timetable-chip" data-groep="categorie" data-waarde="338" data-geslacht="v"><div class="chip-label">SCH-V</div></a>
+										<a class="chip timetable-chip" data-groep="categorie" data-waarde="344" data-geslacht="v"><div class="chip-label">JUN-V</div></a>
+										<a class="chip timetable-chip" data-groep="categorie" data-waarde="26" data-geslacht="v"><div class="chip-label">SEN-V</div></a>
+										<a class="chip timetable-chip" data-groep="categorie" data-waarde="27" data-geslacht="v"><div class="chip-label">MAS-V</div></a>
+								</div>
+				</div>
+						<div class="block text-align-center timetable-leeg display-none">
+						<p>Geen startlijsten voor deze filters</p>
+						<a class="button button-outline color-red timetable-leeg-wis" onclick="tijdschemaWis( this );">Wis filters</a>
+					</div>
+										<div class="list no-margin-vertical list-timetable timetable-lijst-gevolgd"><ul></ul></div>
+					<div class="list no-margin-top list-timetable timetable-lijst-tijd">
+						<ul>
+							<li class="list-group-title timetable-kop-alles display-none">Alles</li>
+							<li class="timetable-rij " data-rij="1624533-33" data-begin="1795866900" data-eind="1795866900" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624533&onderdeel_id=33' } );">
+			12:55		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624533&onderdeel_id=33' } );">
+								<span class="timetable-onderdeel">60 meter horden</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>MIN-M						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624540-2" data-begin="1795867200" data-eind="1795867200" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624540&onderdeel_id=2' } );">
+			13:00		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624540&onderdeel_id=2' } );">
+								<span class="timetable-onderdeel">Kogelstoten</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>CAD-V						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624550-1" data-begin="1795867200" data-eind="1795867200" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624550&onderdeel_id=1' } );">
+			13:00		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624550&onderdeel_id=1' } );">
+								<span class="timetable-onderdeel">Verspringen</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>PUP-V						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624545-13" data-begin="1795867500" data-eind="1795867500" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624545&onderdeel_id=13' } );">
+			13:05		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624545&onderdeel_id=13' } );">
+								<span class="timetable-onderdeel">Hoogspringen</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>MIN-M						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624534-33" data-begin="1795868100" data-eind="1795868100" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624534&onderdeel_id=33' } );">
+			13:15		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624534&onderdeel_id=33' } );">
+								<span class="timetable-onderdeel">60 meter horden</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>MIN-V						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624535-33" data-begin="1795869000" data-eind="1795869000" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624535&onderdeel_id=33' } );">
+			13:30		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624535&onderdeel_id=33' } );">
+								<span class="timetable-onderdeel">60 meter horden</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>PUP-M						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624536-33" data-begin="1795869900" data-eind="1795869900" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624536&onderdeel_id=33' } );">
+			13:45		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624536&onderdeel_id=33' } );">
+								<span class="timetable-onderdeel">60 meter horden</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>PUP-V						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624544-2" data-begin="1795870200" data-eind="1795870200" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624544&onderdeel_id=2' } );">
+			13:50		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624544&onderdeel_id=2' } );">
+								<span class="timetable-onderdeel">Kogelstoten</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>SCH-V						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624518-3" data-begin="1795870800" data-eind="1795870800" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624518&onderdeel_id=3' } );">
+			14:00		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624518&onderdeel_id=3' } );">
+								<span class="timetable-onderdeel">60 meter</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>MIN-V						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624517-3" data-begin="1795871700" data-eind="1795871700" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624517&onderdeel_id=3' } );">
+			14:15		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624517&onderdeel_id=3' } );">
+								<span class="timetable-onderdeel">60 meter</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>MIN-M						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624549-1" data-begin="1795871700" data-eind="1795871700" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624549&onderdeel_id=1' } );">
+			14:15		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624549&onderdeel_id=1' } );">
+								<span class="timetable-onderdeel">Verspringen</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>PUP-M						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624520-3" data-begin="1795872600" data-eind="1795872600" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624520&onderdeel_id=3' } );">
+			14:30		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624520&onderdeel_id=3' } );">
+								<span class="timetable-onderdeel">60 meter</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>PUP-V						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624546-13" data-begin="1795872600" data-eind="1795872600" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624546&onderdeel_id=13' } );">
+			14:30		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624546&onderdeel_id=13' } );">
+								<span class="timetable-onderdeel">Hoogspringen</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>MIN-V						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624542-2" data-begin="1795872900" data-eind="1795872900" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624542&onderdeel_id=2' } );">
+			14:35		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624542&onderdeel_id=2' } );">
+								<span class="timetable-onderdeel">Kogelstoten</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>JSM-V						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624519-3" data-begin="1795874400" data-eind="1795874400" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624519&onderdeel_id=3' } );">
+			15:00		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624519&onderdeel_id=3' } );">
+								<span class="timetable-onderdeel">60 meter</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>PUP-M						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624514-3" data-begin="1795875000" data-eind="1795875000" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624514&onderdeel_id=3' } );">
+			15:10		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624514&onderdeel_id=3' } );">
+								<span class="timetable-onderdeel">60 meter</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>CAD-V						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624522-3" data-begin="1795875600" data-eind="1795875600" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624522&onderdeel_id=3' } );">
+			15:20		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624522&onderdeel_id=3' } );">
+								<span class="timetable-onderdeel">60 meter</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>SCH-V						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624513-3" data-begin="1795876200" data-eind="1795876200" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624513&onderdeel_id=3' } );">
+			15:30		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624513&onderdeel_id=3' } );">
+								<span class="timetable-onderdeel">60 meter</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>CAD-M						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624543-2" data-begin="1795876200" data-eind="1795876200" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624543&onderdeel_id=2' } );">
+			15:30		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624543&onderdeel_id=2' } );">
+								<span class="timetable-onderdeel">Kogelstoten</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>SCH-M						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624548-1" data-begin="1795876200" data-eind="1795876200" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624548&onderdeel_id=1' } );">
+			15:30		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624548&onderdeel_id=1' } );">
+								<span class="timetable-onderdeel">Verspringen</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>CAD-V						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624521-3" data-begin="1795876800" data-eind="1795876800" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624521&onderdeel_id=3' } );">
+			15:40		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624521&onderdeel_id=3' } );">
+								<span class="timetable-onderdeel">60 meter</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>SCH-M						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624516-3" data-begin="1795877400" data-eind="1795877400" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624516&onderdeel_id=3' } );">
+			15:50		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624516&onderdeel_id=3' } );">
+								<span class="timetable-onderdeel">60 meter</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>JSM-V						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624515-3" data-begin="1795878000" data-eind="1795878000" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624515&onderdeel_id=3' } );">
+			16:00		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624515&onderdeel_id=3' } );">
+								<span class="timetable-onderdeel">60 meter</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>JSM-M						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624539-2" data-begin="1795878600" data-eind="1795878600" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624539&onderdeel_id=2' } );">
+			16:10		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624539&onderdeel_id=2' } );">
+								<span class="timetable-onderdeel">Kogelstoten</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>CAD-M						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624524-93" data-begin="1795878900" data-eind="1795878900" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624524&onderdeel_id=93' } );">
+			16:15		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624524&onderdeel_id=93' } );">
+								<span class="timetable-onderdeel">60 meter finale</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>CAD-V						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624523-93" data-begin="1795879080" data-eind="1795879080" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624523&onderdeel_id=93' } );">
+			16:18		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624523&onderdeel_id=93' } );">
+								<span class="timetable-onderdeel">60 meter finale</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>CAD-M						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624528-93" data-begin="1795879260" data-eind="1795879260" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624528&onderdeel_id=93' } );">
+			16:21		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624528&onderdeel_id=93' } );">
+								<span class="timetable-onderdeel">60 meter finale</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>SCH-V						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624527-93" data-begin="1795879440" data-eind="1795879440" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624527&onderdeel_id=93' } );">
+			16:24		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624527&onderdeel_id=93' } );">
+								<span class="timetable-onderdeel">60 meter finale</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>SCH-M						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624526-93" data-begin="1795879740" data-eind="1795879740" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624526&onderdeel_id=93' } );">
+			16:29		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624526&onderdeel_id=93' } );">
+								<span class="timetable-onderdeel">60 meter finale</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>JSM-V						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624525-93" data-begin="1795880100" data-eind="1795880100" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624525&onderdeel_id=93' } );">
+			16:35		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624525&onderdeel_id=93' } );">
+								<span class="timetable-onderdeel">60 meter finale</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>JSM-M						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624530-33" data-begin="1795880400" data-eind="1795880400" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624530&onderdeel_id=33' } );">
+			16:40		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624530&onderdeel_id=33' } );">
+								<span class="timetable-onderdeel">60 meter horden</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>CAD-V						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624541-2" data-begin="1795881600" data-eind="1795881600" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624541&onderdeel_id=2' } );">
+			<span><span class='timetable-tijd-nieuw color-red'>17:00</span><s class='timetable-tijd-oud'>16:45</s></span>		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624541&onderdeel_id=2' } );">
+								<span class="timetable-onderdeel">Kogelstoten</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>JSM-M						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624547-1" data-begin="1795880700" data-eind="1795880700" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624547&onderdeel_id=1' } );">
+			16:45		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624547&onderdeel_id=1' } );">
+								<span class="timetable-onderdeel">Verspringen</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>CAD-M						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624538-33" data-begin="1795881000" data-eind="1795881000" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624538&onderdeel_id=33' } );">
+			16:50		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624538&onderdeel_id=33' } );">
+								<span class="timetable-onderdeel">60 meter horden</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>SCH-V						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624532-33" data-begin="1795881600" data-eind="1795881600" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624532&onderdeel_id=33' } );">
+			17:00		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624532&onderdeel_id=33' } );">
+								<span class="timetable-onderdeel">60 meter horden</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>JSM-V						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624529-33" data-begin="1795882200" data-eind="1795882200" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624529&onderdeel_id=33' } );">
+			17:10		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624529&onderdeel_id=33' } );">
+								<span class="timetable-onderdeel">60 meter horden</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>CAD-M						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624537-33" data-begin="1795882500" data-eind="1795882500" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624537&onderdeel_id=33' } );">
+			17:15		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624537&onderdeel_id=33' } );">
+								<span class="timetable-onderdeel">60 meter horden</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>SCH-M						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+<li class="timetable-rij " data-rij="1624531-33" data-begin="1795883100" data-eind="1795883100" data-klaar="1" data-gevolgd="0">
+	<a href="#" class="item-link item-content hide-link-arrow sheet-close">
+		<div class="item-media timetable-tijd" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624531&onderdeel_id=33' } );">
+			17:25		</div>
+		<div class="item-inner">
+			<div class="item-title" onclick="app.views.current.router.navigate( { url: '/event&do=getstartlist&event_id=45558&startlijst_id=1624531&onderdeel_id=33' } );">
+								<span class="timetable-onderdeel">60 meter horden</span>
+										<div class="subtitle">
+							<span class='float-right timetable-status timetable-uitslag color-green'>Uitslagen</span>JSM-M						</div>
+											<div class="timetable-atleten timetable-atleten-gekozen display-none"></div>
+								<div class="timetable-rij-groepen display-none"></div>
+								</div>
+					</div>
+	</a>
+</li>
+						</ul>
+					</div>
+					<div class="timetable-volg-atleet"></div>
+								</div>
+			<div class="medium-10 large-20"></div>
+		</div>
+	</div>
+		<div class="sheet-modal timetable-filtersheet page-event-timetable" data-swipe-to-close="true" data-backdrop="true">
+		<div class="sheet-modal-inner">
+			<div class="swipe-handler"></div>
+			<div class="page-content">
+				<div class="block-title block-title-medium margin-top text-align-center">Filters</div>
+
+								<div class="block-title">Atleet</div>
+				<div class="list no-hairlines-md no-margin-vertical">
+					<ul>
+						<li class="item-content item-input">
+							<div class="item-inner">
+								<div class="item-input-wrap">
+									<input type="search" class="timetable-zoek-input" placeholder="Zoek een atleet" autocomplete="off" />
+									<span class="input-clear-button"></span>
+								</div>
+							</div>
+						</li>
+					</ul>
+				</div>
+				<div class="list media-list no-margin-vertical timetable-zoek-resultaten"><ul></ul></div>
+								<div class="block timetable-chiprij timetable-chips-atleet display-none"></div>
+									<div class="list accordion-list no-margin-bottom timetable-filtersecties">
+					<ul>
+													<li class="accordion-item timetable-filtersectie" data-groep="onderdeel">
+								<a class="item-content item-link">
+									<div class="item-inner">
+										<div class="item-title">Onderdelen</div>
+										<div class="item-after timetable-filtersectie-keuze"></div>
+									</div>
+								</a>
+								<div class="accordion-item-content">
+																		<div class="list no-margin-vertical timetable-filteropties">
+										<ul>
+																							<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="onderdeel" value="4" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																60m															</div>
+																													</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="onderdeel" value="13" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																60mH															</div>
+																													</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="onderdeel" value="26" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																Kogel															</div>
+																													</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="onderdeel" value="22" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																Hoog															</div>
+																													</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="onderdeel" value="24" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																Ver															</div>
+																													</div>
+													</label>
+												</li>
+																						</ul>
+									</div>
+								</div>
+							</li>
+														<li class="accordion-item timetable-filtersectie" data-groep="categorie">
+								<a class="item-content item-link">
+									<div class="item-inner">
+										<div class="item-title">Categorie</div>
+										<div class="item-after timetable-filtersectie-keuze"></div>
+									</div>
+								</a>
+								<div class="accordion-item-content">
+																			<div class="list no-hairlines-md no-margin-vertical">
+											<ul>
+												<li class="item-content item-input">
+													<div class="item-inner">
+														<div class="item-input-wrap">
+															<input type="search" class="timetable-optie-zoek" placeholder="Zoeken" autocomplete="off" />
+															<span class="input-clear-button"></span>
+														</div>
+													</div>
+												</li>
+											</ul>
+										</div>
+																			<div class="list no-margin-vertical timetable-filteropties">
+										<ul>
+																							<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="categorie" value="317" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																PUP-M															</div>
+																													</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="categorie" value="323" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																MIN-M															</div>
+																													</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="categorie" value="329" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																CAD-M															</div>
+																													</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="categorie" value="335" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																SCH-M															</div>
+																													</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="categorie" value="341" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																JUN-M															</div>
+																													</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="categorie" value="19" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																SEN-M															</div>
+																													</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="categorie" value="20" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																MAS-M															</div>
+																													</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="categorie" value="320" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																PUP-V															</div>
+																													</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="categorie" value="326" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																MIN-V															</div>
+																													</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="categorie" value="332" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																CAD-V															</div>
+																													</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="categorie" value="338" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																SCH-V															</div>
+																													</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="categorie" value="344" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																JUN-V															</div>
+																													</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="categorie" value="26" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																SEN-V															</div>
+																													</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="categorie" value="27" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																MAS-V															</div>
+																													</div>
+													</label>
+												</li>
+																						</ul>
+									</div>
+								</div>
+							</li>
+														<li class="accordion-item timetable-filtersectie" data-groep="vereniging">
+								<a class="item-content item-link">
+									<div class="item-inner">
+										<div class="item-title">Verenigingen</div>
+										<div class="item-after timetable-filtersectie-keuze"></div>
+									</div>
+								</a>
+								<div class="accordion-item-content">
+																			<div class="list no-hairlines-md no-margin-vertical">
+											<ul>
+												<li class="item-content item-input">
+													<div class="item-inner">
+														<div class="item-input-wrap">
+															<input type="search" class="timetable-optie-zoek" placeholder="Zoeken" autocomplete="off" />
+															<span class="input-clear-button"></span>
+														</div>
+													</div>
+												</li>
+											</ul>
+										</div>
+																			<div class="list no-margin-vertical timetable-filteropties">
+										<ul>
+																							<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="27854" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																AC Alken															</div>
+															<div class="item-after">17</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="27855" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																AC Break															</div>
+															<div class="item-after">2</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="27863" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																AC De Demer															</div>
+															<div class="item-after">18</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="27894" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																AC GENK															</div>
+															<div class="item-after">15</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="27901" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																AC Hulshout															</div>
+															<div class="item-after">5</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="27859" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																AC Kortenberg															</div>
+															<div class="item-after">4</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="27869" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																AC Lanaken															</div>
+															<div class="item-after">14</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="27858" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																ACHL															</div>
+															<div class="item-after">10</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="27871" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																AV Kontich Aartselaar															</div>
+															<div class="item-after">1</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="29842" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																AV Lyra-Lierse															</div>
+															<div class="item-after">3</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="27875" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																AV Toekomst															</div>
+															<div class="item-after">27</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="27876" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																AVZK															</div>
+															<div class="item-after">4</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="27881" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																Bonheiden AC															</div>
+															<div class="item-after">2</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="27883" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																Bree AC															</div>
+															<div class="item-after">1</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="27813" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																CS Dyle															</div>
+															<div class="item-after">4</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="27886" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																Daring Atletiek Lommel															</div>
+															<div class="item-after">4</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="27887" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																Daring Club Leuven Atletiek															</div>
+															<div class="item-after">13</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="27820" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																FC Hannut															</div>
+															<div class="item-after">1</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="27893" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																Geelse AC															</div>
+															<div class="item-after">5</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="27908" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																Lebbeekse AC															</div>
+															<div class="item-after">1</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="27911" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																Looise AV															</div>
+															<div class="item-after">7</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="15921" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																Nederland															</div>
+															<div class="item-after">10</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="27918" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																OLSE AC															</div>
+															<div class="item-after">2</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="27921" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																RAM															</div>
+															<div class="item-after">3</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="27926" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																Regio Oost-Brabant Atletiek															</div>
+															<div class="item-after">24</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="27838" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																RFC Liege															</div>
+															<div class="item-after">1</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="27839" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																RIWA															</div>
+															<div class="item-after">1</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="27927" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																SACN															</div>
+															<div class="item-after">13</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="27842" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																Seraing Athletisme															</div>
+															<div class="item-after">24</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="27930" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																Sparta Vilvoorde															</div>
+															<div class="item-after">1</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="27932" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																TACT															</div>
+															<div class="item-after">14</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="27846" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																Union Lorraine Athletique Arlon															</div>
+															<div class="item-after">5</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="27936" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																VABCO MOL															</div>
+															<div class="item-after">12</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="vereniging" value="27849" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																																Waremme AC Oreye															</div>
+															<div class="item-after">3</div>														</div>
+													</label>
+												</li>
+																						</ul>
+									</div>
+								</div>
+							</li>
+														<li class="accordion-item timetable-filtersectie" data-groep="nationaliteit">
+								<a class="item-content item-link">
+									<div class="item-inner">
+										<div class="item-title">Nationaliteiten</div>
+										<div class="item-after timetable-filtersectie-keuze"></div>
+									</div>
+								</a>
+								<div class="accordion-item-content">
+																		<div class="list no-margin-vertical timetable-filteropties">
+										<ul>
+																							<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="nationaliteit" value="21" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																<img src="https://www.athletics.app/img/country-flags/png100px/be.png" class="flagicon" /> 																België															</div>
+															<div class="item-after">38</div>														</div>
+													</label>
+												</li>
+																								<li>
+													<label class="item-checkbox item-checkbox-icon-end item-content">
+														<input type="checkbox" class="timetable-filter-checkbox" data-groep="nationaliteit" value="165" />
+														<i class="icon icon-checkbox"></i>
+														<div class="item-inner">
+															<div class="item-title">
+																<img src="https://www.athletics.app/img/country-flags/png100px/nl.png" class="flagicon" /> 																Nederland															</div>
+															<div class="item-after">12</div>														</div>
+													</label>
+												</li>
+																						</ul>
+									</div>
+								</div>
+							</li>
+												</ul>
+				</div>
+
+								<div class="block no-margin centerButtonFixed">
+					<button class="button button-raised button-large button-fill sheet-close timetable-toon">Toon startlijsten</button>
+				</div>
+			</div>
+		</div>
+	</div>
+	<script>
+	var TIJDSCHEMA_GROEPEN = [ "persoonlijk", "vereniging", "soort", "onderdeel", "geslacht", "categorie", "dag", "atleet", "nationaliteit", "team" ];
+
+	function tijdschemaLeeg()
+	{
+		return { persoonlijk: [], vereniging: [], soort: [], onderdeel: [], geslacht: [], categorie: [], dag: [], atleet: [], nationaliteit: [], team: [] };
+	}
+
+	// De blob ( base64 van UTF-8-JSON, data-blob ) als object; {} als hij niet te lezen is
+	function tijdschemaDecodeerBlob( ruw )
+	{
+		try
+		{
+			return JSON.parse( decodeURIComponent( Array.prototype.map.call( atob( ruw ), function( teken ) {
+				return "%" + ( "00" + teken.charCodeAt( 0 ).toString( 16 ) ).slice( -2 );
+			} ).join( "" ) ) );
+		}
+		catch ( e )
+		{
+			return {};
+		}
+	}
+
+	// De opgeslagen filters ( myStore timetableFilters_<event_id> ) met alleen de waarden die nu te kiezen zijn
+	// ( magWaarde( groep, waarde ) ). Anders blijft bijvoorbeeld "Mijn atleten" van een ingelogde sessie als gast actief zonder
+	// chip om hem uit te zetten. Gekozen atleten blijven altijd staan, en één dag tegelijk ( een eerder opgeslagen filter kan er
+	// meer bevatten ).
+	function tijdschemaOpgeslagenFilters( event_id, magWaarde )
+	{
+		var filters = tijdschemaLeeg();
+		try
+		{
+			var opgeslagen = JSON.parse( myStore.get( "timetableFilters_" + event_id ) || "null" );
+			if ( opgeslagen )
+			{
+				TIJDSCHEMA_GROEPEN.forEach( function( groep ) {
+					if ( !Array.isArray( opgeslagen[ groep ] ) )
+						return;
+
+					filters[ groep ] = groep == "atleet" ? opgeslagen[ groep ] : opgeslagen[ groep ].filter( function( waarde ) {
+						return magWaarde( groep, String( waarde ) );
+					} );
+				} );
+				filters.dag = filters.dag.slice( 0, 1 );
+			}
+		}
+		catch ( e ) {}
+		return filters;
+	}
+
+	function tijdschemaAantalActief( filters )
+	{
+		var aantal = 0;
+		if ( filters.persoonlijk.length > 0 ) aantal++;
+		if ( filters.vereniging.length > 0 ) aantal++;
+		if ( filters.soort.length > 0 || filters.onderdeel.length > 0 ) aantal++;
+		if ( filters.geslacht.length > 0 || filters.categorie.length > 0 ) aantal++;
+		if ( filters.dag.length > 0 ) aantal++;
+		if ( filters.atleet.length > 0 ) aantal++;
+		if ( filters.nationaliteit.length > 0 ) aantal++;
+		if ( filters.team.length > 0 ) aantal++;
+		return aantal;
+	}
+
+	function tijdschemaOverlap( gekozen, waarden )
+	{
+		for ( var i = 0; i < waarden.length; i++ )
+		{
+			if ( gekozen.indexOf( String( waarden[ i ] ) ) >= 0 )
+				return true;
+		}
+		return false;
+	}
+
+	// Past de rij ( blob.rijen[ rijId ] ) bij de filters? volgt = de gebruiker volgt deze startlijst ( voor "Gevolgd" ).
+	function tijdschemaPastRij( blob, filters, rijId, volgt )
+	{
+		var rij = blob.rijen ? blob.rijen[ rijId ] : null;
+
+		if ( !rij )
+			return tijdschemaAantalActief( filters ) == 0;
+
+		if ( filters.persoonlijk.length > 0 )
+		{
+			var persoonlijk = false;
+			if ( filters.persoonlijk.indexOf( "eigen" ) >= 0 && rij.e.length > 0 )
+				persoonlijk = true;
+			if ( filters.persoonlijk.indexOf( "gevolgd" ) >= 0 && ( rij.f.length > 0 || volgt ) )
+				persoonlijk = true;
+			if ( !persoonlijk )
+				return false;
+		}
+
+		if ( filters.vereniging.length > 0 && !tijdschemaOverlap( filters.vereniging, rij.v ) ) return false;
+		if ( filters.soort.length > 0 && filters.soort.indexOf( String( rij.l ) ) < 0 ) return false;
+		if ( filters.onderdeel.length > 0 && filters.onderdeel.indexOf( String( rij.o ) ) < 0 ) return false;
+		if ( filters.geslacht.length > 0 && !tijdschemaOverlap( filters.geslacht, rij.g ) ) return false;
+		if ( filters.categorie.length > 0 && !tijdschemaOverlap( filters.categorie, rij.c ) ) return false;
+		if ( filters.dag.length > 0 && filters.dag.indexOf( rij.d ) < 0 ) return false;
+		if ( filters.nationaliteit.length > 0 && !tijdschemaOverlap( filters.nationaliteit, rij.n || [] ) ) return false;
+		if ( filters.team.length > 0 && !tijdschemaOverlap( filters.team, rij.t || [] ) ) return false;
+
+		if ( filters.atleet.length > 0 )
+		{
+			var vanAtleet = false;
+			filters.atleet.forEach( function( atleet ) {
+				if ( Array.isArray( atleet.rijen ) && atleet.rijen.indexOf( rijId ) >= 0 )
+					vanAtleet = true;
+			} );
+			if ( !vanAtleet )
+				return false;
+		}
+
+		return true;
+	}
+
+	// De tijdschema-carrousel onder de startlijst per wedstrijd ( HTML van startlijstSchermCarrouselGecachet() ): het tijdschema bewaart
+	// zijn verborgen bron, de terugval event&do=startlistcarousel ook. Alleen in het geheugen van de app-sessie ( groot, en de statussen
+	// verouderen ), hooguit TIJDSCHEMA_CARROUSEL_MAX_BRONNEN wedstrijden. Twee klokken, nooit door elkaar: server = het moment van de
+	// serverrender ( s ), om twee bronnen te vergelijken ( een tijdschema uit de paginacache is ouder dan de terugval van daarna );
+	// bewaard = Date.now() bij het bewaren, voor de leeftijd ( een telefoonklok die voorloopt maakt een bron dan niet te oud ).
+	// ingelogd = data-ingelogd: het GID ( 0 als gast ), zodat B na uitloggen van A op dezelfde telefoon niet de bron van A krijgt.
+	window.tijdschemaCarrouselBronnen = window.tijdschemaCarrouselBronnen || {};
+	var TIJDSCHEMA_CARROUSEL_MAX_BRONNEN = 3;
+
+	function tijdschemaCarrouselBewaar( event_id, html, ingelogd, server )
+	{
+		var bronnen = window.tijdschemaCarrouselBronnen;
+		var oud = bronnen[ String( event_id ) ];
+		if ( oud && oud.server >= server && oud.ingelogd == String( ingelogd ) )
+			return;	// Al een nieuwere ( een tijdschema uit de paginacache na de terugval ), of dezelfde: die wordt niet jonger
+		bronnen[ String( event_id ) ] = { html: String( html ), ingelogd: String( ingelogd ), server: server, bewaard: Date.now() };
+
+		// Alleen de laatst bewaarde wedstrijden ( event_id's zijn getallen: Object.keys staat dan op volgorde van het getal, dus op bewaard )
+		var sleutels = Object.keys( bronnen ).sort( function( a, b ) { return bronnen[ a ].bewaard - bronnen[ b ].bewaard; } );
+		for ( var i = 0; i < sleutels.length - TIJDSCHEMA_CARROUSEL_MAX_BRONNEN; i++ )
+			delete bronnen[ sleutels[ i ] ];
+	}
+
+	// De bewaarde bron van dezelfde gebruiker ( of gast ) en niet ouder dan maxLeeftijd ( ms ); anders null ( en weg )
+	function tijdschemaCarrouselBron( event_id, ingelogd, maxLeeftijd )
+	{
+		var bron = window.tijdschemaCarrouselBronnen[ String( event_id ) ];
+		if ( !bron )
+			return null;
+		if ( bron.ingelogd != String( ingelogd ) || !( Date.now() - bron.bewaard <= maxLeeftijd ) )	// Zonder bewaard ( een oudere versie van dit script ): weg
+		{
+			delete window.tijdschemaCarrouselBronnen[ String( event_id ) ];
+			return null;
+		}
+		return bron.html;
+	}
+</script>
+<script>
+	function tijdschemaPagina( el )
+	{
+		var obj = jQuery( el );
+		var sheet = obj.closest( ".timetable-filtersheet" );
+		if ( sheet.length > 0 )
+			return jQuery( sheet.data( "tijdschemaPagina" ) );
+
+		var pagina = obj.closest( ".timetable-pagina" );
+		if ( pagina.length > 0 )
+			return pagina;
+
+		return obj.closest( ".page" ).find( ".timetable-pagina" ).first();
+	}
+
+	function tijdschemaSheet( pagina )
+	{
+		return jQuery( pagina.data( "tijdschemaSheet" ) );
+	}
+
+	function tijdschemaBlob( pagina )
+	{
+		var ruw = pagina.find( ".timetable-data" ).attr( "data-blob" ) || "";
+		if ( pagina.data( "tijdschemaBlobRuw" ) !== ruw )
+		{
+			pagina.data( "tijdschemaBlobRuw", ruw );
+			pagina.data( "tijdschemaBlob", tijdschemaDecodeerBlob( ruw ) );
+		}
+		return pagina.data( "tijdschemaBlob" ) || {};
+	}
+
+	function tijdschemaFilters( pagina )
+	{
+		var filters = pagina.data( "tijdschemaFilters" );
+		if ( !filters )
+		{
+			// Te kiezen = er staat een chip of een optie in het filtermenu voor
+			var bereik = pagina.closest( ".page" ).add( tijdschemaSheet( pagina ) );
+			filters = tijdschemaOpgeslagenFilters( pagina.attr( "data-event_id" ), function( groep, waarde ) {
+				return bereik.find( ".timetable-chip[data-groep='" + groep + "'][data-waarde='" + waarde + "'], input.timetable-filter-checkbox[data-groep='" + groep + "'][value='" + waarde + "']" ).length > 0;
+			} );
+
+			pagina.data( "tijdschemaFilters", filters );
+		}
+		return filters;
+	}
+
+	// Volgt de gebruiker deze rij? Een rij met knoppen leest de knop ( die zet registerFollow/unFollow direct om ), een rij
+	// zonder knoppen ( na de uitslag ) houdt de stand van het renderen.
+	function tijdschemaVolgt( li )
+	{
+		var knop = li.find( ".isFollowing" );
+		if ( knop.length > 0 )
+			return knop.first().css( "display" ) != "none";
+		return li.attr( "data-gevolgd" ) == "1";
+	}
+
+	// tijdschemaVolgt() leest een stijl ( duur per rij ): alleen nodig als het filter "Gevolgd" aan staat
+	function tijdschemaPast( blob, filters, li )
+	{
+		return tijdschemaPastRij( blob, filters, li.attr( "data-rij" ), filters.persoonlijk.indexOf( "gevolgd" ) >= 0 && tijdschemaVolgt( li ) );
+	}
+
+	function tijdschemaAvatar( atleet )
+	{
+		var avatar = jQuery( "<span class='avatar-initials'></span>" ).addClass( atleet.geslacht == "m" ? "avatar-man" : "avatar-woman" );
+		if ( atleet.avatar )
+			avatar.css( "background-image", "url('" + atleet.avatar + "')" );
+		else
+			avatar.append( "<i class='fas fa-user icon-ios-fill'></i>" );
+		return avatar;
+	}
+
+	function tijdschemaTekst( pagina, sleutel, getal )
+	{
+		var teksten = tijdschemaBlob( pagina ).teksten || {};
+		return String( teksten[ sleutel ] || "" ).split( "#NUM#" ).join( String( getal ) );
+	}
+
+	function tijdschemaBewaar( pagina )
+	{
+		try
+		{
+			myStore.set( "timetableFilters_" + pagina.attr( "data-event_id" ), JSON.stringify( tijdschemaFilters( pagina ) ) );
+		}
+		catch ( e ) {}
+	}
+
+	// Alles opnieuw tonen vanuit de filterstatus: chips, badge, selects, rijen, kopjes, de Gevolgd-sectie en de teller
+	function tijdschemaToepassen( pagina )
+	{
+		if ( pagina.length <= 0 )
+			return;
+
+		var blob 	= tijdschemaBlob( pagina );
+		var filters = tijdschemaFilters( pagina );
+		var pagEl 	= pagina.closest( ".page" );
+		var sheet 	= tijdschemaSheet( pagina );
+		var bereik 	= pagEl.add( sheet );
+		var opAtleet = filters.atleet.length > 0;
+
+		// Filteren op atleet gaat boven categorie en geslacht: die staan dan uit en hun chips zijn weg ( maintainer, nov 2026 )
+		if ( opAtleet )
+		{
+			filters.categorie = [];
+			filters.geslacht = [];
+		}
+
+		// Context: Loop/Veld beperkt de onderdeelchips, Man/Vrouw de categoriechips. Wat daardoor wegvalt, gaat ook uit.
+		var soortVan = {};
+		var geslachtVan = {};
+		pagEl.find( ".timetable-chip[data-groep='onderdeel']" ).each( function() { soortVan[ jQuery( this ).attr( "data-waarde" ) ] = jQuery( this ).attr( "data-soort" ); } );
+		pagEl.find( ".timetable-chip[data-groep='categorie']" ).each( function() { geslachtVan[ jQuery( this ).attr( "data-waarde" ) ] = jQuery( this ).attr( "data-geslacht" ); } );
+		if ( filters.soort.length > 0 )
+			filters.onderdeel = filters.onderdeel.filter( function( id ) { return !soortVan[ id ] || filters.soort.indexOf( soortVan[ id ] ) >= 0; } );
+		if ( filters.geslacht.length > 0 )
+			filters.categorie = filters.categorie.filter( function( id ) { return !geslachtVan[ id ] || filters.geslacht.indexOf( geslachtVan[ id ] ) >= 0; } );
+
+		bereik.find( ".timetable-chip" ).each( function() {
+			var chip 	= jQuery( this );
+			var groep 	= chip.attr( "data-groep" );
+			var waarde 	= String( chip.attr( "data-waarde" ) );
+			var verborgen = ( groep == "onderdeel" && filters.soort.length > 0 && filters.soort.indexOf( chip.attr( "data-soort" ) ) < 0 )
+				|| ( groep == "categorie" && filters.geslacht.length > 0 && filters.geslacht.indexOf( chip.attr( "data-geslacht" ) ) < 0 );
+
+			chip.toggleClass( "color-green", ( filters[ groep ] || [] ).indexOf( waarde ) >= 0 );
+			chip.toggleClass( "display-none", verborgen );
+		} );
+
+		// Gekozen atleten als chip: vooraan rij 1 boven het schema en onder het zoekveld in het filtermenu
+		bereik.find( ".timetable-chips-atleet" ).each( function() {
+			var atleetHouder = jQuery( this ).empty().toggleClass( "display-none", !opAtleet );
+			filters.atleet.forEach( function( atleet ) {
+				var chip = jQuery( "<div class='chip color-green timetable-chip-atleet'></div>" ).attr( "data-deelnemer", atleet.id );
+				chip.append( jQuery( "<div class='chip-media'></div>" ).append( tijdschemaAvatar( atleet ) ) );
+				chip.append( jQuery( "<div class='chip-label'></div>" ).text( atleet.naam ) );
+				chip.append( "<a class='chip-delete'></a>" );
+				atleetHouder.append( chip );
+			} );
+		} );
+
+		var actief = tijdschemaAantalActief( filters );
+		pagEl.find( ".timetable-filter-badge" ).text( actief ).toggleClass( "display-none", actief == 0 );
+
+		// Een chiprij zonder zichtbare chips ( gast zonder persoonlijke chips ) neemt geen ruimte in; de rij met Man/Vrouw en
+		// de categorieën ( en de Categorie-keuze in het filtermenu ) is weg zolang er op atleet gefilterd wordt
+		pagEl.find( ".timetable-filters .timetable-chiprij" ).each( function() {
+			var rij = jQuery( this );
+			rij.toggleClass( "display-none", rij.find( ".chip:not(.display-none)" ).length == 0 || ( opAtleet && rij.hasClass( "timetable-chiprij-categorie" ) ) );
+		} );
+		sheet.find( ".timetable-filtersectie[data-groep='categorie']" ).toggleClass( "display-none", opAtleet );
+
+		// De uitklapbare secties in het filtermenu volgen dezelfde status: vinkjes, en rechts in de kop wat er gekozen is
+		// ( de namen, of bij meer dan twee het aantal )
+		sheet.find( ".timetable-filtersectie" ).each( function() {
+			var sectie = jQuery( this );
+			var gekozen = filters[ sectie.attr( "data-groep" ) ] || [];
+			var labels = [];
+			sectie.find( "input.timetable-filter-checkbox" ).each( function() {
+				this.checked = gekozen.indexOf( String( this.value ) ) >= 0;
+				if ( this.checked )
+					labels.push( jQuery.trim( jQuery( this ).closest( "label" ).find( ".item-title" ).text() ) );
+			} );
+			sectie.find( ".timetable-filtersectie-keuze" ).text( labels.length > 2 ? tijdschemaTekst( pagina, "gekozen", labels.length ) : labels.join( ", " ) );
+		} );
+
+		// De Gevolgd-sectie: een kopie van elke gevolgde rij, in de eigen ( door de server leeg gelaten ) lijst boven "Alles"
+		var lijst = pagina.find( ".timetable-lijst-tijd > ul" );
+		var gevolgdLijst = pagina.find( ".timetable-lijst-gevolgd > ul" ).empty();
+		var origineel = lijst.children( ".timetable-rij" );
+		origineel.each( function() {
+			var li = jQuery( this );
+			if ( !tijdschemaVolgt( li ) )
+				return;
+
+			var kopie = li.clone().addClass( "timetable-kopie" ).removeClass( "timetable-nu-voor timetable-nu-na" ).removeAttr( "data-nu" );
+			kopie.find( ".lazy" ).each( function() {
+				var achtergrond = jQuery( this ).attr( "data-background" );
+				if ( achtergrond )
+					jQuery( this ).css( "background-image", "url('" + achtergrond + "')" );
+			} );
+			gevolgdLijst.append( kopie );
+		} );
+
+		// Rijen tonen of verbergen ( Tijd en de kopieën ). Per groep toont altijd alles en reageert niet op de filters
+		// ( maintainer, nov 2026 ); daar staan de filters ook niet ( tijdschemaTab() ).
+		pagina.find( ".timetable-lijst-tijd li.timetable-rij, .timetable-lijst-gevolgd li.timetable-rij" ).each( function() {
+			var li = jQuery( this );
+			li.toggleClass( "display-none", !tijdschemaPast( blob, filters, li ) );
+		} );
+
+		tijdschemaRijInfo( pagina );
+
+		var aantalZichtbaar = origineel.filter( ":not(.display-none)" ).length;
+		var gevolgdZichtbaar = gevolgdLijst.children( ".timetable-rij:not(.display-none)" ).length;
+		if ( gevolgdZichtbaar > 0 )
+			gevolgdLijst.prepend( jQuery( "<li class='list-group-title'></li>" ).text( tijdschemaTekst( pagina, "gevolgd", "" ) ) );
+		else
+			gevolgdLijst.empty();
+		lijst.children( ".timetable-kop-alles" ).toggleClass( "display-none", gevolgdZichtbaar == 0 );
+
+		pagina.find( ".timetable-lijst-tijd .timetable-kop-dag" ).each( function() {
+			var kop = jQuery( this );
+			kop.toggleClass( "display-none", kop.nextUntil( ".timetable-kop-dag" ).filter( ".timetable-rij:not(.display-none)" ).length == 0 );
+		} );
+
+		pagina.find( ".timetable-leeg" ).toggleClass( "display-none", aantalZichtbaar > 0 );
+
+		// De filters staan sticky bovenin; de sticky kopjes van de lijst ( Gevolgd, Alles, dagen ) schuiven eronder aan.
+		// De hoogte wisselt met de zichtbare chiprijen, dus als CSS-variabele op de pagina.
+		tijdschemaTab( pagina );
+		sheet.find( ".timetable-toon" ).text( aantalZichtbaar == 0 ? tijdschemaTekst( pagina, "geenResultaat", 0 ) : ( aantalZichtbaar == 1 ? tijdschemaTekst( pagina, "resultaat1", 1 ) : tijdschemaTekst( pagina, "resultaatN", aantalZichtbaar ) ) );
+
+		tijdschemaVolgAtleet( pagina, filters );
+		tijdschemaBewaar( pagina );
+		tijdschemaNu( pagina );
+	}
+
+	// Onder elke startlijst, in de lege houders van het partial:
+	// - personen ( avatar + naam ): bij meer dan één gekozen atleet die atleten; anders bij precies één team, nationaliteit
+	//   en/of vereniging de atleten daarvan. Die laatste komen via timetablesearch, al samengevat per rij ( aantal, de namen
+	//   en avatars die op het scherm komen; één verzoek per keuze, daarna uit het geheugen van de pagina );
+	// - groepen: bij meer dan één gekozen nationaliteit de vlaggen en landen in deze startlijst, bij meer dan één
+	//   vereniging de verenigingen, bij meer dan één team de teams.
+	function tijdschemaRijInfo( pagina )
+	{
+		var blob = tijdschemaBlob( pagina );
+		var filters = tijdschemaFilters( pagina );
+		var personen = null;
+		var groepRijen = null;	// Eén team / nationaliteit / vereniging: per rij al samengevat door de server ( aantal, namen, avatars )
+
+		if ( filters.atleet.length > 1 )
+			personen = filters.atleet;
+		else if ( filters.atleet.length == 0 && ( filters.team.length == 1 || filters.nationaliteit.length == 1 || filters.vereniging.length == 1 ) )
+		{
+			var team_id = filters.team.length == 1 ? parseInt( filters.team[ 0 ], 10 ) : 0;
+			var country_id = filters.nationaliteit.length == 1 ? parseInt( filters.nationaliteit[ 0 ], 10 ) : 0;
+			var vereniging_id = filters.vereniging.length == 1 ? parseInt( filters.vereniging[ 0 ], 10 ) : 0;
+			var sleutel = team_id + "-" + country_id + "-" + vereniging_id;
+			var bekend = pagina.data( "tijdschemaGroepRijen" ) || {};
+
+			if ( bekend.sleutel == sleutel )
+				groepRijen = bekend.rijen;
+			else if ( pagina.data( "tijdschemaGroepLaden" ) != sleutel )
+			{
+				pagina.data( "tijdschemaGroepLaden", sleutel );
+				tijdschemaZoekAtleten( pagina, "team_id=" + team_id + "&country_id=" + country_id + "&vereniging_id=" + vereniging_id, function( treffers, data ) {
+					pagina.data( "tijdschemaGroepRijen", { sleutel: sleutel, rijen: data.rijen || {} } );
+					pagina.data( "tijdschemaGroepLaden", "" );
+					tijdschemaRijInfo( pagina );
+				}, function() {
+					pagina.data( "tijdschemaGroepLaden", "" );	// Bij de volgende keer toepassen opnieuw proberen
+				} );
+			}
+		}
+
+		var persoonlijkeAtleten = blob.atleten || {};	// deelnemer_id => { voornaam, geslacht, avatar }, alleen ingelogd
+		var verenigingNaam = {};
+		( blob.verenigingen || [] ).forEach( function( vereniging ) { verenigingNaam[ String( vereniging.id ) ] = vereniging.naam; } );
+
+		pagina.find( ".timetable-lijst-tijd li.timetable-rij, .timetable-lijst-gevolgd li.timetable-rij" ).each( function() {
+			var li = jQuery( this );
+			var rijId = li.attr( "data-rij" );
+			var rij = blob.rijen ? blob.rijen[ rijId ] : null;
+
+			// Eigen en gevolgde atleten op deze rij ( de serverregel .timetable-atleten ), eigen eerst zoals op de server
+			var persoonlijk = ( rij ? ( rij.e || [] ).concat( rij.f || [] ) : [] ).map( String ).filter( function( id ) { return !!persoonlijkeAtleten[ id ]; } );
+
+			// Atleten uit het filter, zonder wie al eigen of gevolgd is ( een groep laat de server die al weg )
+			var inRij = personen ? personen.filter( function( atleet ) { return Array.isArray( atleet.rijen ) && atleet.rijen.indexOf( rijId ) >= 0 && persoonlijk.indexOf( String( atleet.id ) ) < 0; } ) : [];
+			var samenvatting = groepRijen && groepRijen[ rijId ] ? groepRijen[ rijId ] : { aantal: inRij.length, namen: inRij.map( function( atleet ) { return atleet.voornaam || atleet.naam; } ), avatars: inRij };
+
+			// Eén regel ( maintainer, nov 2026 ): met atleten uit het filter vervangt die de serverregel, met de eigen en gevolgde
+			// atleten voorop, alleen voornamen. Zonder filteratleten blijft de serverregel staan. De serverregel krijgt alleen
+			// een markeerklasse ( vdom-valkuil ).
+			var houder = li.find( ".timetable-atleten-gekozen" ).empty().toggleClass( "display-none", samenvatting.aantal == 0 );
+			li.find( ".timetable-atleten" ).not( houder ).toggleClass( "display-none", samenvatting.aantal > 0 );
+			if ( samenvatting.aantal > 0 )
+			{
+				var namen = persoonlijk.map( function( id ) { return persoonlijkeAtleten[ id ].voornaam; } ).concat( samenvatting.namen );
+				var avatars = persoonlijk.map( function( id ) { return persoonlijkeAtleten[ id ]; } ).concat( samenvatting.avatars );
+				avatars.slice( 0, 3 ).forEach( function( atleet ) { houder.append( tijdschemaAvatar( atleet ) ); } );
+				houder.append( jQuery( "<span class='timetable-atleten-tekst'></span>" ).text( tijdschemaNamen( pagina, namen, persoonlijk.length + samenvatting.aantal ) ) );
+			}
+
+			var groepen = li.find( ".timetable-rij-groepen" ).empty();
+			if ( rij && filters.nationaliteit.length > 1 )
+			{
+				var landenInRij = ( rij.n || [] ).map( String );
+				filters.nationaliteit.forEach( function( id ) {
+					var land = ( blob.nationaliteiten || {} )[ id ];
+					if ( land && landenInRij.indexOf( id ) >= 0 )
+						groepen.append( jQuery( "<span class='timetable-rij-groep'></span>" ).append( jQuery( "<img class='flagicon' />" ).attr( "src", blob.vlagUrl + land.iso2 + ".png" ) ).append( jQuery( "<span></span>" ).text( land.naam ) ) );
+				} );
+			}
+			if ( rij && filters.vereniging.length > 1 )
+			{
+				var verenigingenInRij = ( rij.v || [] ).map( String );
+				filters.vereniging.forEach( function( id ) {
+					var vereniging = verenigingNaam[ id ];
+					if ( vereniging && verenigingenInRij.indexOf( id ) >= 0 )
+						groepen.append( jQuery( "<span class='timetable-rij-groep'></span>" ).append( "<i class='fal fa-shield'></i>" ).append( jQuery( "<span></span>" ).text( vereniging ) ) );
+				} );
+			}
+			if ( rij && filters.team.length > 1 )
+			{
+				var teamsInRij = ( rij.t || [] ).map( String );
+				filters.team.forEach( function( id ) {
+					var team = ( blob.teams || {} )[ id ];
+					if ( team && teamsInRij.indexOf( id ) >= 0 )
+						groepen.append( jQuery( "<span class='timetable-rij-groep'></span>" ).append( "<i class='fal fa-users'></i>" ).append( jQuery( "<span></span>" ).text( team ) ) );
+				} );
+			}
+			groepen.toggleClass( "display-none", groepen.children().length == 0 );
+		} );
+	}
+
+	// "Anna, Bob en Cas", bij meer dan drie "Anna, Bob en 5 anderen". aantal: het totaal ( de server stuurt bij een groep
+	// alleen de namen die op het scherm komen )
+	function tijdschemaNamen( pagina, namen, aantal )
+	{
+		if ( aantal <= 3 )
+			return namen.join( ", " );
+		return tijdschemaTekst( pagina, "anderen", aantal - 2 ).split( "#NAMEN#" ).join( namen.slice( 0, 2 ).join( ", " ) );
+	}
+
+	// Tab Per groep komt niet mee met de pagina ( maintainer, nov 2026: anders stond elke rij twee keer in de HTML ). Pas als
+	// het tabblad open is, haalt deze functie het fragment op ( event&do=timetablegroep ) en zet het in de lege houder; de
+	// Framework7-vdom laat de kinderen van die houder met rust. Een nieuwe render van de pagina ( revalidatie, pull-to-refresh )
+	// ververst de houder dus niet: tijdschemaInit() markeert hem dan als verouderd ( opnieuw: true ).
+	function tijdschemaGroep( pagina, opnieuw )
+	{
+		var houder = pagina.find( ".timetable-groep-houder" );
+		if ( houder.length <= 0 )
+			return;
+
+		if ( opnieuw && houder.data( "tijdschemaGroepStatus" ) == "geladen" )
+			houder.data( "tijdschemaGroepStatus", "verouderd" );
+
+		var status = houder.data( "tijdschemaGroepStatus" );
+		if ( !houder.closest( ".tab" ).hasClass( "tab-active" ) || status == "geladen" || status == "laden" )
+			return;
+
+		houder.data( "tijdschemaGroepStatus", "laden" );
+		if ( houder.find( ".timetable-lijst-groep" ).length <= 0 )
+		{
+			houder.html( "<div class='block text-align-center'><div class='preloader'></div></div>" );
+			app.preloader.init( houder.find( ".preloader" )[0] );
+		}
+
+		jQuery.ajax( {
+			url: createUrl( "event&do=timetablegroep&event_id=" + parseInt( pagina.attr( "data-event_id" ), 10 ) + "&action=groep" ),
+			dataType: "html",
+			cache: false,
+			crossDomain: true,
+			success: function( html ) {
+				// Opnieuw geladen ( de app ververst na bijvoorbeeld volgen alle views ): open groepen en de scrollpositie houden
+				var openGroepen = houder.find( ".timetable-groep.accordion-item-opened > .item-link .item-title" ).map( function() { return jQuery( this ).text(); } ).get();
+				var scroller = pagina.closest( ".page-content" ).add( pagina.filter( ".page-content" ) ).first();
+				var scrollTop = scroller.scrollTop();
+
+				houder.html( html ).data( "tijdschemaGroepStatus", "geladen" );
+				houder.find( ".timetable-groep" ).each( function() {
+					var groep = jQuery( this );
+					groep.toggleClass( "accordion-item-opened", openGroepen.indexOf( groep.find( "> .item-link .item-title" ).text() ) >= 0 );
+				} );
+				scroller.scrollTop( scrollTop );
+				houder.find( ".lazy" ).each( function() {
+					var achtergrond = jQuery( this ).attr( "data-background" );
+					if ( achtergrond )
+						jQuery( this ).css( "background-image", "url('" + achtergrond + "')" );
+				} );
+				tijdschemaNu( pagina );	// De lopende rijen ( is-live ) ook hier
+			},
+			error: function() {
+				houder.data( "tijdschemaGroepStatus", "" );
+				if ( houder.find( ".timetable-lijst-groep" ).length <= 0 )
+					houder.empty();
+				app.toast.create( { text: tijdschemaTekst( pagina, "fout", "" ), closeTimeout: 2000, cssClass: "error" } ).open();
+			}
+		} );
+	}
+
+	// Tab Per groep: een ongefilterd overzicht, dus daar geen chips en geen filtericoon. De filters staan sticky bovenin; de
+	// sticky lijstkopjes schuiven eronder aan via --timetable-filters-hoogte ( CSS in de app ), die met de zichtbare
+	// chiprijen meebeweegt en 0 is zonder filters.
+	function tijdschemaTab( pagina )
+	{
+		var perGroep = pagina.find( ".tabs > .tab-active" ).is( "[id$='-groep']" );
+		var filterBlok = pagina.find( ".timetable-filters" ).toggleClass( "display-none", perGroep );
+		pagina.closest( ".page" ).find( ".timetable-filter-open" ).toggleClass( "display-none", perGroep );
+
+		// De voorlopig-balk staat sticky direct onder de filters ( --timetable-filters-hoogte ), de sticky dagkopjes onder
+		// beide ( --timetable-kop-hoogte )
+		var filterHoogte = perGroep || filterBlok.length <= 0 ? 0 : Math.round( filterBlok.outerHeight() );
+		var balk = pagina.find( ".voorlopig-balk" );
+		pagina[0].style.setProperty( "--timetable-filters-hoogte", filterHoogte + "px" );
+		pagina[0].style.setProperty( "--timetable-kop-hoogte", ( filterHoogte + ( balk.length > 0 ? Math.round( balk.outerHeight() ) : 0 ) ) + "px" );
+	}
+
+	// Eén gekozen atleet met een atleetprofiel: knop om die atleet te volgen. Dezelfde atleet bouwt de knoppen niet
+	// opnieuw, anders zou een net gewijzigde volgstand terugspringen naar die van het zoekresultaat.
+	function tijdschemaVolgAtleet( pagina, filters )
+	{
+		var houder = pagina.find( ".timetable-volg-atleet" );
+		var atleet = filters.atleet.length == 1 ? filters.atleet[ 0 ] : null;
+
+		if ( !atleet || !( parseInt( atleet.koppel, 10 ) > 0 ) )
+		{
+			houder.empty().removeAttr( "data-deelnemer" );
+			return;
+		}
+		if ( houder.attr( "data-deelnemer" ) == String( atleet.id ) )
+			return;
+
+		var koppel = parseInt( atleet.koppel, 10 );
+		var blok = jQuery( "<div class='block text-align-center'></div>" );
+		var volg = jQuery( "<button class='button button-outline'></button>" ).addClass( "isNotFollowing isNotFollowing-" + atleet.volgClass )
+			.text( tijdschemaTekst( pagina, "volg", "" ).split( "#NAAM#" ).join( atleet.naam ) )
+			.attr( "onclick", "registerFollow( event, this, -1, 1, 'athlete', '" + koppel + "' );" );
+		var volgend = jQuery( "<button class='button button-outline color-gray'></button>" ).addClass( "isFollowing isFollowing-" + atleet.volgClass )
+			.text( tijdschemaTekst( pagina, "volgend", "" ).split( "#NAAM#" ).join( atleet.naam ) )
+			.attr( "onclick", "unFollow( event, this, -1, 1, 'athlete', '" + koppel + "' );" );
+
+		if ( atleet.volgt )
+			volg.hide();
+		else
+			volgend.hide();
+
+		houder.empty().attr( "data-deelnemer", atleet.id ).append( blok.append( jQuery( "<div></div>" ).append( volg ).append( volgend ) ) );
+	}
+
+	// De Nu-lijn tussen de rijen van vandaag en de lopende rijen geel. Alleen tijdens de wedstrijddagen; lokaal, zonder server.
+	// De lijn is geen eigen element maar een markering op de rij ( of het dagkopje ) erna: timetable-nu-voor met data-nu,
+	// of timetable-nu-na op de laatste rij als alles voorbij is. De CSS tekent hem ( ::before / ::after ); een ingevoegd
+	// element zou de Framework7-vdom bij de volgende render verschuiven.
+	function tijdschemaNu( pagina )
+	{
+		if ( pagina.length <= 0 )
+			return;
+
+		var blob = tijdschemaBlob( pagina );
+		var nu = Math.floor( Date.now() / 1000 );
+
+		pagina.find( "li.timetable-rij" ).each( function() {
+			var li = jQuery( this );
+			var begin = parseInt( li.attr( "data-begin" ), 10 );
+			var eind = parseInt( li.attr( "data-eind" ), 10 );
+			li.toggleClass( "is-live", li.attr( "data-klaar" ) != "1" && begin < nu && eind > nu );
+		} );
+
+		pagina.find( ".timetable-nu-voor, .timetable-nu-na" ).removeClass( "timetable-nu-voor timetable-nu-na" ).removeAttr( "data-nu" );
+		if ( !( nu >= blob.eersteDag && nu < blob.eindeLaatsteDag ) )
+			return;
+
+		var lijst = pagina.find( ".timetable-lijst-tijd > ul" );
+		var rijen = lijst.children( ".timetable-rij:not(.display-none)" );
+		if ( rijen.length <= 0 )
+			return;
+
+		var volgende = null;
+		rijen.each( function() {
+			var begin = parseInt( jQuery( this ).attr( "data-begin" ), 10 );
+			if ( volgende === null && begin > 0 && begin > nu )
+				volgende = jQuery( this );
+		} );
+
+		// Alleen de tijd, geen "Nu" ervoor ( maintainer, nov 2026 ). In de tijdzone van de wedstrijd, zoals de tijden van de rijen; een
+		// webview zonder Intl of zonder die tijdzone valt terug op de tijd van het toestel
+		var tijd = new Date();
+		var uur = tijd.getHours();
+		var minuut = tijd.getMinutes();
+		if ( blob.tijdzone && typeof Intl === "object" && Intl.DateTimeFormat && Intl.DateTimeFormat.prototype.formatToParts )
+		{
+			try
+			{
+				new Intl.DateTimeFormat( "en-GB", { timeZone: blob.tijdzone, hour: "numeric", minute: "numeric", hourCycle: "h23" } ).formatToParts( tijd ).forEach( function( deel ) {
+					if ( deel.type == "hour" )
+						uur = parseInt( deel.value, 10 ) % 24;
+					if ( deel.type == "minute" )
+						minuut = parseInt( deel.value, 10 );
+				} );
+			}
+			catch ( e ) {}
+		}
+		var label = uur + ":" + ( "0" + minuut ).slice( -2 );
+
+		if ( volgende === null )
+			rijen.last().addClass( "timetable-nu-na" ).attr( "data-nu", label );
+		else if ( volgende.prev().hasClass( "timetable-kop-dag" ) )
+			volgende.prev().addClass( "timetable-nu-voor" ).attr( "data-nu", label );
+		else
+			volgende.addClass( "timetable-nu-voor" ).attr( "data-nu", label );
+	}
+
+	function tijdschemaWissel( chip )
+	{
+		chip = jQuery( chip );
+		var pagina = tijdschemaPagina( chip );
+		var filters = tijdschemaFilters( pagina );
+		var groep = chip.attr( "data-groep" );
+		var waarde = String( chip.attr( "data-waarde" ) );
+
+		if ( !filters[ groep ] )
+			return;
+
+		var plek = filters[ groep ].indexOf( waarde );
+		if ( plek >= 0 )
+			filters[ groep ].splice( plek, 1 );
+		else if ( groep == "soort" || groep == "geslacht" || groep == "dag" )
+			filters[ groep ] = [ waarde ];	// Loop of Veld, Man of Vrouw, één dag: de ander gaat uit
+		else
+			filters[ groep ].push( waarde );
+
+		tijdschemaToepassen( pagina );
+	}
+
+	function tijdschemaWis( el )
+	{
+		var pagina = tijdschemaPagina( el );
+		pagina.data( "tijdschemaFilters", tijdschemaLeeg() );
+		tijdschemaSheet( pagina ).find( ".timetable-zoek-input" ).val( "" );
+		tijdschemaSheet( pagina ).find( ".timetable-zoek-resultaten ul" ).empty();
+		tijdschemaToepassen( pagina );
+	}
+
+	function tijdschemaOpenFilters( el )
+	{
+		var pagina = tijdschemaPagina( el );
+		var sheet = tijdschemaSheet( pagina );
+
+		if ( sheet.length <= 0 )
+			return;
+
+		tijdschemaToepassen( pagina );
+		app.sheet.open( sheet[0] );
+	}
+
+	// vanLink: een atleet uit een gedeelde link; die laat de onderdelen van dezelfde link staan
+	function tijdschemaKiesAtleet( pagina, treffer, vanLink )
+	{
+		var filters = tijdschemaFilters( pagina );
+		var alGekozen = filters.atleet.some( function( atleet ) { return String( atleet.id ) == String( treffer.deelnemer_id ); } );
+
+		if ( !alGekozen )
+		{
+			// Zoeken op een atleet zet de onderdelen ( en Loop/Veld ) uit; die chips blijven wel staan om verder te verfijnen.
+			// Categorie en Man/Vrouw gaan uit in tijdschemaToepassen(), zolang er een atleet gekozen is.
+			if ( !vanLink )
+			{
+				filters.onderdeel = [];
+				filters.soort = [];
+			}
+
+			filters.atleet.push( tijdschemaAtleetKeuze( treffer ) );
+		}
+
+		tijdschemaToepassen( pagina );
+	}
+
+	// Een gekozen atleet in de filterstatus ( ook in myStore ), uit een zoektreffer
+	function tijdschemaAtleetKeuze( treffer )
+	{
+		return {
+			id: treffer.deelnemer_id,
+			naam: treffer.naam,
+			voornaam: treffer.voornaam,	// Voor de regel onder de startlijsten; een eerder bewaarde keuze zonder valt terug op naam
+			avatar: treffer.avatar,
+			geslacht: treffer.geslacht,
+			rijen: treffer.rijen,
+			koppel: treffer.koppel_id,
+			volgClass: treffer.volgClass,
+			volgt: treffer.volgt
+		};
+	}
+
+	// De gekozen atleten opnieuw ophalen bij een nieuwe render van de pagina ( openen, revalidatie, pull-to-refresh ): hun rijen
+	// ( een finale na de series ) en de volgknop ( in- of uitgelogd, een andere gebruiker ) horen bij nu, niet bij het zoekmoment.
+	// Niet meer te vinden ( afgemeld, of de deelnemers zijn verborgen ): uit het filter. Bij een netwerkfout blijft de keuze staan.
+	function tijdschemaVerversAtleten( pagina )
+	{
+		tijdschemaFilters( pagina ).atleet.forEach( function( gekozen ) {
+			var id = parseInt( gekozen.id, 10 );
+			tijdschemaZoekAtleten( pagina, "deelnemer_id=" + id, function( treffers ) {
+				var filters = tijdschemaFilters( pagina );
+				for ( var i = filters.atleet.length - 1; i >= 0; i-- )
+				{
+					if ( parseInt( filters.atleet[ i ].id, 10 ) != id )
+						continue;
+
+					if ( treffers.length > 0 )
+						filters.atleet[ i ] = tijdschemaAtleetKeuze( treffers[ 0 ] );
+					else
+						filters.atleet.splice( i, 1 );
+				}
+				tijdschemaToepassen( pagina );
+			} );
+		} );
+	}
+
+	// klaar( treffers, data ) na een antwoord; fout() ( optioneel ) na een netwerkfout, na de melding
+	function tijdschemaZoekAtleten( pagina, parameters, klaar, fout )
+	{
+		jQuery.ajax( {
+			url: createUrl( "event&do=timetablesearch&event_id=" + parseInt( pagina.attr( "data-event_id" ), 10 ) + "&action=zoek&" + parameters ),
+			dataType: "json",
+			cache: false,
+			crossDomain: true,
+			success: function( data ) {
+				klaar( data && Array.isArray( data.treffers ) ? data.treffers : [], data || {} );	// Een groep: data.rijen
+			},
+			error: function() {
+				app.toast.create( { text: tijdschemaTekst( pagina, "fout", "" ), closeTimeout: 2000, cssClass: "error" } ).open();
+				if ( typeof fout === "function" )
+					fout();
+			}
+		} );
+	}
+
+	function tijdschemaZoek( input )
+	{
+		input = jQuery( input );
+		var pagina = tijdschemaPagina( input );
+		var lijst = input.closest( ".timetable-filtersheet" ).find( ".timetable-zoek-resultaten ul" );
+		var term = jQuery.trim( String( input.val() || "" ) );
+
+		clearTimeout( window.tijdschemaZoekTimer );
+		if ( term.length < tijdschemaBlob( pagina ).zoekMinTekens )	// ATijdschema::ZOEK_MIN_TEKENS
+		{
+			lijst.empty();
+			return;
+		}
+
+		window.tijdschemaZoekTimer = setTimeout( function() {
+			tijdschemaZoekAtleten( pagina, "q=" + encodeURIComponent( term ), function( treffers ) {
+				if ( jQuery.trim( String( input.val() || "" ) ) != term )
+					return;
+
+				lijst.empty();
+				if ( treffers.length <= 0 )
+				{
+					lijst.append( jQuery( "<li class='item-content'><div class='item-inner'><div class='item-title'></div></div></li>" ).find( ".item-title" ).text( tijdschemaTekst( pagina, "geenTreffers", "" ) ).end() );
+					return;
+				}
+
+				treffers.forEach( function( treffer ) {
+					var aantal = treffer.rijen.length == 1 ? tijdschemaTekst( pagina, "startlijst1", 1 ) : tijdschemaTekst( pagina, "startlijstN", treffer.rijen.length );
+					var regel = [ treffer.vereniging, treffer.categorie, aantal ].filter( function( deel ) { return deel != ""; } ).join( " · " );
+					var link = jQuery( "<a class='item-link item-content timetable-zoek-treffer'></a>" ).data( "treffer", treffer );
+					link.append( jQuery( "<div class='item-media'></div>" ).append( tijdschemaAvatar( { geslacht: treffer.geslacht, avatar: treffer.avatar } ) ) );
+					link.append( jQuery( "<div class='item-inner'></div>" )
+						.append( jQuery( "<div class='item-title'></div>" ).text( treffer.naam ) )
+						.append( jQuery( "<div class='item-subtitle'></div>" ).text( regel ) ) );
+					lijst.append( jQuery( "<li></li>" ).append( link ) );
+				} );
+			} );
+		}, 300 );
+	}
+
+	// Een gedeelde link met filters: de app zet die bij het openen van de universal link in myStore
+	function tijdschemaDeeplink( pagina )
+	{
+		var sleutel = "timetableDeeplink_" + pagina.attr( "data-event_id" );
+		var link = null;
+		try
+		{
+			link = JSON.parse( myStore.get( sleutel ) || "null" );
+		}
+		catch ( e ) {}
+
+		if ( !link )
+			return;
+
+		myStore.set( sleutel, "" );
+
+		var lijstVan = function( waarde ) {
+			return String( waarde || "" ).split( "," ).filter( function( deel ) { return deel != ""; } );
+		};
+		var filters = tijdschemaLeeg();
+		filters.dag = lijstVan( link.dag ).slice( 0, 1 );	// Eén dag tegelijk, ook uit een oude link met meer dagen
+		filters.onderdeel = lijstVan( link.onderdelen );
+		filters.categorie = lijstVan( link.categorieen );
+		// Alleen verenigingen, landen en teams die dit tijdschema kent: met verborgen inschrijvingen zijn er geen, en dan zou het filter alles wegfilteren
+		var blob = tijdschemaBlob( pagina );
+		var bekendeVerenigingen = ( blob.verenigingen || [] ).map( function( vereniging ) { return String( vereniging.id ); } );
+		filters.vereniging = lijstVan( link.verenigingen ).filter( function( id ) { return bekendeVerenigingen.indexOf( id ) >= 0; } );
+		filters.nationaliteit = lijstVan( link.nationaliteiten ).filter( function( id ) { return !!( blob.nationaliteiten || {} )[ id ]; } );
+		filters.team = lijstVan( link.teams ).filter( function( id ) { return !!( blob.teams || {} )[ id ]; } );
+		pagina.data( "tijdschemaFilters", filters );
+
+		lijstVan( link.atleet ).forEach( function( deelnemer_id ) {
+			tijdschemaZoekAtleten( pagina, "deelnemer_id=" + parseInt( deelnemer_id, 10 ), function( treffers ) {
+				if ( treffers.length > 0 )
+					tijdschemaKiesAtleet( pagina, treffers[ 0 ], true );
+			} );
+		} );
+	}
+
+	function tijdschemaDeel( el )
+	{
+		var pagina = tijdschemaPagina( el );
+		var blob = tijdschemaBlob( pagina );
+		var filters = tijdschemaFilters( pagina );
+		var teksten = blob.teksten || {};
+
+		// Loop/Veld en Man/Vrouw gaan als de onderdelen en categorieën daarvan mee; de persoonlijke chips niet
+		var onderdelen = filters.onderdeel.slice();
+		if ( onderdelen.length == 0 && filters.soort.length > 0 )
+		{
+			( blob.onderdelen || [] ).forEach( function( onderdeel ) {
+				if ( filters.soort.indexOf( onderdeel.loop ? "1" : "0" ) >= 0 )
+					onderdelen.push( String( onderdeel.id ) );
+			} );
+		}
+		var categorieen = filters.categorie.slice();
+		if ( categorieen.length == 0 && filters.geslacht.length > 0 )
+		{
+			pagina.closest( ".page" ).find( ".timetable-chip[data-groep='categorie']" ).each( function() {
+				if ( filters.geslacht.indexOf( jQuery( this ).attr( "data-geslacht" ) ) >= 0 )
+					categorieen.push( jQuery( this ).attr( "data-waarde" ) );
+			} );
+		}
+
+		var delen = [];
+		var voegToe = function( sleutel, waarden ) {
+			if ( waarden.length > 0 )
+				delen.push( sleutel + "=" + waarden.map( function( waarde ) { return encodeURIComponent( waarde ); } ).join( "," ) );	// Komma's leesbaar: de app splitst de parameter op ","
+		};
+		voegToe( "dag", filters.dag );
+		voegToe( "onderdelen", onderdelen );
+		voegToe( "categorieen", categorieen );
+		voegToe( "verenigingen", filters.vereniging );
+		voegToe( "nationaliteiten", filters.nationaliteit );
+		voegToe( "teams", filters.team );
+		voegToe( "atleet", filters.atleet.map( function( atleet ) { return String( atleet.id ); } ) );
+
+		var url = blob.deelUrl + ( delen.length > 0 ? "?" + delen.join( "&" ) : "" );
+
+		if ( !!window.plugins && !!window.plugins.socialsharing )
+			window.plugins.socialsharing.shareWithOptions( { message: teksten.deelTekst, subject: teksten.deelTitel, url: url, chooserTitle: teksten.deelTitel }, function() {}, function() {} );
+		else if ( navigator.share )
+			navigator.share( { title: teksten.deelTitel, text: teksten.deelTekst, url: url } ).catch( function() {} );
+		else
+			app.dialog.alert( typeof escapeHtml === "function" ? escapeHtml( url ) : url, teksten.deelLink );
+	}
+
+	// Gedelegeerde handlers, één keer per sessie van de app ( namespace .tijdschema )
+	function tijdschemaBind()
+	{
+		jQuery( document ).off( ".tijdschema" )
+			.on( "click.tijdschema", ".timetable-chip", function() { tijdschemaWissel( this ); } )
+			.on( "click.tijdschema", ".timetable-chip-atleet .chip-delete", function() {
+				var pagina = tijdschemaPagina( this );
+				var deelnemer = String( jQuery( this ).closest( ".timetable-chip-atleet" ).attr( "data-deelnemer" ) );
+				var filters = tijdschemaFilters( pagina );
+				filters.atleet = filters.atleet.filter( function( atleet ) { return String( atleet.id ) != deelnemer; } );
+				tijdschemaToepassen( pagina );
+			} )
+			.on( "change.tijdschema", "input.timetable-filter-checkbox", function() {
+				var pagina = tijdschemaPagina( this );
+				var filters = tijdschemaFilters( pagina );
+				var groep = jQuery( this ).attr( "data-groep" );
+				filters[ groep ] = jQuery( this ).closest( ".timetable-filtersectie" ).find( "input.timetable-filter-checkbox:checked" ).map( function() { return String( this.value ); } ).get();
+				tijdschemaToepassen( pagina );
+			} )
+			// Zoeken binnen een lange lijst opties ( verenigingen, nationaliteiten, teams ): alleen tonen wat de tekst bevat
+			.on( "input.tijdschema", ".timetable-optie-zoek", function() {
+				var term = jQuery.trim( String( jQuery( this ).val() || "" ) ).toLowerCase();
+				jQuery( this ).closest( ".accordion-item-content" ).find( ".timetable-filteropties li" ).each( function() {
+					jQuery( this ).toggleClass( "display-none", term != "" && jQuery( this ).text().toLowerCase().indexOf( term ) < 0 );
+				} );
+			} )
+			.on( "input.tijdschema", ".timetable-zoek-input", function() { tijdschemaZoek( this ); } )
+			.on( "tab:show.tijdschema", ".timetable-pagina .tab", function() {
+				tijdschemaTab( tijdschemaPagina( this ) );
+				tijdschemaGroep( tijdschemaPagina( this ), false );
+			} )
+			.on( "click.tijdschema", ".timetable-zoek-treffer", function() {
+				var pagina = tijdschemaPagina( this );
+				var sheet = jQuery( this ).closest( ".timetable-filtersheet" );
+				tijdschemaKiesAtleet( pagina, jQuery( this ).data( "treffer" ) );
+				sheet.find( ".timetable-zoek-input" ).val( "" );
+				sheet.find( ".timetable-zoek-resultaten ul" ).empty();
+			} );
+
+		// Volgen of ontvolgen ( registerFollow/unFollow in de app ) werkt de Gevolgd-sectie direct bij
+		if ( window.tijdschemaVolgHandler )
+			document.removeEventListener( "isFollowingUpdate", window.tijdschemaVolgHandler );
+		window.tijdschemaVolgHandler = function() {
+			setTimeout( function() {
+				jQuery( ".timetable-pagina" ).each( function() { tijdschemaToepassen( jQuery( this ) ); } );
+			}, 50 );
+		};
+		document.addEventListener( "isFollowingUpdate", window.tijdschemaVolgHandler );
+
+		// De app vervangt de inhoud ( revalidatie, terug navigeren ) via de Framework7-vdom; die laat de klassen staan die
+		// deze JS zette ( display-none, color-green ) zolang de markup zelf niet verandert. Na elke load dus opnieuw toepassen.
+		if ( window.tijdschemaLaadHandler )
+			app.off( "AtletiekNuPageLoaded", window.tijdschemaLaadHandler );
+		window.tijdschemaLaadHandler = function() {
+			jQuery( ".timetable-pagina" ).each( function() { tijdschemaInit( jQuery( this ) ); } );
+		};
+		app.on( "AtletiekNuPageLoaded", window.tijdschemaLaadHandler );
+
+		if ( window.tijdschemaNuTimer )
+			clearInterval( window.tijdschemaNuTimer );
+		window.tijdschemaNuTimer = setInterval( function() {
+			jQuery( ".timetable-pagina" ).each( function() { tijdschemaNu( jQuery( this ) ); } );
+		}, 60000 );
+	}
+
+	function tijdschemaInit( pagina )
+	{
+		if ( pagina.length <= 0 )
+			return;
+
+		tijdschemaBind();
+
+		var sheet = pagina.closest( ".page" ).find( ".timetable-filtersheet" );
+		if ( sheet.length > 0 )
+		{
+			sheet.data( "tijdschemaPagina", pagina[0] );
+			pagina.data( "tijdschemaSheet", sheet[0] );
+		}
+
+		// AtletiekNuPageLoaded vuurt bij elke paginalading in de app, ook van een andere pagina of een ongewijzigde pagina uit de cache.
+		// Alleen een nieuwe render van de server ( een ander data-render ) haalt Per groep en de gekozen atleten opnieuw op
+		var render = String( pagina.attr( "data-render" ) || "" );
+		var nieuweRender = pagina.data( "tijdschemaRender" ) !== render;
+		pagina.data( "tijdschemaRender", render );
+
+		if ( nieuweRender )
+			tijdschemaVerversAtleten( pagina );
+
+		// De carrousel voor de startlijsten van deze wedstrijd bewaren ( ook na een revalidatie: nieuwere statussen )
+		var carrouselBron = pagina.find( ".startlist-carrousel-bron" );
+		if ( carrouselBron.length > 0 )
+			tijdschemaCarrouselBewaar( pagina.attr( "data-event_id" ), carrouselBron.html(), pagina.attr( "data-ingelogd" ), parseInt( carrouselBron.attr( "data-tijd" ), 10 ) || 0 );
+		tijdschemaDeeplink( pagina );
+		tijdschemaToepassen( pagina );
+		tijdschemaGroep( pagina, nieuweRender );	// Een nieuwe render: Per groep opnieuw ophalen ( nu als hij open staat, anders bij openen )
+
+		// Onderste menubalk verbergen bij naar beneden scrollen ( hide-toolbar-on-scroll ). Framework7 koppelt dat alleen bij
+		// pageInit, als de klasse al in de skeleton staat ( zo werkt de startlijst ); het tijdschema komt pas daarna binnen.
+		// Daarom hier, één keer per pagina. Dubbel koppelen ( pagina uit de cache ) is onschuldig: beide doen hetzelfde.
+		var paginaEl = pagina.closest( ".page" );
+		if ( !paginaEl.data( "tijdschemaToolbarScroll" ) && app.toolbar && typeof app.toolbar.initToolbarOnScroll === "function" )
+		{
+			paginaEl.data( "tijdschemaToolbarScroll", true );
+			app.toolbar.initToolbarOnScroll( paginaEl[0] );
+		}
+
+		// Een volgende render van de app ( na een koude start eerst als gast, dan ingelogd ) wijzigt de servergegevens op de
+		// bestaande elementen zonder dat deze JS opnieuw draait. Die attributen zet deze JS zelf nooit, dus een wijziging
+		// daarvan betekent: opnieuw toepassen. Eén observer per pagina-element.
+		if ( !pagina.data( "tijdschemaObserver" ) && typeof MutationObserver === "function" )
+		{
+			var observer = new MutationObserver( function() {
+				clearTimeout( pagina.data( "tijdschemaObserverTimer" ) );
+				pagina.data( "tijdschemaObserverTimer", setTimeout( function() { tijdschemaToepassen( pagina ); }, 100 ) );
+			} );
+			observer.observe( pagina[0], { subtree: true, attributes: true, attributeFilter: [ "data-blob", "data-ingelogd", "data-gevolgd", "data-begin", "data-eind", "data-klaar" ] } );
+			pagina.data( "tijdschemaObserver", observer );
+		}
+
+		// Bij het openen tijdens de wedstrijd naar "nu" scrollen, één keer per pagina. De markering eerst opnieuw zetten: een late
+		// render van de app ( revalidatie ) kan de klasse net weer van de rij hebben gehaald.
+		if ( !pagina.data( "tijdschemaGescrold" ) )
+		{
+			pagina.data( "tijdschemaGescrold", true );
+			setTimeout( function() {
+				tijdschemaNu( pagina );
+				// De eerste lopende rij bovenaan, anders de Nu-lijn; onder de navbar ( padding-top van de page-content ), de sticky
+				// filters en de voorlopig-balk
+				var doel = pagina.find( ".timetable-lijst-tijd li.is-live:not(.display-none)" ).first();
+				if ( doel.length <= 0 )
+					doel = pagina.find( ".timetable-lijst-tijd .timetable-nu-voor, .timetable-lijst-tijd .timetable-nu-na" ).first();
+				if ( doel.length > 0 )
+					pagina.scrollTop( pagina.scrollTop() + doel.offset().top - pagina.offset().top - ( parseInt( pagina.css( "padding-top" ), 10 ) || 0 ) - ( parseInt( pagina[0].style.getPropertyValue( "--timetable-kop-hoogte" ), 10 ) || 0 ) - 40 );
+			}, 800 );
+		}
+	}
+</script>
+
+	<script>
+		function afterPageInit()
+		{
+			if ( typeof tijdschemaInit === "function" )
+				tijdschemaInit( jQuery( "#tijdschema-45558" ) );
+
+			// Alleen de eigen handler van een vorige lading weg: een kale app.off('pageReinit') haalde ook die van de app zelf weg
+			// ( smart selects, enter-navigatie, onopgeslagen wijzigingen )
+			if ( window.tijdschemaReinitHandler )
+				app.off( 'pageReinit', window.tijdschemaReinitHandler );
+			window.tijdschemaReinitHandler = function (page) {
+				if ( page.$el.find('.page-content.page-event-timetable').length <= 0 )
+					return;
+
+				var self = page.$el[0].f7Component;
+
+				jQuery.ajax( {
+					url: createUrl( page.route.url.replace( "/", "" ) + '&version=' + SITE.version + "&language=" + myStore.get( "userLanguage" ) ),
+					dataType: 'html',
+					cache: false,
+					crossDomain: true,
+					success: function (data) {
+
+						if ( data.indexOf( "<div") < 0 )
+							return;
+
+						// Translate the page
+						var html = Template7.compile( data )( {} );
+
+						self.$setState({
+							content: html
+						});
+
+						setTimeout( function() {
+							// De filters, de Gevolgd-sectie en de Nu-lijn opnieuw toepassen op de ververste lijst
+							jQuery( page.$el[0] ).find( ".timetable-pagina" ).each( function() { tijdschemaInit( jQuery( this ) ); } );
+
+							jQuery( ".tipped" ).off( 'click', showPopover );
+							jQuery( ".tipped" ).on( 'click', showPopover );
+						}, 300 );
+					},
+					error:
+						function (e, textStatus) {
+							app.preloader.hide();
+							app.toast.create({
+								text: "Er ging iets fout, er is geen internet verbinding",
+								closeTimeout: 2000,
+								cssClass: "error"
+							}).open();
+						}
+				});
+			};
+			app.on( 'pageReinit', window.tijdschemaReinitHandler );
+
+					}
+		setTimeout( afterPageInit, 10 );
+	</script>
+</div>
