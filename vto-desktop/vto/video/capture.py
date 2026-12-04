@@ -90,6 +90,7 @@ class CaptureThread(QThread):
         self.pre_seconds = float(pre_seconds)
         self.post_seconds = float(post_seconds)
         self.fps = 30.0
+        self.mirror = bool((source_spec or {}).get("mirror"))   # left <-> right, may change live
         self._clock = clock
 
         self._buffer: deque = deque()   # (t_ns, frame) of the last pre_seconds
@@ -123,6 +124,8 @@ class CaptureThread(QThread):
 
         self.fps = sane_fps(source.fps)
         self.info.emit(f"Bron geopend: {getattr(source, 'mode_text', '') or f'~{self.fps:.0f} fps'}")
+        import cv2
+
         self._running = True
         try:
             while self._running:
@@ -130,6 +133,8 @@ class CaptureThread(QThread):
                 if not ok or frame is None:
                     time.sleep(0.005)
                     continue
+                if self.mirror:     # before everything: live, recording and measuring agree
+                    frame = cv2.flip(frame, 1)
                 self._on_frame(frame, self._clock())
         except Exception as exc:  # noqa: BLE001
             self.error.emit(str(exc))

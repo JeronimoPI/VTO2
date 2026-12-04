@@ -81,7 +81,7 @@ class Client:
                     params={**params, "version": "1.16", "language": self.language, "improvePerformance": "0"},
                     headers={"User-Agent": self.user_agent}, timeout=self.timeout)
             except requests.RequestException as exc:
-                raise NetworkError(f"Geen verbinding met Atletiek.nu: {exc}") from exc
+                raise NetworkError(f"Geen verbinding met Atletiek.nu ({type(exc).__name__}).") from exc
             finally:
                 self._last = time.monotonic()
         if resp.status_code in (403, 429, 503) and parse.looks_blocked(resp.text):
@@ -146,8 +146,14 @@ def _ids(event: EventRef, discipline_id) -> tuple:
 
 def find_event(rows: List[Dict], time: str = "", name: str = "", group: str = "") -> List[Dict]:
     """Pick rows from timetable() by start time ("14:15"), part of the name and/or group."""
+    def hhmm(t: str) -> str:
+        h, _, m = (t or "").strip().partition(":")
+        return f"{int(h):02d}:{m}" if h.isdigit() else (t or "").strip()
+
+    want = hhmm(time)
+
     def ok(r):
-        return ((not time or r["time"] == time or r.get("time_site") == time)
+        return ((not want or hhmm(r["time"]) == want or hhmm(r.get("time_site", "")) == want)
                 and (not name or name.lower() in r["name"].lower())
                 and (not group or group.lower() in r["group"].lower()))
     return [r for r in rows if ok(r)]

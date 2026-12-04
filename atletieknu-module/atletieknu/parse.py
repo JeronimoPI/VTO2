@@ -18,6 +18,9 @@ MONTHS = {
     "augustus": 8, "september": 9, "oktober": 10, "november": 11, "december": 12,
     "january": 1, "february": 2, "march": 3, "may": 5, "june": 6, "july": 7, "august": 8,
     "october": 10,
+    "janvier": 1, "février": 2, "fevrier": 2, "mars": 3, "avril": 4, "juin": 6, "juillet": 7,
+    "août": 8, "aout": 8, "septembre": 9, "octobre": 10, "novembre": 11, "décembre": 12, "decembre": 12,
+    "januar": 1, "februar": 2, "märz": 3, "maerz": 3, "dezember": 12,
 }
 
 
@@ -151,14 +154,14 @@ def _wind(s: str) -> str:
 
 
 def _person(block: str) -> Dict[str, str]:
-    m = re.search(r'class="item-title">(.*?)<div class="item-footer[^"]*">(.*?)</div>', block, re.S)
-    footer = text(m.group(2)) if m else ""
+    title = _find(r'class="item-title">(.*?)(?:<div class="item-footer|</div>)', block)
+    footer = text(_find(r'class="item-title">.*?<div class="item-footer[^"]*">(.*?)</div>', block))
     category, sep, club = footer.partition("|")
     if not sep:                      # "total" tab shows only the club
         category, club = "", footer
     return {
         "id": block.split('"', 1)[0],
-        "name": text(m.group(1)) if m else "",
+        "name": text(title),
         "bib": text(_find(r"class='bibnumber'>(.*?)</span>", block)),
         "category": category.strip(),
         "club": club.strip(),
@@ -225,10 +228,12 @@ def parse_results(page: str) -> List[Dict]:
     return out
 
 
-BLOCK_MARKERS = ("cf-challenge", "challenge-platform", "turnstile", "just a moment")
+BLOCK_MARKERS = ("/cdn-cgi/challenge-platform", "cf-challenge", "cf-turnstile", "cf_chl_opt")
+BLOCK_TITLES = ("just a moment", "attention required", "access denied", "too many requests")
 
 
 def looks_blocked(page: str) -> bool:
-    """Cloudflare-style bot challenge instead of the real page."""
-    head = (page or "")[:4000].lower()
-    return any(m in head for m in BLOCK_MARKERS) and "athleteapp" not in head[:200]
+    """Cloudflare-style bot challenge instead of the real page (markup, not page text)."""
+    head = (page or "")[:6000].lower()
+    title = _find(r"<title[^>]*>(.*?)</title>", head)
+    return any(m in head for m in BLOCK_MARKERS) or any(t in title for t in BLOCK_TITLES)

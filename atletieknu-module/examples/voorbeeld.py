@@ -23,7 +23,7 @@ def main():
                         if not c["cancelled"]]
         print("== Wedstrijden\n" + table(competitions[:10], COMPETITION_COLS))
         # 2. Time schedule: take the first competition that has a finished jump event.
-        for comp in competitions:
+        for comp in competitions[:10]:          # be gentle: at most 10 time schedules
             rows = timetable(comp["id"])
             jumps = [r for r in rows if r["is_jump"] and r["finished"]] or [r for r in rows if r["is_jump"]]
             if jumps:

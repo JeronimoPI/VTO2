@@ -378,14 +378,14 @@ class TestMainWindowQA(unittest.TestCase):
     def test_legacy_config_defaults_to_1080p120(self):
         with tempfile.TemporaryDirectory() as d:
             win = self._win(d, {"type": "device", "index": 2})
-            self.assertEqual(win._current_source_spec(), {"type": "device", "index": 2, "width": 1920,
+            self.assertEqual(win._current_source_spec(), {"type": "device", "index": 2, "mirror": False, "width": 1920,
                                                           "height": 1080, "fps": 120, "fourcc": "MJPG"})
             win.results.close()
 
     def test_rtsp_spec_has_no_mode(self):
         with tempfile.TemporaryDirectory() as d:
-            win = self._win(d, {"type": "rtsp", "url": "rtsp://h/s"})
-            self.assertEqual(win._current_source_spec(), {"type": "rtsp", "url": "rtsp://h/s"})
+            win = self._win(d, {"type": "rtsp", "url": "rtsp://h/s", "mirror": False})
+            self.assertEqual(win._current_source_spec(), {"type": "rtsp", "url": "rtsp://h/s", "mirror": False})
             win.results.close()
 
     def test_up_next_manual_mode_best(self):

@@ -14,7 +14,7 @@ def main():
     comps = [c for c in atletieknu.search_competitions("BE", days_back=30, days_ahead=0) if not c["cancelled"]]
     print(f"zoeken: {len(comps)} wedstrijden")
     assert comps and all(c["id"] and c["name"] for c in comps)
-    for comp in comps:
+    for comp in comps[:10]:
         rows = atletieknu.timetable(comp["id"])
         done = [r for r in rows if r["is_jump"] and r["finished"]]
         if done:

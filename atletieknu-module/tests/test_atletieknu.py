@@ -109,6 +109,11 @@ class TestTimetable(unittest.TestCase):
         pupv = atletieknu.find_event(rows, name="versp", group="pup-v")
         self.assertEqual([h["startlist_id"] for h in pupv], ["1624550"])
         self.assertEqual(atletieknu.find_event(rows, name="speerwerpen op de maan"), [])
+        # '13:00' as the website shows it, with or without leading zero, in any time zone
+        self.assertEqual([h["startlist_id"] for h in atletieknu.find_event(rows, time="13:00", group="PUP-V")],
+                         ["1624550"])
+        fake = [{"time": "09:30", "time_site": "09:30", "name": "Ver", "group": ""}]
+        self.assertEqual(len(atletieknu.find_event(fake, time="9:30")), 1)
 
 
 class TestStartlist(unittest.TestCase):
@@ -164,6 +169,12 @@ class TestResults(unittest.TestCase):
         self.assertEqual([(a["mark"], a["foul"], a["best"]) for a in w["attempts"]],
                          [("5,96", False, True), ("X", True, False), ("5,88", False, False)])
         self.assertIsNone(parse.parse_results(OUTDOOR)[0]["points"])
+
+    def test_athlete_without_category_or_club_is_kept(self):
+        block = ('<li data-deelnemer="7"><div class="item-title">Jan Peeters</div>'
+                 "<span class='bibnumber'>12</span></li>")
+        page_ = '<div class="tab tab-startlist">' + block + "</div>"
+        self.assertEqual(parse.parse_startlist(page_)[0]["name"], "Jan Peeters")
 
     def test_no_results_yet(self):
         self.assertEqual(parse.parse_results(TIMETABLE), [])
@@ -270,6 +281,11 @@ class TestCli(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("Brasschaat, AC Break", out)
         self.assertIn("AFGELAST", out)
+
+    def test_options_after_subcommand(self):
+        code, out = self.run_cli(["tijdschema", "45558", "--json", "--taal", "en_GB"], TIMETABLE)
+        self.assertEqual(code, 0)
+        self.assertIsInstance(json.loads(out), list)
 
     def test_tijdschema_sprong(self):
         code, out = self.run_cli(["tijdschema", "45558", "--sprong"], TIMETABLE)

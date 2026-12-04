@@ -57,20 +57,22 @@ def _pick(client: Client, args) -> Dict:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m atletieknu", description="Gegevens uit Atletiek.nu lezen.")
-    ap.add_argument("--json", action="store_true", help="uitvoer als JSON")
-    ap.add_argument("--taal", default="nl_NL", help="taal van de pagina's (standaard nl_NL)")
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="uitvoer als JSON")
+    common.add_argument("--taal", default=argparse.SUPPRESS, help="taal van de pagina's (standaard nl_NL)")
+    ap = argparse.ArgumentParser(prog="python -m atletieknu", description="Gegevens uit Atletiek.nu lezen.",
+                                 parents=[common])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    z = sub.add_parser("zoek", help="wedstrijden zoeken")
+    z = sub.add_parser("zoek", help="wedstrijden zoeken", parents=[common])
     z.add_argument("land", nargs="?", default="BE")
     z.add_argument("zoekterm", nargs="?", default="")
     z.add_argument("--terug", type=int, default=14, help="dagen terug (standaard 14)")
     z.add_argument("--vooruit", type=int, default=120, help="dagen vooruit (standaard 120)")
-    t = sub.add_parser("tijdschema", help="tijdschema van een wedstrijd")
+    t = sub.add_parser("tijdschema", help="tijdschema van een wedstrijd", parents=[common])
     t.add_argument("wedstrijd")
     t.add_argument("--sprong", action="store_true", help="alleen ver- en hink-stap-springen")
     for name in ("startlijst", "uitslag"):
-        p = sub.add_parser(name, help=f"{name} van één proef")
+        p = sub.add_parser(name, help=f"{name} van één proef", parents=[common])
         p.add_argument("wedstrijd")
         p.add_argument("startlijst", nargs="?")
         p.add_argument("onderdeel", nargs="?")
@@ -78,7 +80,8 @@ def main(argv=None) -> int:
         p.add_argument("--naam", help="(deel van) de naam van de proef, bv. ver")
         p.add_argument("--groep", help="(deel van) de groep, bv. PUP-V")
     args = ap.parse_args(argv)
-    client = Client(language=args.taal)
+    args.json = getattr(args, "json", False)
+    client = Client(language=getattr(args, "taal", "nl_NL"))
     try:
         if args.cmd == "zoek":
             rows, cols = client.search_competitions(args.land, args.zoekterm, args.terug, args.vooruit), COMPETITION_COLS

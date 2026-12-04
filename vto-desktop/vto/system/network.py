@@ -109,3 +109,48 @@ def apply_ndi_adapter(base_dir: str, adapter_name: str) -> str:
         json.dump(build_ndi_config(ip), fh, indent=2)
     os.environ["NDI_CONFIG_DIR"] = ndi_dir
     return ip
+
+
+def default_gateway() -> str:
+    """IPv4 default gateway ('' if unknown). macOS: `route -n get default`; Linux: /proc."""
+    import subprocess
+    import sys
+
+    try:
+        if sys.platform == "darwin":
+            out = subprocess.run(["route", "-n", "get", "default"], capture_output=True, text=True, timeout=3).stdout
+            for line in out.splitlines():
+                if line.strip().startswith("gateway:"):
+                    return line.split(":", 1)[1].strip()
+        elif sys.platform.startswith("linux"):
+            with open("/proc/net/route", encoding="ascii") as fh:
+                for line in fh.readlines()[1:]:
+                    f = line.split()
+                    if f[1] == "00000000" and int(f[3], 16) & 2:
+                        return socket.inet_ntoa(bytes.fromhex(f[2])[::-1])
+    except Exception:  # noqa: BLE001
+        pass
+    return ""
+
+
+def local_network_blocked(hosts=(), timeout: float = 1.5) -> bool:
+    """True when this process may not reach the local network (macOS 'Local Network' privacy).
+
+    A denied app gets EHOSTUNREACH at once, even for the router. Refused, accepted or timed
+    out connections all prove the packets were allowed out.
+    """
+    import time
+
+    from ..video.streamcheck import UNREACHABLE
+
+    targets = [h for h in list(hosts) + [default_gateway()] if h]
+    for host in targets[:3]:
+        t0 = time.monotonic()
+        try:
+            socket.create_connection((host, 80), timeout=timeout).close()
+            return False
+        except OSError as exc:
+            # an offline host also ends unreachable, but only after ARP gives up (seconds)
+            if exc.errno not in UNREACHABLE or time.monotonic() - t0 > 0.5:
+                return False
+    return bool(targets)

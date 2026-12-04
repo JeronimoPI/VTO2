@@ -12,6 +12,7 @@ create_source(spec) builds the right one from a settings dict, e.g.
 """
 from __future__ import annotations
 
+import os
 import time
 from typing import List, Optional, Tuple
 
@@ -106,21 +107,65 @@ class CaptureDeviceSource(VideoSource):
 
 
 class RTSPSource(VideoSource):
+    OPEN_TIMEOUT_MS = 10000
+
     def __init__(self, url: str):
         self.url = url
         self._cap = None
+        self._first = None
 
     def open(self) -> None:
         import cv2  # lazy
-        if not self.url:
-            raise RuntimeError("No RTSP/stream URL provided.")
-        self._cap = cv2.VideoCapture(self.url)
-        if not self._cap.isOpened():
-            raise RuntimeError(f"Could not open stream: {self.url}")
-        fps = self._cap.get(cv2.CAP_PROP_FPS)
-        self.fps = float(fps) if fps and fps > 1 else 25.0
+
+        from .streamcheck import check_rtsp, mask_url, normalize_stream_url
+
+        url = normalize_stream_url(self.url)
+        if not url:
+            raise RuntimeError("Geen RTSP-adres ingevuld (Instellingen → Bron).")
+        if url.startswith(("rtsp://", "rtsps://")):
+            ok, msg = check_rtsp(url)
+            if not ok:
+                raise RuntimeError(msg)
+        # TCP first (passes firewalls and NAT), then FFmpeg's default UDP.
+        for options in ("rtsp_transport;tcp", None):
+            cap = self._try_open(cv2, url, options)
+            if cap is not None:
+                self._cap = cap
+                fps = cap.get(cv2.CAP_PROP_FPS)
+                self.fps = float(fps) if fps and 1 < fps < 1000 else 25.0
+                return
+        raise RuntimeError(f"Kan de stream niet openen: {mask_url(url)}\n"
+                           "De camera is bereikbaar, maar levert geen beeld dat VTO kan lezen. "
+                           "Controleer het pad en de videocodec (H.264/H.265) in de camera.")
+
+    def _try_open(self, cv2, url: str, options):
+        key = "OPENCV_FFMPEG_CAPTURE_OPTIONS"
+        old = os.environ.get(key)
+        try:
+            if options:
+                os.environ[key] = options
+            else:
+                os.environ.pop(key, None)
+            cap = cv2.VideoCapture(url, cv2.CAP_FFMPEG, [
+                cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, self.OPEN_TIMEOUT_MS,
+                cv2.CAP_PROP_READ_TIMEOUT_MSEC, self.OPEN_TIMEOUT_MS])
+        finally:
+            if old is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = old
+        if cap.isOpened():
+            ok, frame = cap.read()
+            if ok and frame is not None:
+                self._first = frame
+                return cap
+        cap.release()
+        return None
 
     def read(self):
+        if self._first is not None:
+            frame, self._first = self._first, None
+            return True, frame
         if self._cap is None:
             return False, None
         return self._cap.read()
@@ -134,6 +179,23 @@ class RTSPSource(VideoSource):
 def list_ndi_sources(timeout: float = 2.0) -> List[str]:
     """Discover NDI source names on the local network. Empty list if none/unavailable."""
     return probe_ndi(timeout)[1]
+
+
+# Camera IPs asked directly (unicast) besides the normal mDNS discovery. Needed when
+# multicast does not reach this computer (Wi-Fi/switch filtering, VPN, some adapters).
+NDI_EXTRA_IPS = ""
+last_ndi_error = ""
+
+
+def set_ndi_extra_ips(ips: str) -> None:
+    global NDI_EXTRA_IPS
+    NDI_EXTRA_IPS = ",".join(p.strip() for p in (ips or "").replace(";", ",").split(",") if p.strip())
+
+
+def _new_finder():
+    from cyndilib.finder import Finder
+
+    return Finder(extra_ips=NDI_EXTRA_IPS) if NDI_EXTRA_IPS else Finder()
 
 
 def poll_ndi(finder, timeout: float, want: Optional[str] = None) -> List[str]:
@@ -162,19 +224,23 @@ def probe_ndi(timeout: float = 2.0) -> Tuple[bool, List[str]]:
         permission is still off. The scan attempt itself is what triggers the macOS
         'Local Network' permission prompt on first run.
     """
+    global last_ndi_error
+    last_ndi_error = ""
     try:
-        from cyndilib.finder import Finder  # lazy
-    except Exception:
+        from cyndilib.finder import Finder  # noqa: F401  lazy
+    except Exception as exc:  # noqa: BLE001
+        last_ndi_error = f"{type(exc).__name__}: {exc}"
         return False, []
     try:
-        finder = Finder()
+        finder = _new_finder()
         finder.open()
         names = poll_ndi(finder, timeout)
         finder.close()
         return True, names
-    except Exception:
-        # Runtime loaded but the scan errored (e.g. permission/network): treat as
-        # usable runtime with no results so the UI shows the permission hint.
+    except Exception as exc:  # noqa: BLE001
+        # Runtime loaded but the scan errored (e.g. permission/network): no results,
+        # the UI explains the likely cause and shows this text.
+        last_ndi_error = f"{type(exc).__name__}: {exc}"
         return True, []
 
 
@@ -187,21 +253,21 @@ class NDISource(VideoSource):
 
     def open(self) -> None:
         # Imports kept local so a missing NDI runtime doesn't break app start-up.
-        from cyndilib.finder import Finder
         from cyndilib.receiver import Receiver
         from cyndilib.video_frame import VideoFrameSync
         from cyndilib.wrapper.ndi_recv import RecvBandwidth, RecvColorFormat
 
-        self._finder = Finder()
+        self._finder = _new_finder()
         self._finder.open()
-        poll_ndi(self._finder, 3.0, want=self.name)
+        poll_ndi(self._finder, 5.0 if NDI_EXTRA_IPS else 3.0, want=self.name)
         source = None
         for src in self._finder.iter_sources():
             if src.name == self.name:
                 source = src
                 break
         if source is None:
-            raise RuntimeError(f"NDI source not found: {self.name}")
+            raise RuntimeError(f"NDI-bron niet gevonden: {self.name}. Kies Vernieuwen in Instellingen, "
+                               "of vul het IP-adres van de camera in bij 'NDI-camera IP'.")
 
         self._receiver = Receiver(
             color_format=RecvColorFormat.BGRX_BGRA,

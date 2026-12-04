@@ -14,6 +14,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QFont, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QCheckBox,
     QComboBox,
     QDialog,
     QFormLayout,
@@ -150,7 +151,10 @@ class SettingsDialog(QDialog):
         self.set_capture_mode(DEFAULT_MODE)
 
         self.rtsp_url = QLineEdit()
-        self.rtsp_url.setPlaceholderText("rtsp://user:pass@host:554/stream")
+        self.rtsp_url.setPlaceholderText("rtsp://192.168.0.222:554/stream/main")
+        self.rtsp_url.setToolTip("Het volledige adres zoals in VLC, met rtsp:// ervoor.\n"
+                                 "Met login: rtsp://gebruiker:wachtwoord@192.168.0.222:554/pad")
+        self.rtsp_url.editingFinished.connect(self._normalize_rtsp)
         src_form.addRow("RTSP-adres", self.rtsp_url)
 
         ndi_row = QHBoxLayout()
@@ -163,6 +167,19 @@ class SettingsDialog(QDialog):
         ndi_row.addWidget(self.ndi_refresh)
         self.ndi_row_label = QLabel("NDI-bron")
         src_form.addRow(self.ndi_row_label, ndi_row)
+
+        self.ndi_ip = QLineEdit()
+        self.ndi_ip.setPlaceholderText("optioneel, bv. 192.168.0.222")
+        self.ndi_ip.setToolTip("Vul het IP-adres van de NDI-camera in als VTO ze niet vanzelf vindt.\n"
+                               "VTO vraagt de camera dan rechtstreeks. Meerdere adressen: scheid met komma's.")
+        self.ndi_ip.editingFinished.connect(self.source_changed.emit)
+        src_form.addRow("NDI-camera IP", self.ndi_ip)
+
+        self.mirror = QCheckBox("Beeld spiegelen (links \u2194 rechts)")
+        self.mirror.setToolTip("Spiegelt het live beeld, de opname en de metingen. "
+                               "Zet de referentie opnieuw na het wijzigen.")
+        self.mirror.toggled.connect(lambda _c: self.source_changed.emit())
+        src_form.addRow("Spiegelen", self.mirror)
 
         outer.addWidget(src_box)
         outer.addStretch(1)
@@ -214,11 +231,18 @@ class SettingsDialog(QDialog):
     def _on_type(self, idx: int) -> None:
         for w in (self.cap_res, self.cap_fps, self.cap_fmt, self.cap_mem):
             self._src_form.setRowVisible(w, idx == 0)
-        self.device_index.setVisible(idx == 0)
-        self.rtsp_url.setVisible(idx == 1)
-        self.ndi_combo.setVisible(idx == 2)
-        self.ndi_refresh.setVisible(idx == 2)
-        self.ndi_row_label.setVisible(idx == 2)
+        self._src_form.setRowVisible(self.device_index, idx == 0)
+        self._src_form.setRowVisible(self.rtsp_url, idx == 1)
+        self._src_form.setRowVisible(self.ndi_row_label, idx == 2)
+        self._src_form.setRowVisible(self.ndi_ip, idx == 2)
+        self.source_changed.emit()
+
+    def _normalize_rtsp(self) -> None:
+        from ..video.streamcheck import normalize_stream_url
+
+        fixed = normalize_stream_url(self.rtsp_url.text())
+        if fixed != self.rtsp_url.text():
+            self.rtsp_url.setText(fixed)
         self.source_changed.emit()
 
     def selected_adapter(self) -> str:

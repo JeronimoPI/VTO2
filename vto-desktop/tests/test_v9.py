@@ -477,13 +477,13 @@ class TestSettingsAndScoreboard(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as d:
             cfg = Config(os.path.join(d, "s.json"))
-            cfg.set("source", {"type": "device", "index": 1, "width": 1280, "height": 720, "fps": 100,
+            cfg.set("source", {"type": "device", "index": 1, "mirror": False, "width": 1280, "height": 720, "fps": 100,
                                "fourcc": "MJPG"})
             cfg.save()
             win = MainWindow(Config(cfg.path))
             win._ndi_started = True
             spec = win._current_source_spec()
-            self.assertEqual(spec, {"type": "device", "index": 1, "width": 1280, "height": 720, "fps": 100,
+            self.assertEqual(spec, {"type": "device", "index": 1, "mirror": False, "width": 1280, "height": 720, "fps": 100,
                                     "fourcc": "MJPG"})
             self.assertIn("1280\u00d7720 @ 100 fps", win.active_source_label.text())
             win._on_capture_stats(98.6, 1280, 720)

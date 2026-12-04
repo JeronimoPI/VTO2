@@ -60,14 +60,22 @@ class _NdiScanThread(QThread):
 
     finished_scan = Signal(bool, list)  # (runtime_ok, names)
 
-    def __init__(self, timeout: float = 2.5, parent=None):
+    def __init__(self, timeout: float = 2.5, parent=None, lan_hosts=()):
         super().__init__(parent)
         self._timeout = timeout
+        self._lan_hosts = list(lan_hosts)
+        self.blocked = False        # macOS denies VTO local network access
+        self.error = ""
 
     def run(self) -> None:
-        from ..video.sources import probe_ndi
+        from ..video import sources
 
-        runtime_ok, names = probe_ndi(self._timeout)
+        runtime_ok, names = sources.probe_ndi(self._timeout)
+        self.error = sources.last_ndi_error
+        if runtime_ok and not names and sys.platform == "darwin":
+            from ..system.network import local_network_blocked
+
+            self.blocked = local_network_blocked(self._lan_hosts)
         self.finished_scan.emit(runtime_ok, list(names))
 
 
@@ -269,6 +277,7 @@ class MainWindow(QMainWindow):
         self.ndi_refresh = self.settings.ndi_refresh
         self.settings.refresh_ndi.connect(self._refresh_ndi)
         self.settings.source_changed.connect(self._update_active_source_label)
+        self.settings.mirror.toggled.connect(self._on_mirror_toggled)
         self.source_type.currentIndexChanged.connect(self._on_source_type_changed)
 
         self.settings_btn = QPushButton("Instellingen")
@@ -526,6 +535,8 @@ class MainWindow(QMainWindow):
         pre = float(self.config.get("pre_seconds", 3.0))
         self.settings.set_clip_seconds(pre + float(self.config.get("post_seconds", 5.0)), pre)
         self.rtsp_url.setText(src.get("url", ""))
+        self.settings.ndi_ip.setText(src.get("ndi_ip", ""))
+        self.settings.mirror.setChecked(bool(src.get("mirror", False)))
         if src.get("ndi_name"):
             self.ndi_combo.addItem(src["ndi_name"])
 
@@ -577,6 +588,14 @@ class MainWindow(QMainWindow):
         self.config.save()
 
     # ================================================================ sources
+    def _on_mirror_toggled(self, on: bool) -> None:
+        if self.capture is not None:
+            self.capture.mirror = on            # takes effect on the next frame
+        src = dict(self.config.get("source", {}))
+        src["mirror"] = on
+        self.config.set("source", src)
+        self.config.save()
+
     def _on_source_type_changed(self, idx: int) -> None:
         # Widget visibility is handled by the settings dialog; here we only refresh
         # the compact active-source label on the main screen.
@@ -584,11 +603,18 @@ class MainWindow(QMainWindow):
 
     def _current_source_spec(self) -> dict:
         idx = self.source_type.currentIndex()
+        mirror = self.settings.mirror.isChecked()
         if idx == 0:
-            return {"type": "device", "index": self.device_index.value(), **self.settings.capture_mode()}
+            return {"type": "device", "index": self.device_index.value(), "mirror": mirror,
+                    **self.settings.capture_mode()}
         if idx == 1:
-            return {"type": "rtsp", "url": self.rtsp_url.text().strip()}
-        return {"type": "ndi", "name": self._selected_ndi_name()}
+            from ..video.streamcheck import normalize_stream_url
+
+            return {"type": "rtsp", "url": normalize_stream_url(self.rtsp_url.text()), "mirror": mirror}
+        from ..video import sources
+
+        sources.set_ndi_extra_ips(self.settings.ndi_ip.text())
+        return {"type": "ndi", "name": self._selected_ndi_name(), "mirror": mirror}
 
     _NDI_PLACEHOLDERS = {"Zoeken naar NDI-bronnen…", "Geen NDI-bronnen gevonden"}
 
@@ -612,7 +638,18 @@ class MainWindow(QMainWindow):
         where = f"via {self._ndi_ip}" if self._ndi_ip else "op alle netwerken"
         self._set_status(f"Zoeken naar NDI-bronnen {where}…")
 
-        self._ndi_scan = _NdiScanThread(2.5, self)
+        from ..video import sources
+        from ..video.streamcheck import _host_port, normalize_stream_url
+
+        sources.set_ndi_extra_ips(self.settings.ndi_ip.text())
+        src = dict(self.config.get("source", {}))
+        if src.get("ndi_ip", "") != self.settings.ndi_ip.text().strip():
+            src["ndi_ip"] = self.settings.ndi_ip.text().strip()
+            self.config.set("source", src)
+            self.config.save()
+        lan = [h for h in (sources.NDI_EXTRA_IPS.split(",")[0] if sources.NDI_EXTRA_IPS else "",
+                           _host_port(normalize_stream_url(self.rtsp_url.text()))[0]) if h]
+        self._ndi_scan = _NdiScanThread(4.0 if sources.NDI_EXTRA_IPS else 2.5, self, lan_hosts=lan)
         self._ndi_scan.finished_scan.connect(self._on_ndi_found)
         self._ndi_scan.start()
 
@@ -640,23 +677,34 @@ class MainWindow(QMainWindow):
             self._set_status("NDI-runtime niet gevonden — installeer NDI Tools/runtime op deze Mac.")
             return
 
-        self._set_status("Geen NDI-bronnen gevonden.")
-        self._maybe_warn_local_network()
+        scan = self.sender() if isinstance(self.sender(), _NdiScanThread) else self._ndi_scan
+        blocked = bool(getattr(scan, "blocked", False))
+        error = getattr(scan, "error", "")
+        self._set_status("Geen NDI-bronnen gevonden" + (" — macOS blokkeert het lokale netwerk voor VTO."
+                                                        if blocked else "."))
+        self._maybe_warn_local_network(blocked, error)
 
-    def _maybe_warn_local_network(self) -> None:
-        """On macOS, guide the user to the Local Network permission when a scan
-        finds nothing (the usual cause when NDI cameras are expected)."""
-        if self._ndi_permission_warned or sys.platform != "darwin":
+    def _maybe_warn_local_network(self, blocked: bool = False, error: str = "") -> None:
+        """Explain why no NDI source was found: macOS privacy (measured), or what to try."""
+        from ..video.streamcheck import MAC_PERMISSION_HINT
+
+        if self._ndi_permission_warned and not blocked:
             return
         self._ndi_permission_warned = True
-        QMessageBox.information(
-            self,
-            "Lokaal netwerk",
-            "Er zijn geen NDI-bronnen gevonden.\n\n"
-            "Verwacht je wel camera's op het netwerk, zet dan de toegang aan via:\n"
-            "Systeeminstellingen → Privacy en beveiliging → Lokaal netwerk → VTO.\n\n"
-            "RTSP-streams en het camera-adres (Cam Control) kun je altijd handmatig invoeren.",
-        )
+        if blocked:
+            text = "Er zijn geen NDI-bronnen gevonden.\n\n" + MAC_PERMISSION_HINT
+        else:
+            text = ("Er zijn geen NDI-bronnen gevonden.\n\n"
+                    "Zie je de camera wel in NDI Monitor? Vul dan in Instellingen → Bron het IP-adres "
+                    "van de camera in bij 'NDI-camera IP' en kies Vernieuwen. VTO vraagt de camera dan "
+                    "rechtstreeks (nodig als het netwerk zoekberichten tegenhoudt).\n\n"
+                    "Kies bij Netwerkkaart de kaart waarop de camera zit, of 'Automatisch'.")
+            if sys.platform == "darwin":
+                text += ("\n\nControleer ook Systeeminstellingen → Privacy en beveiliging → "
+                         "Lokaal netwerk → VTO.")
+        if error:
+            text += f"\n\nTechnische melding: {error}"
+        QMessageBox.information(self, "NDI-bronnen", text)
 
     def _toggle_capture(self) -> None:
         if self.capture is not None:
@@ -666,8 +714,10 @@ class MainWindow(QMainWindow):
         self.config.set("source", {
             "type": spec.get("type"),
             "index": self.device_index.value(),
-            "url": self.rtsp_url.text().strip(),
+            "url": spec.get("url", self.rtsp_url.text().strip()),
             "ndi_name": self._selected_ndi_name(),
+            "ndi_ip": self.settings.ndi_ip.text().strip(),
+            "mirror": self.settings.mirror.isChecked(),
             **self.settings.capture_mode(),
         })
         self.config.set("network_adapter", self.settings.selected_adapter())
