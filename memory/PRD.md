@@ -183,3 +183,4 @@ app, **VTO — Video Take-Off**, to judge the take-off in long jump / triple jum
   capture/recording stay at 120/240. Suspect macOS event-loop wake-up throttling (App Nap/timer coalescing on headless VMs);
   needs check on a real Mac; candidate fix NSAppSleepDisabled in Info.plist.
 - Helpers: memory/run_status.sh <run>, memory/job_status.sh <job...> (GitHub jobs API intermittently returns 500: retry).
+- 2026-12-04 v0.3.3 RELEASED: run 47282782113 (commit ced5499), all jobs + publish success.
