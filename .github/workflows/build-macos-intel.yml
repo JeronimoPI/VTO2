@@ -89,7 +89,7 @@ jobs:
 
       - name: Upload self-test report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: VTO-macOS-Intel-selftest
           path: |
@@ -108,7 +108,7 @@ jobs:
       - name: Rename DMG with architecture
         run: mv "${APP_NAME}.dmg" "${APP_NAME}-${ARCH}.dmg"
       - name: Upload DMG artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: VTO-macOS-Intel
           path: vto-desktop/VTO-Intel.dmg
