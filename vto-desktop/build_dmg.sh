@@ -29,6 +29,9 @@ fi
 echo "==> Self-test of the bundled app (all dependencies present?)"
 "${APP_PATH}/Contents/MacOS/${APP_NAME}" --self-test selftest.json
 
+echo "==> Startup test of the bundled app (main window + 120 fps capture to file)"
+"${APP_PATH}/Contents/MacOS/${APP_NAME}" --smoke-test startup.json
+
 echo "==> Creating ${APP_NAME}.dmg"
 if command -v create-dmg >/dev/null 2>&1; then
   create-dmg \

@@ -15,7 +15,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from vto.video import capture as capture_mod  # noqa: E402
 from vto.video import recorder, sources  # noqa: E402
 
-from tests.test_v9 import FakeCamera  # noqa: E402
+from tests.test_v9 import FakeCamera, pump  # noqa: E402
 
 
 def _app():
@@ -141,14 +141,18 @@ class TestUserCase120fps(unittest.TestCase):
             burned = []
             with mock.patch.object(capture_mod, "create_source", return_value=cam):
                 th = capture_mod.CaptureThread({"type": "device"}, pre_seconds=3.0, post_seconds=5.0)
-                th.frame_ready.connect(lambda f: shown.append(1), Qt.DirectConnection)
-                th.stats.connect(lambda fps, w, h: stats.append((time.time(), fps, w, h)), Qt.DirectConnection)
+                th.frame_ready.connect(lambda f: shown.append(time.perf_counter()), Qt.DirectConnection)
+                th.stats.connect(lambda fps, w, h: stats.append((time.perf_counter(), fps, w, h)),
+                                 Qt.DirectConnection)
                 th.recording_saved.connect(lambda p: (saved.setdefault("p", p), done.set()), Qt.DirectConnection)
                 th.recording_failed.connect(lambda e: (saved.setdefault("e", e), done.set()), Qt.DirectConnection)
                 th.start()
-                time.sleep(3.3)  # pre-roll full
+                pump(3.3)  # pre-roll full; GUI event loop running as in the app
                 th.start_recording(path, burn=lambda f: (burned.append(1), f)[1])
-                self.assertTrue(done.wait(30), "recording never finished")
+                end = time.perf_counter() + 30
+                while not done.is_set() and time.perf_counter() < end:
+                    pump(0.05)
+                self.assertTrue(done.is_set(), "recording never finished")
                 th.stop()
                 th.wait(3000)
             self.assertNotIn("e", saved, saved)
@@ -156,8 +160,12 @@ class TestUserCase120fps(unittest.TestCase):
             raw = recorder.find_raw(saved["p"])
             self.assertIsNotNone(raw)
             raw_frames, raw_fps = recorder.load_clip_frames(raw)
+            window = shown[-1] - shown[0]
+            # informational only (real-time, runner dependent): shown frames / their own time span
             print(f"\n[user case] clip={os.path.basename(saved['p'])} frames={len(frames)} fps={fps:.2f} "
-                  f"raw={len(raw_frames)} stats={[round(s[1], 1) for s in stats]} shown/s~{len(shown)}")
+                  f"raw={len(raw_frames)} stats={[round(s[1], 1) for s in stats]} "
+                  f"shown={len(shown)} in {window:.2f} s = {len(shown) / window:.1f}/s")
+            self.assertLessEqual(len(shown), window * 60 + 2)   # never above the 60 fps cap
             self.assertGreater(len(frames), 900)          # 8 s x 120 = 960, NOT 135
             self.assertLess(len(frames), 1000)
             self.assertEqual(len(frames), len(raw_frames))
@@ -179,12 +187,14 @@ class TestUserCase120fps(unittest.TestCase):
         with mock.patch.object(capture_mod, "create_source", return_value=cam):
             th = capture_mod.CaptureThread({"type": "device"}, pre_seconds=1.0, post_seconds=1.0)
             th.frame_ready.connect(lambda f: shown.append(1), Qt.DirectConnection)
+            t0 = time.perf_counter()
             th.start()
-            time.sleep(2.0)
+            pump(2.0)
             th.stop()
             th.wait(3000)
+            elapsed = time.perf_counter() - t0
         self.assertGreater(cam.n, 400)
-        self.assertLessEqual(len(shown) / 2.0, 62)
+        self.assertLessEqual(len(shown), elapsed * 60 + 2)
         # pre-roll is time based: ~1 s of frames
         self.assertTrue(200 <= len(th._buffer) <= 245, len(th._buffer))
 

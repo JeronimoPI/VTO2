@@ -1,58 +1,108 @@
 """Threaded capture with a continuous pre-roll buffer and record-on-demand.
 
 A QThread continuously pulls frames from the selected source, keeps the most recent
-`pre_seconds` in an in-memory ring buffer, and emits each frame for live display. When
-recording is triggered it snapshots the pre-roll and keeps appending for `post_seconds`,
-then hands the frames off to the clip writer on a worker thread.
+`pre_seconds` in an in-memory ring buffer and appends every frame to a running recording.
+The live view is decoupled: at most DISPLAY_FPS frames are offered to the GUI through a
+one-frame mailbox, so a slow GUI can never queue frames or slow down capture.
+All timing uses one monotonic integer-nanosecond clock (injectable for tests).
 """
 from __future__ import annotations
 
 import threading
 import time
 from collections import deque
-from typing import Optional
+from typing import Callable, Optional
 
-from PySide6.QtCore import QThread, Signal
+from PySide6.QtCore import QThread, Qt, Signal
 
 from .recorder import measured_fps, sane_fps, write_clip_pair
 from .sources import create_source
 
-
 DISPLAY_FPS = 60.0
+NS = 1_000_000_000
 
 
-def due_for_display(now: float, last_shown: float) -> bool:
-    """Live view at most DISPLAY_FPS. The 0.9 margin matters: at 120 fps frames come every
-    8.3 ms, and an exact 16.67 ms threshold was often missed by a hair (~30 shown per second)."""
-    return now - last_shown >= 0.9 / DISPLAY_FPS
+class DisplayThrottle:
+    """Live-view limiter on a fixed time grid (integer ns, no float boundary errors).
+
+    Each shown frame moves the deadline by exactly one interval, so ordinary lateness does
+    not push later deadlines back (no cumulative drift) and the long-term rate cannot exceed
+    `max_fps`. Frames up to interval/4 early still count (capture jitter). A frame more than
+    half an interval late restarts the grid at that frame: no catch-up bursts after a stall.
+    """
+
+    def __init__(self, max_fps: float = DISPLAY_FPS):
+        self.interval = round(NS / max_fps)
+        self.tolerance = self.interval // 4
+        self.max_late = self.interval // 2
+        self._next: Optional[int] = None
+
+    def due(self, now_ns: int) -> bool:
+        if self._next is not None and now_ns < self._next - self.tolerance:
+            return False
+        if self._next is None or now_ns - self._next > self.max_late:
+            self._next = now_ns + self.interval
+        else:
+            self._next += self.interval
+        return True
+
+
+class LatestFrame:
+    """One-slot hand-off to the GUI thread: a newer frame replaces the waiting one."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._frame = None
+
+    def put(self, frame) -> bool:
+        """Store `frame`; True when the slot was empty (the GUI must be notified)."""
+        with self._lock:
+            was_empty = self._frame is None
+            self._frame = frame
+            return was_empty
+
+    def take(self):
+        with self._lock:
+            frame, self._frame = self._frame, None
+            return frame
 
 
 class CaptureThread(QThread):
     stats = Signal(float, int, int)     # measured capture fps, width, height (every second)
-    frame_ready = Signal(object)        # numpy BGR frame for live display
+    frame_ready = Signal(object)        # numpy BGR frame for live display (GUI thread)
     recording_started = Signal()
     recording_saved = Signal(str)       # output path
     recording_failed = Signal(str)
     error = Signal(str)
     info = Signal(str)
+    _frame_waiting = Signal()           # internal: mailbox went from empty to full
 
     def __init__(self, source_spec: dict, pre_seconds: float = 3.0,
-                 post_seconds: float = 5.0, parent=None):
+                 post_seconds: float = 5.0, parent=None,
+                 clock: Callable[[], int] = time.perf_counter_ns):
         super().__init__(parent)
         self.source_spec = source_spec
         self.pre_seconds = float(pre_seconds)
         self.post_seconds = float(post_seconds)
         self.fps = 30.0
+        self._clock = clock
 
-        self._buffer: deque = deque()
+        self._buffer: deque = deque()   # (t_ns, frame) of the last pre_seconds
         self._lock = threading.Lock()
         self._running = False
 
         self._recording = False
-        self._record_until = 0.0
+        self._record_until = 0
         self._record_frames: list = []
         self._output_path: Optional[str] = None
         self._burn = None
+
+        self._throttle = DisplayThrottle()
+        self._latest = LatestFrame()
+        self._stats_start: Optional[int] = None
+        self._stats_n = 0
+        # The QThread object lives in the GUI thread, so this slot runs there.
+        self._frame_waiting.connect(self._deliver_frame, Qt.QueuedConnection)
 
     # ---- lifecycle -----------------------------------------------------------
     def stop(self) -> None:
@@ -69,39 +119,44 @@ class CaptureThread(QThread):
         self.fps = sane_fps(source.fps)
         self.info.emit(f"Bron geopend: {getattr(source, 'mode_text', '') or f'~{self.fps:.0f} fps'}")
         self._running = True
-        last_emit = 0.0
-        stats_start, stats_n = time.time(), 0
-
         try:
             while self._running:
                 ok, frame = source.read()
                 if not ok or frame is None:
                     time.sleep(0.005)
                     continue
-                now = time.time()
-                with self._lock:
-                    # Pre-roll is kept by time, so a wrong reported fps cannot bloat it.
-                    self._buffer.append((now, frame))
-                    while self._buffer and now - self._buffer[0][0] > self.pre_seconds:
-                        self._buffer.popleft()
-                    if self._recording:
-                        self._record_frames.append((now, frame))
-                        if now >= self._record_until:
-                            self._finish_recording()
-                # Every frame is captured; the live view gets at most DISPLAY_FPS, so painting
-                # in the GUI thread cannot slow down reading at 100+ fps.
-                if due_for_display(now, last_emit):
-                    last_emit = now
-                    self.frame_ready.emit(frame)
-                stats_n += 1
-                if now - stats_start >= 1.0:
-                    h, w = frame.shape[:2]
-                    self.stats.emit(stats_n / (now - stats_start), w, h)
-                    stats_start, stats_n = now, 0
+                self._on_frame(frame, self._clock())
         except Exception as exc:  # noqa: BLE001
             self.error.emit(str(exc))
         finally:
             source.release()
+
+    def _on_frame(self, frame, now: int) -> None:
+        """Every frame goes to pre-roll/recording; only the live view is rate limited."""
+        with self._lock:
+            # Pre-roll is kept by time, so a wrong reported fps cannot bloat it.
+            self._buffer.append((now, frame))
+            pre_ns = self.pre_seconds * NS
+            while self._buffer and now - self._buffer[0][0] > pre_ns:
+                self._buffer.popleft()
+            if self._recording:
+                self._record_frames.append((now, frame))
+                if now >= self._record_until:
+                    self._finish_recording()
+        if self._throttle.due(now) and self._latest.put(frame):
+            self._frame_waiting.emit()
+        if self._stats_start is None:
+            self._stats_start = now
+        self._stats_n += 1
+        if now - self._stats_start >= NS:
+            h, w = frame.shape[:2]
+            self.stats.emit((self._stats_n - 1) * NS / (now - self._stats_start), w, h)
+            self._stats_start, self._stats_n = now, 1
+
+    def _deliver_frame(self) -> None:
+        frame = self._latest.take()
+        if frame is not None:
+            self.frame_ready.emit(frame)
 
     # ---- recording -----------------------------------------------------------
     def start_recording(self, output_path: str, burn=None) -> None:
@@ -113,7 +168,7 @@ class CaptureThread(QThread):
             self._burn = burn
             self._output_path = output_path
             self._record_frames = list(self._buffer)  # pre-roll snapshot
-            self._record_until = time.time() + self.post_seconds
+            self._record_until = self._clock() + round(self.post_seconds * NS)
             self._recording = True
         self.recording_started.emit()
 
@@ -124,7 +179,7 @@ class CaptureThread(QThread):
         self._recording = False
         self._record_frames = []
         self._output_path = None
-        fps = measured_fps([t for t, _ in frames], self.fps)
+        fps = measured_fps([t / NS for t, _ in frames], self.fps)
         frames = [f for _, f in frames]
         burn, self._burn = self._burn, None
 

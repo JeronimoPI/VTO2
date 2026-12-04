@@ -49,15 +49,15 @@ class TestAppIcon(unittest.TestCase):
     def test_icon_files(self):
         from PIL import Image
 
-        ico = Image.open(os.path.join(ROOT, "assets", "vto.ico"))
-        self.assertIn((256, 256), ico.ico.sizes())
-        self.assertIn((16, 16), ico.ico.sizes())
-        icns = Image.open(os.path.join(ROOT, "assets", "vto.icns"))
-        self.assertEqual(icns.format, "ICNS")
-        png = Image.open(os.path.join(ROOT, "assets", "vto_icon.png"))
-        self.assertEqual(png.size, (1024, 1024))
-        self.assertEqual(png.getpixel((2, 2))[3], 0)        # transparent corner, no white
-        self.assertEqual(png.getpixel((512, 512))[3], 255)
+        with Image.open(os.path.join(ROOT, "assets", "vto.ico")) as ico:
+            self.assertIn((256, 256), ico.ico.sizes())
+            self.assertIn((16, 16), ico.ico.sizes())
+        with Image.open(os.path.join(ROOT, "assets", "vto.icns")) as icns:
+            self.assertEqual(icns.format, "ICNS")
+        with Image.open(os.path.join(ROOT, "assets", "vto_icon.png")) as png:
+            self.assertEqual(png.size, (1024, 1024))
+            self.assertEqual(png.getpixel((2, 2))[3], 0)        # transparent corner, no white
+            self.assertEqual(png.getpixel((512, 512))[3], 255)
 
     def test_packaging_uses_icons(self):
         with open(os.path.join(ROOT, "vto.spec"), encoding="utf-8") as fh:

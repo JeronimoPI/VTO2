@@ -1,4 +1,5 @@
 import os
+import random
 import sys
 import tempfile
 import threading
@@ -13,27 +14,121 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from vto.video import capture as capture_mod  # noqa: E402
 from vto.video import recorder, sources  # noqa: E402
 
+NS = capture_mod.NS
+INTERVAL = capture_mod.DisplayThrottle().interval
+TOL = capture_mod.DisplayThrottle().tolerance
+
+
+def _app():
+    from PySide6.QtWidgets import QApplication
+
+    return QApplication.instance() or QApplication([])
+
+
+def pump(seconds: float) -> None:
+    """Real-time helper: keep the Qt event loop running (as the GUI does)."""
+    app, end = _app(), time.perf_counter() + seconds
+    while time.perf_counter() < end:
+        app.processEvents()
+        time.sleep(0.002)
+    app.processEvents()
+
 
 class FakeCamera(sources.VideoSource):
-    """Delivers frames at a fixed rate, like a 120 fps capture card."""
+    """Real-time source at a fixed rate, like a 120 fps capture card. Its schedule is
+    absolute, so a late wake-up is caught up and the frame count follows elapsed time."""
 
     def __init__(self, fps=120.0, size=(240, 320)):
         self.fps, self.size, self.n = fps, size, 0
-        self._next = time.time()
+        self.last = None
+        self._next = time.perf_counter()
 
     def open(self):
-        self._next = time.time()
+        self._next = time.perf_counter()
 
     def read(self):
-        wait = self._next - time.time()
+        wait = self._next - time.perf_counter()
         if wait > 0:
             time.sleep(wait)
         self._next += 1.0 / self.fps
         self.n += 1
-        return True, np.full((*self.size, 3), self.n % 255, np.uint8)
+        self.last = np.full((*self.size, 3), self.n % 255, np.uint8)
+        return True, self.last
 
     def release(self):
         pass
+
+
+class SimClock:
+    def __init__(self):
+        self.now = 0
+
+    def __call__(self):
+        return self.now
+
+
+class SimCamera(sources.VideoSource):
+    """Deterministic source: frame i 'arrives' at stamps[i] (ns) on the shared SimClock.
+    `gui_every` = process GUI events every n reads (None: GUI never runs during capture).
+    `hooks` = {frame index: callable(thread)} to e.g. start a recording at an exact time."""
+
+    def __init__(self, stamps, clock, thread_ref, fps=120.0, gui_every=1, hooks=None):
+        self.stamps, self.clock, self.thread_ref = stamps, clock, thread_ref
+        self.fps, self.gui_every, self.hooks = fps, gui_every, hooks or {}
+        self.frames, self.i = [], 0
+
+    def open(self):
+        pass
+
+    def read(self):
+        if self.gui_every and self.i % self.gui_every == 0:
+            _app().processEvents()      # the GUI thread gets a turn between frames
+        if self.i >= len(self.stamps):
+            self.thread_ref[0].stop()
+            return False, None
+        self.clock.now = self.stamps[self.i]
+        if self.i in self.hooks:
+            self.hooks[self.i](self.thread_ref[0])
+        frame = np.full((2, 2, 3), self.i % 255, np.uint8)
+        self.frames.append(frame)
+        self.i += 1
+        return True, frame
+
+    def release(self):
+        _app().processEvents()
+
+
+def even_stamps(fps, seconds, start=NS):
+    return [start + round(i * NS / fps) for i in range(round(fps * seconds))]
+
+
+def oversleep_stamps(fps, seconds, max_late_s, seed):
+    """Absolute schedule + random late wake-ups (what time.sleep does on a busy CI Mac)."""
+    rnd, out, prev = random.Random(seed), [], 0
+    for i in range(round(fps * seconds)):
+        t = max(NS + round(i * NS / fps), prev) + round(rnd.uniform(0, max_late_s) * NS)
+        out.append(t)
+        prev = t
+    return out
+
+
+def throttle_picks(stamps):
+    th = capture_mod.DisplayThrottle()
+    return [t for t in stamps if th.due(t)]
+
+
+def legacy_reset_rule(stamps, margin=0.9):
+    """v0.3.3-rc rule: shown when now - last_shown >= margin/60 (deadline reset to arrival)."""
+    shown, last = [], -1e18
+    for t in stamps:
+        if (t - last) / NS >= margin / 60:
+            shown.append(t)
+            last = t
+    return shown
+
+
+def rate(shown, stamps):
+    return len(shown) * NS / (stamps[-1] - stamps[0])
 
 
 class TestDeviceMode(unittest.TestCase):
@@ -85,45 +180,190 @@ class TestDeviceMode(unittest.TestCase):
         self.assertAlmostEqual(sources.clip_memory_gb(1920, 1080, 120, 8), 5.97, places=2)
 
 
-class TestDisplayRule(unittest.TestCase):
-    """Deterministic timestamps: shared CI machines wake threads late, so rates are not
-    measured with real threads here."""
+class TestDisplayThrottle(unittest.TestCase):
+    """Pure throttle logic on simulated ns timestamps: independent of runner speed."""
 
-    def _shown_per_second(self, stamps):
+    def test_rates_for_common_and_non_integer_sources(self):
+        for fps in (30, 50, 60, 100, 120, 240, 29.97, 59.94, 119.88, 239.76):
+            stamps = even_stamps(fps, 10)
+            shown = throttle_picks(stamps)
+            self.assertAlmostEqual(len(shown), min(fps, 60) * 10, delta=2, msg=fps)
+
+    def test_sources_up_to_60_show_every_frame(self):
+        for fps in (24, 25, 30, 50, 59.94, 60):
+            stamps = even_stamps(fps, 5)
+            self.assertEqual(throttle_picks(stamps), stamps, fps)
+
+    def test_120fps_shows_exactly_every_second_frame(self):
+        stamps = even_stamps(120, 10)
+        self.assertEqual(throttle_picks(stamps), stamps[::2])
+
+    def test_240fps_shows_exactly_every_fourth_frame(self):
+        stamps = even_stamps(240, 10)
+        self.assertEqual(throttle_picks(stamps), stamps[::4])
+
+    def test_never_above_60_for_any_arrival_pattern(self):
+        """Hard bound: in every window of length W at most W*60 + 1 frames are shown."""
+        for seed in range(40):
+            rnd = random.Random(seed)
+            stamps, t = [], NS
+            for _ in range(3000):
+                t += rnd.choice((0, 1, round(NS / 1000), round(NS / 240), round(NS / 120),
+                                 round(NS / 61), round(NS / 59), round(NS / 20)))
+                stamps.append(t)
+            shown = throttle_picks(stamps)
+            for a in range(0, len(shown), 7):
+                for b in range(a + 1, len(shown)):
+                    window = shown[b] - shown[a] + TOL
+                    self.assertLessEqual(b - a, window // INTERVAL + 1, (seed, a, b))
+            gaps = [y - x for x, y in zip(shown, shown[1:])]
+            self.assertGreaterEqual(min(gaps), INTERVAL // 2 - TOL, seed)   # never two at once
+
+    def test_no_cumulative_drift_long_run(self):
+        for fps, expect in ((120, 36000), (240, 36000), (60, 36000), (59.94, 35964), (30, 18000)):
+            stamps = even_stamps(fps, 600)                       # 10 minutes
+            self.assertAlmostEqual(len(throttle_picks(stamps)), expect, delta=1, msg=fps)
+        # 119.88 against the 60.000 grid: between every 2nd frame (59.94/s) and the 60/s cap
+        n = len(throttle_picks(even_stamps(119.88, 600)))
+        self.assertTrue(35964 - 1 <= n <= 36000 + 1, n)
+
+    def test_late_wakeups_keep_60(self):
+        """The CI failure: 120 fps arriving up to 8 ms late. Grid rule stays ~60 fps."""
+        for seed in range(10):
+            stamps = oversleep_stamps(120, 10, 0.008, seed)
+            self.assertGreater(rate(throttle_picks(stamps), stamps), 58.5, seed)
+            self.assertLessEqual(rate(throttle_picks(stamps), stamps), 60.2, seed)
+
+    def test_stall_then_burst_shows_one_and_resyncs(self):
+        stamps = even_stamps(120, 1)
+        stall_end = stamps[-1] + NS // 5                        # 200 ms nothing
+        burst = [stall_end + k * 40_000 for k in range(24)]     # 24 buffered frames in 1 ms
+        after = [burst[-1] + round((k + 1) * NS / 120) for k in range(240)]
+        th = capture_mod.DisplayThrottle()
+        picks = {t for t in stamps + burst + after if th.due(t)}
+        self.assertEqual(len(picks & set(burst)), 1)            # no catch-up burst
+        self.assertAlmostEqual(len(picks & set(after)), 120, delta=1)   # back to 60/s
+
+    def test_detects_known_regressions(self):
+        """The assertions above must fail for the two earlier rules."""
+        even = even_stamps(120, 10)
+        exact = [t / NS for t in even]
         shown, last = 0, 0.0
-        for t in stamps:
-            if capture_mod.due_for_display(t, last):
+        for t in exact:
+            if t - last >= 1.0 / 60:                            # v0.3.2: exact float threshold
                 shown, last = shown + 1, t
-        return shown / (stamps[-1] - stamps[0])
+        self.assertLess(shown / 10, 45)                         # every 3rd frame on float rounding
+        late = oversleep_stamps(120, 10, 0.008, 0)
+        self.assertLess(rate(legacy_reset_rule(late), late), 54)   # 0.9-margin reset rule drifts
 
-    def test_even_frames(self):
-        for fps, expect in ((120, 60), (240, 60), (100, 50), (60, 60), (50, 50), (30, 30)):
-            stamps = [1.0 + i / fps for i in range(fps * 10)]
-            self.assertAlmostEqual(self._shown_per_second(stamps), expect, delta=1.5, msg=fps)
 
-    def test_jittered_120fps(self):
-        import random
+class TestLatestFrame(unittest.TestCase):
+    def test_slot_keeps_only_newest_and_signals_once(self):
+        box = capture_mod.LatestFrame()
+        self.assertTrue(box.put("a"))
+        self.assertFalse(box.put("b"))
+        self.assertFalse(box.put("c"))
+        self.assertEqual(box.take(), "c")
+        self.assertIsNone(box.take())
+        self.assertTrue(box.put("d"))
 
-        rnd = random.Random(7)
-        stamps = sorted(1.0 + i / 120 + rnd.uniform(-0.002, 0.002) for i in range(1200))
-        self.assertGreater(self._shown_per_second(stamps), 50)
-        self.assertLess(self._shown_per_second(stamps), 62)
 
-    def test_old_exact_threshold_was_the_bug(self):
-        stamps = [1.0 + i / 120 for i in range(1200)]
-        shown, last = 0, 0.0
-        for t in stamps:
-            if t - last >= 1.0 / 60:  # the old rule
-                shown, last = shown + 1, t
-        self.assertLess(shown / 10, 45)  # ~40/s: every 3rd frame on float rounding
+class TestCaptureLoopDeterministic(unittest.TestCase):
+    """The real CaptureThread.run() loop, driven synchronously by a simulated clock+source."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.app = _app()
+
+    def _run(self, stamps, fps=120.0, pre=1.0, post=1.0, gui_every=1, hooks=None, on_shown=None):
+        from PySide6.QtCore import Qt
+
+        clock, ref = SimClock(), [None]
+        cam = SimCamera(stamps, clock, ref, fps=fps, gui_every=gui_every, hooks=hooks)
+        shown, stats, saved, put = [], [], {}, []
+        done = threading.Event()
+        th = capture_mod.CaptureThread({"type": "device"}, pre_seconds=pre, post_seconds=post, clock=clock)
+        ref[0] = th
+        orig_put = th._latest.put
+        th._latest.put = lambda f: (put.append((clock.now, f)), orig_put(f))[1]
+        th.frame_ready.connect(lambda f: (shown.append((clock.now, f)), on_shown and on_shown()),
+                               Qt.DirectConnection)
+        th.stats.connect(lambda r, w, h: stats.append(r), Qt.DirectConnection)
+
+        def fake_write(frames, path, rate_, burn):
+            saved.update(frames=frames, fps=rate_, path=path)
+            done.set()
+            return path
+
+        with mock.patch.object(capture_mod, "create_source", return_value=cam), \
+                mock.patch.object(capture_mod, "write_clip_pair", side_effect=fake_write):
+            th.run()                                  # synchronous: no real-time scheduling
+            if hooks:
+                self.assertTrue(done.wait(10), "recording never finished")
+        return th, cam, shown, stats, saved, put
+
+    def test_all_frames_captured_display_throttled(self):
+        """Former real-time test: 120 fps for 2.3 s. Exact counts, no wall-clock window."""
+        stamps = even_stamps(120, 2.3)
+        th, cam, shown, stats, _, _ = self._run(stamps, pre=3.0)
+        self.assertEqual(len(cam.frames), 276)
+        self.assertEqual(len(th._buffer), 276)                  # every frame reached the pipeline
+        self.assertTrue(all(abs(s - 120) < 0.01 for s in stats), stats)
+        self.assertEqual(len(shown), 138)                       # exactly 60 fps over 2.3 s
+        self.assertEqual([f for _, f in shown], cam.frames[::2])
+
+    def test_display_for_each_source_rate(self):
+        for fps in (30, 60, 120, 240, 59.94, 119.88):
+            stamps = even_stamps(fps, 3)
+            th, cam, shown, _, _, _ = self._run(stamps, fps=fps, pre=5.0)
+            self.assertEqual(len(th._buffer), len(stamps), fps)
+            self.assertAlmostEqual(len(shown), min(fps, 60) * 3, delta=1, msg=fps)
+
+    def test_recording_gets_every_frame_at_native_rate(self):
+        """User case: 3 s before + 5 s after, recording started at t = 4 s."""
+        for fps, n_expected in ((120, 961), (240, 1921), (119.88, 960), (60, 481)):
+            stamps = even_stamps(fps, 10)
+            k = next(i for i, t in enumerate(stamps) if t >= NS + 4 * NS)
+            hooks = {k: lambda th: th.start_recording("x.mp4")}
+            _th, cam, _shown, _st, saved, _ = self._run(stamps, fps=fps, pre=3.0, post=5.0, hooks=hooks)
+            ids = [id(f) for f in cam.frames]
+            first = ids.index(id(saved["frames"][0]))
+            self.assertEqual([id(f) for f in saved["frames"]], ids[first:first + len(saved["frames"])], fps)
+            self.assertAlmostEqual(len(saved["frames"]), n_expected, delta=1, msg=fps)
+            self.assertAlmostEqual(saved["fps"], fps, delta=0.01, msg=fps)
+
+    def test_irregular_arrival_records_everything(self):
+        stamps = oversleep_stamps(120, 4, 0.008, 3)
+        th, cam, shown, _, _, _ = self._run(stamps, pre=10.0)
+        self.assertEqual(len(th._buffer), len(stamps))
+        self.assertGreater(rate(shown, stamps), 58.5)
+        self.assertLessEqual(rate(shown, stamps), 60.2)
+
+    def test_slow_gui_never_blocks_capture_and_gets_latest_frame(self):
+        """GUI busy: it only gets a turn every 12 frames (100 ms at 120 fps)."""
+        stamps = even_stamps(120, 3)
+        th, cam, shown, _, _, put = self._run(stamps, pre=5.0, gui_every=12)
+        self.assertEqual(len(th._buffer), len(stamps))          # no frame lost for recording
+        self.assertEqual(len(shown), len(stamps) // 12)         # one paint per GUI turn, no backlog
+        for t, f in shown:                                      # each paint = newest due frame then
+            self.assertIs(f, [p for tp, p in put if tp <= t][-1])
+        self.assertIsNone(th._latest.take())                    # nothing left queued
+
+    def test_gui_frozen_whole_run_queues_one_frame(self):
+        stamps = even_stamps(120, 2)
+        th, cam, shown, _, _, put = self._run(stamps, pre=5.0, gui_every=None)
+        self.assertEqual(len(put), 120)                         # throttle still decided at 60/s
+        self.assertEqual(len(shown), 1)                         # delivered once, on release()
+        self.assertIs(shown[0][1], put[-1][1])                     # and it is the newest one
 
 
 class TestHighFpsChain(unittest.TestCase):
+    """Real threads and real files. Only robust assertions (counts follow elapsed time;
+    upper bounds hold for any scheduling). Real-time rates: benchmarks/bench_capture.py."""
+
     @classmethod
     def setUpClass(cls):
-        from PySide6.QtWidgets import QApplication
-
-        cls.app = QApplication.instance() or QApplication([])
+        cls.app = _app()
 
     def _run(self, cam, seconds, pre=1.0, post=1.0, record_at=None, path=None):
         from PySide6.QtCore import Qt
@@ -132,35 +372,52 @@ class TestHighFpsChain(unittest.TestCase):
         done = threading.Event()
         with mock.patch.object(capture_mod, "create_source", return_value=cam):
             th = capture_mod.CaptureThread({"type": "device"}, pre_seconds=pre, post_seconds=post)
-            th.frame_ready.connect(lambda f: shown.append(time.time()), Qt.DirectConnection)
+            th.frame_ready.connect(lambda f: shown.append(time.perf_counter()), Qt.DirectConnection)
             th.stats.connect(lambda fps, w, h: stats.append(fps), Qt.DirectConnection)
             th.recording_saved.connect(lambda p: (saved.setdefault("p", p), done.set()), Qt.DirectConnection)
             th.recording_failed.connect(lambda e: (saved.setdefault("e", e), done.set()), Qt.DirectConnection)
+            t0 = time.perf_counter()
             th.start()
-            t0 = time.time()
             if record_at is not None:
-                time.sleep(record_at)
+                pump(record_at)
                 th.start_recording(path)
-            while time.time() - t0 < seconds:
-                time.sleep(0.05)
+            pump(max(0.0, seconds - (time.perf_counter() - t0)))
             if record_at is not None:
-                done.wait(30)
+                end = time.perf_counter() + 30
+                while not done.is_set() and time.perf_counter() < end:
+                    pump(0.05)
             th.stop()
             th.wait(3000)
-        return th, shown, stats, saved
+            elapsed = time.perf_counter() - t0
+        return th, shown, stats, saved, elapsed
 
-    def test_all_frames_captured_display_throttled(self):
-        cam = FakeCamera(120)
-        _th, shown, stats, _ = self._run(cam, 2.3)
-        self.assertGreater(cam.n, 240)                      # ~120 fps read
-        self.assertTrue(stats and stats[-1] > 100, stats)   # measured fps reported
-        self.assertLess(len(shown) / 2.3, 70)               # live view <= ~60 fps
-        self.assertGreater(len(shown), 20)                  # live view runs (exact rate: TestDisplayRule)
+    def test_real_thread_display_never_above_60(self):
+        cam = FakeCamera(240, size=(60, 80))
+        _th, shown, _stats, _, elapsed = self._run(cam, 2.0)
+        self.assertGreater(cam.n, 240)
+        self.assertLessEqual(len(shown), elapsed * 60 + 2)
+
+    def test_blocked_gui_does_not_slow_capture(self):
+        from PySide6.QtCore import Qt
+
+        cam = FakeCamera(120, size=(60, 80))
+        shown = []
+        with mock.patch.object(capture_mod, "create_source", return_value=cam):
+            th = capture_mod.CaptureThread({"type": "device"}, pre_seconds=5.0)
+            th.frame_ready.connect(shown.append, Qt.DirectConnection)
+            th.start()
+            time.sleep(1.5)                                     # GUI thread busy, no events
+            n_blocked = len(th._buffer)
+            self.app.processEvents()
+            th.stop()
+            th.wait(3000)
+        self.assertGreater(n_blocked, 120)                      # kept reading while GUI was stuck
+        self.assertEqual(len(shown), 1)                         # no backlog of stale frames
 
     def test_recording_keeps_120fps(self):
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "VTO_sprong_001.mp4")
-            _th, _s, _st, saved = self._run(FakeCamera(120), 3.0, pre=1.0, post=1.0, record_at=1.2, path=path)
+            _th, _s, _st, saved, _ = self._run(FakeCamera(120), 3.0, pre=1.0, post=1.0, record_at=1.2, path=path)
             self.assertNotIn("e", saved, saved)
             frames, fps = recorder.load_clip_frames(saved["p"])
             self.assertGreater(len(frames), 200, len(frames))   # 2 s at 120 fps = 240

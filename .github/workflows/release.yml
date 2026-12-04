@@ -15,6 +15,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 concurrency:
   group: vto-release-${{ github.ref }}-${{ inputs.version }}
@@ -46,6 +47,10 @@ jobs:
           fi
           if gh release view "v$V" >/dev/null 2>&1; then
             echo "::error::Release v$V already exists"; exit 1
+          fi
+          OK=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/validate.yml/runs?head_sha=$GITHUB_SHA&status=success&per_page=1" --jq '.total_count')
+          if [ "${OK:-0}" -lt 1 ]; then
+            echo "::error::Commit $GITHUB_SHA has no successful 'VTO — Pre-release validation' run. Run that workflow first."; exit 1
           fi
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "tag=v$V" >> "$GITHUB_OUTPUT"

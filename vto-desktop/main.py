@@ -3,6 +3,8 @@
 Run from source:  python main.py
 Packaged:         launched from the VTO.app bundle / VTO.exe
 Self-test:        VTO --self-test [report.json]   (checks every bundled dependency; used by CI)
+Startup test:     VTO --smoke-test [report.json]  (opens the real main window, records a synthetic
+                  120 fps clip through the capture pipeline, then quits; used by CI)
 """
 from __future__ import annotations
 
@@ -68,6 +70,93 @@ def self_test(report_path: str | None = None) -> int:
     return 1 if report["errors"] else 0
 
 
+def smoke_test(report_path: str | None = None) -> int:
+    """Start the GUI as a user would (temporary settings), run the event loop and push a
+    synthetic 120 fps source through CaptureThread -> recorder -> file."""
+    import json
+    import traceback
+
+    report = {"frozen": bool(getattr(sys, "frozen", False)), "errors": []}
+    try:
+        _smoke(report)
+    except Exception:  # noqa: BLE001 - never leave a windowed exe hanging on an error dialog
+        report["errors"].append(traceback.format_exc())
+    text = json.dumps(report, indent=2)
+    print(text)
+    if report_path:
+        with open(report_path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+    return 1 if report["errors"] else 0
+
+
+def _smoke(report: dict) -> None:
+    import tempfile
+    import time
+    import numpy as np
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QApplication
+
+    from vto.config import Config
+    from vto.ui.main_window import MainWindow
+    from vto.video import capture, recorder, sources
+
+    class Synthetic(sources.VideoSource):
+        fps = 120.0
+
+        def open(self):
+            self._next = time.perf_counter()
+
+        def read(self):
+            wait = self._next - time.perf_counter()
+            if wait > 0:
+                time.sleep(wait)
+            self._next += 1 / self.fps
+            return True, np.zeros((180, 320, 3), np.uint8)
+
+        def release(self):
+            pass
+
+    app = QApplication(sys.argv)
+    tmp = tempfile.mkdtemp(prefix="vto_smoke_")
+    config = Config(os.path.join(tmp, "settings.json"))
+    config.set("updates", {"check_on_start": False})
+    win = MainWindow(config)
+    win.show()
+    shown, saved = [], {}
+    real_create, capture.create_source = capture.create_source, lambda spec: Synthetic()
+    try:
+        th = capture.CaptureThread({"type": "device"}, pre_seconds=1.0, post_seconds=1.0)
+        th.frame_ready.connect(lambda f: shown.append(time.perf_counter()))
+        th.recording_saved.connect(lambda p: (saved.setdefault("path", p), app.quit()))
+        th.recording_failed.connect(lambda e: (saved.setdefault("error", e), app.quit()))
+        th.start()
+
+        def record():
+            report["window_visible"] = win.isVisible()
+            th.start_recording(os.path.join(tmp, "VTO_smoke_001.mp4"))
+
+        QTimer.singleShot(1500, record)
+        QTimer.singleShot(30000, app.quit)
+        app.exec()
+        th.stop()
+        th.wait(3000)
+    finally:
+        capture.create_source = real_create
+    report["window_title"] = win.windowTitle()
+    if "path" in saved:
+        frames, fps = recorder.load_clip_frames(saved["path"])
+        report.update(clip=os.path.basename(saved["path"]), clip_frames=len(frames), clip_fps=fps)
+        if len(frames) < 200 or not 110 <= fps <= 130:
+            report["errors"].append(f"clip {len(frames)} frames @ {fps:.1f} fps, expected ~240 @ 120")
+    else:
+        report["errors"].append(f"recording failed: {saved.get('error', 'timeout')}")
+    if len(shown) >= 2:
+        report["live_view_fps"] = round((len(shown) - 1) / (shown[-1] - shown[0]), 1)
+    if not report.get("window_visible"):
+        report["errors"].append("main window not visible")
+    win.close()
+
+
 def icon_path() -> str:
     """assets/vto_icon.png, also inside the PyInstaller bundle."""
     base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
@@ -78,6 +167,9 @@ def main() -> int:
     if "--self-test" in sys.argv:
         i = sys.argv.index("--self-test")
         return self_test(sys.argv[i + 1] if len(sys.argv) > i + 1 else None)
+    if "--smoke-test" in sys.argv:
+        i = sys.argv.index("--smoke-test")
+        return smoke_test(sys.argv[i + 1] if len(sys.argv) > i + 1 else None)
 
     from PySide6.QtWidgets import QApplication
 

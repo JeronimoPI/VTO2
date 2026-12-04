@@ -12,6 +12,7 @@ create_source(spec) builds the right one from a settings dict, e.g.
 """
 from __future__ import annotations
 
+import time
 from typing import List, Optional, Tuple
 
 import numpy as np
@@ -135,6 +136,21 @@ def list_ndi_sources(timeout: float = 2.0) -> List[str]:
     return probe_ndi(timeout)[1]
 
 
+def poll_ndi(finder, timeout: float, want: Optional[str] = None) -> List[str]:
+    """Collect source names from an opened cyndilib Finder.
+
+    Finder.wait_for_sources() blocks inside the NDI C library while holding the Python GIL,
+    which froze every Python thread (GUI and the capture loop) for the whole timeout. The
+    finder thread started by open() already tracks the sources, so poll it with GIL-free sleeps.
+    """
+    end = time.monotonic() + timeout
+    while True:
+        names = list(finder.get_source_names())
+        if (want is not None and want in names) or time.monotonic() >= end:
+            return names
+        time.sleep(0.05)
+
+
 def probe_ndi(timeout: float = 2.0) -> Tuple[bool, List[str]]:
     """Discover NDI sources and report whether the NDI runtime is usable.
 
@@ -153,8 +169,7 @@ def probe_ndi(timeout: float = 2.0) -> Tuple[bool, List[str]]:
     try:
         finder = Finder()
         finder.open()
-        finder.wait_for_sources(timeout)
-        names = list(finder.get_source_names())
+        names = poll_ndi(finder, timeout)
         finder.close()
         return True, names
     except Exception:
@@ -179,7 +194,7 @@ class NDISource(VideoSource):
 
         self._finder = Finder()
         self._finder.open()
-        self._finder.wait_for_sources(3.0)
+        poll_ndi(self._finder, 3.0, want=self.name)
         source = None
         for src in self._finder.iter_sources():
             if src.name == self.name:

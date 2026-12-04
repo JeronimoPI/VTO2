@@ -47,8 +47,8 @@ class TestBurnIn(unittest.TestCase):
 
             cap.recording_saved.connect(lambda p: (result.setdefault("path", p), done.set()), Qt.DirectConnection)
             cap.recording_failed.connect(lambda e: (result.setdefault("error", e), done.set()), Qt.DirectConnection)
-            t = time.time()
-            cap._buffer.extend((t + i / 25, np.full((400, 600, 3), 60, np.uint8)) for i in range(10))
+            t = time.perf_counter_ns()
+            cap._buffer.extend((t + i * 40_000_000, np.full((400, 600, 3), 60, np.uint8)) for i in range(10))
             cap.start_recording(path, burn=make_burner(PTS))
             with cap._lock:
                 cap._finish_recording()

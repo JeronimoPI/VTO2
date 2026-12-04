@@ -55,6 +55,17 @@ jobs:
       - name: Run full unit test suite
         run: python -m unittest discover -s tests -v
 
+      # Release gate for the high-FPS chain: deterministic tests, 20 runs in a row.
+      - name: Repeat high-FPS and NDI tests 20 times
+        run: python tools/repeat_tests.py 20 tests.test_v9.TestDisplayThrottle tests.test_v9.TestLatestFrame tests.test_v9.TestCaptureLoopDeterministic tests.test_v9.TestHighFpsChain tests.test_v10
+
+      - name: Mutation check (tests must catch known-bad display rules)
+        run: python tools/check_throttle_mutants.py
+
+      # Real-time numbers of this runner: reported in the job summary, not a gate.
+      - name: Capture benchmark (informational)
+        run: python benchmarks/bench_capture.py benchmark.json
+
       - name: Write build info (version, build date, repository)
         shell: bash
         run: |
@@ -78,7 +89,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: VTO-macOS-AppleSilicon-selftest
-          path: vto-desktop/selftest.json
+          path: |
+            vto-desktop/selftest.json
+            vto-desktop/startup.json
+            vto-desktop/benchmark.json
           if-no-files-found: ignore
 
       # ---- Optional signing + notarization (runs only if the secrets exist) ----

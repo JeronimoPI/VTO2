@@ -60,7 +60,8 @@ class TestBuildInfoTool(unittest.TestCase):
                             "--date", "2026-12-02 10:00 UTC", "--out", out], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
         ns = {}
-        exec(open(out).read(), ns)
+        with open(out, encoding="utf-8") as fh:
+            exec(fh.read(), ns)
         self.assertEqual((ns["VERSION"], ns["REPO"], ns["COMMIT"], ns["BUILD_DATE"]),
                          ("2.0.1", "o/r", "0123456789ab", "2026-12-02 10:00 UTC"))
 
