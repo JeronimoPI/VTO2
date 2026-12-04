@@ -21,6 +21,12 @@ from .sources import create_source
 DISPLAY_FPS = 60.0
 
 
+def due_for_display(now: float, last_shown: float) -> bool:
+    """Live view at most DISPLAY_FPS. The 0.9 margin matters: at 120 fps frames come every
+    8.3 ms, and an exact 16.67 ms threshold was often missed by a hair (~30 shown per second)."""
+    return now - last_shown >= 0.9 / DISPLAY_FPS
+
+
 class CaptureThread(QThread):
     stats = Signal(float, int, int)     # measured capture fps, width, height (every second)
     frame_ready = Signal(object)        # numpy BGR frame for live display
@@ -84,9 +90,7 @@ class CaptureThread(QThread):
                             self._finish_recording()
                 # Every frame is captured; the live view gets at most DISPLAY_FPS, so painting
                 # in the GUI thread cannot slow down reading at 100+ fps.
-                # 0.9 margin: at 120 fps frames come every 8.3 ms, and an exact 16.67 ms
-                # threshold was often missed by a hair, so only every 3rd frame (~30/s) showed.
-                if now - last_emit >= 0.9 / DISPLAY_FPS:
+                if due_for_display(now, last_emit):
                     last_emit = now
                     self.frame_ready.emit(frame)
                 stats_n += 1

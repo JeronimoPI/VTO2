@@ -85,6 +85,39 @@ class TestDeviceMode(unittest.TestCase):
         self.assertAlmostEqual(sources.clip_memory_gb(1920, 1080, 120, 8), 5.97, places=2)
 
 
+class TestDisplayRule(unittest.TestCase):
+    """Deterministic timestamps: shared CI machines wake threads late, so rates are not
+    measured with real threads here."""
+
+    def _shown_per_second(self, stamps):
+        shown, last = 0, 0.0
+        for t in stamps:
+            if capture_mod.due_for_display(t, last):
+                shown, last = shown + 1, t
+        return shown / (stamps[-1] - stamps[0])
+
+    def test_even_frames(self):
+        for fps, expect in ((120, 60), (240, 60), (100, 50), (60, 60), (50, 50), (30, 30)):
+            stamps = [1.0 + i / fps for i in range(fps * 10)]
+            self.assertAlmostEqual(self._shown_per_second(stamps), expect, delta=1.5, msg=fps)
+
+    def test_jittered_120fps(self):
+        import random
+
+        rnd = random.Random(7)
+        stamps = sorted(1.0 + i / 120 + rnd.uniform(-0.002, 0.002) for i in range(1200))
+        self.assertGreater(self._shown_per_second(stamps), 50)
+        self.assertLess(self._shown_per_second(stamps), 62)
+
+    def test_old_exact_threshold_was_the_bug(self):
+        stamps = [1.0 + i / 120 for i in range(1200)]
+        shown, last = 0, 0.0
+        for t in stamps:
+            if t - last >= 1.0 / 60:  # the old rule
+                shown, last = shown + 1, t
+        self.assertLess(shown / 10, 45)  # ~40/s: every 3rd frame on float rounding
+
+
 class TestHighFpsChain(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -122,7 +155,7 @@ class TestHighFpsChain(unittest.TestCase):
         self.assertGreater(cam.n, 240)                      # ~120 fps read
         self.assertTrue(stats and stats[-1] > 100, stats)   # measured fps reported
         self.assertLess(len(shown) / 2.3, 70)               # live view <= ~60 fps
-        self.assertGreater(len(shown) / 2.3, 40)            # ... and close to 60, not every 3rd frame
+        self.assertGreater(len(shown), 20)                  # live view runs (exact rate: TestDisplayRule)
 
     def test_recording_keeps_120fps(self):
         with tempfile.TemporaryDirectory() as d:
