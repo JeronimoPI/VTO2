@@ -288,3 +288,10 @@ app, **VTO — Video Take-Off**, to judge the take-off in long jump / triple jum
 - Tests: tests/test_v17.py (12); full suite 364 OK. test_v7 burned-line check is now "clearly red nearby"
   (macOS encoder 4:2:0 softens 1 px line). Validation 47544416217 green on 3 OS. Release run 47545743067: v0.3.8 PUBLISHED (VTO2 + VTO-releases).
 - Known: some local Qt test processes abort at interpreter exit after all tests pass (pre-existing, not on CI).
+
+## 2026-12-05 — Rotation suggestion (local only, NOT on GitHub / not released; next would be 0.3.9)
+- roi_controls.py: rot_hint label left of ROTATIE + button text "Nullijn verticaal (±x.x°)". Shows tilt
+  of points 1-2 and suggested turn (+ = linksom, − = rechtsom); "Nullijn staat verticaal" when |a|<0.05°;
+  hidden in review / without both points. Status message right after placing point 1 or 2.
+  Hooks: _on_reference_point_added (MainWindow signal), _persist_reference, _set_rotation, mode toggle, startup.
+- tests/test_v17.py +1 (test_rotation_suggestion_after_points_1_and_2). Full suite 365 OK, smoke 0.

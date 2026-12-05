@@ -247,7 +247,7 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         layout.addWidget(self.camera_bar)
 
         self.video = VideoView()
-        self.video.reference_point_added.connect(lambda i: self._persist_reference())
+        self.video.reference_point_added.connect(self._on_reference_point_added)
         self.video.reference_complete.connect(self._persist_reference)
         self.video.measured.connect(self._on_measured)
         self.video.status.connect(self._set_status)
@@ -597,6 +597,7 @@ class MainWindow(QMainWindow, RoiWindowMixin):
 
         ref = Reference.from_dict(self.config.get("reference"))
         self.video.set_reference(ref)
+        self._update_rotation_hint()
 
         cam = self.config.get("camera", {})
         self.camera_bar.set_host(cam.get("host", ""), cam.get("protocol", "visca-udp"))
@@ -632,6 +633,7 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         self.config.save()
         self._update_record_enabled()
         self._update_roi_label()
+        self._update_rotation_hint()
 
     def _persist_save_settings(self) -> None:
         self.config.set("name_prefix", self.prefix_edit.text().strip() or "VTO_sprong")
@@ -1004,6 +1006,7 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         if review_on:
             self.roi_edit_btn.setChecked(False)
             self.video.set_roi(None)
+            self._update_rotation_hint()
 
     # ---- frame interpolation (virtual timeline; originals unchanged) ------------
     def _setup_interp(self) -> None:
