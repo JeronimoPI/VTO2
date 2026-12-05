@@ -128,6 +128,41 @@ class ResultsStore:
         self._db.commit()
 
 
+def signed_distance(row: dict) -> Optional[float]:
+    """Distance as the judge sees it: negative on the other side of the null line (foul side)."""
+    d = row.get("distance_cm")
+    if d is None:
+        return None
+    return -float(d) if row.get("auto_verdict") == FOUL else float(d)
+
+
+def attempt_number(rows: List[dict], jump_id: int) -> int:
+    """1-based attempt of this jump for its athlete in the SAME competition/event (recording order)."""
+    me = next((r for r in rows if r["id"] == jump_id), None)
+    if me is None:
+        return 0
+
+    def key(r):
+        return (athlete_label(r), r.get("competition") or "", r.get("discipline") or "", r.get("grp") or "")
+
+    return sum(1 for r in rows if key(r) == key(me) and r["id"] <= jump_id)
+
+
+def export_caption(row: Optional[dict], attempt: int) -> str:
+    """'Naam (123) · Club · Poging 2 · −3.1 cm · OVERTREDING' for burned-in labels."""
+    if not row:
+        return ""
+    name = (row.get("athlete") or "").strip()
+    parts = [f"{name} ({row['bib']})" if name and row.get("bib") else name, (row.get("club") or "").strip()]
+    if attempt:
+        parts.append(f"Poging {attempt}")
+    if row.get("distance_cm") is not None:
+        parts.append(f"{signed_distance(row):.1f} cm")      # other side of the null line = negative
+    if row.get("verdict"):
+        parts.append("OVERTREDING" if row["verdict"] == FOUL else "GELDIG")
+    return "  |  ".join(p for p in parts if p)
+
+
 def athlete_label(row: dict) -> str:
     name = (row.get("athlete") or "").strip() or "Onbekend"
     bib = (row.get("bib") or "").strip()

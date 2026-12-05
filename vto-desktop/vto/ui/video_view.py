@@ -10,6 +10,8 @@ the widget is resized or the clip is reviewed at a different display size.
 """
 from __future__ import annotations
 
+import math
+
 from typing import Optional
 
 import numpy as np
@@ -408,7 +410,9 @@ class VideoView(QWidget):
         wp = self._src_to_widget(self._measure_point)
         foul = self._foul_alert and self._measure_foul
         color = QColor("#ff2d2d") if foul else QColor("#00e0a4")
-        text = f"OVERTREDING  \u2212{self._measure_cm:.1f} cm" if foul else f"{self._measure_cm:.1f} cm"
+        # Other side of the null line = negative, also when the foul alert is off.
+        neg = f"\u2212{self._measure_cm:.1f} cm" if self._measure_foul else f"{self._measure_cm:.1f} cm"
+        text = f"OVERTREDING  {neg}" if foul else neg
         if self._measure_auto and not self._hide_hud:
             text += "  (voorstel)"
         painter.setPen(QPen(color, 2))
@@ -448,6 +452,10 @@ class VideoView(QWidget):
                 return
             idx = self._reference.next_unset_index()
             if idx is None:
+                return
+            partner = {2: 1, 4: 3}.get(idx)
+            if partner in self._reference.points and math.dist(self._reference.points[partner], src) < 4:
+                self.status.emit(f"Punt {idx} ligt op punt {partner}: klik verder weg op de lijn.")
                 return
             self._reference.set_point(idx, src)
             self.reference_point_added.emit(idx)
@@ -569,7 +577,11 @@ class VideoView(QWidget):
         if line is None or scale is None:
             self.status.emit("Set the full 4-point reference before measuring.")
             return
-        cm = geometry.distance_cm_to_line(line, src, scale)
+        signed = self._reference.signed_cm(src)
+        if signed is None:
+            self.status.emit(self._reference.problem() or "Dit punt ligt buiten het meetbare vlak.")
+            return
+        cm = abs(signed)                             # perspective-correct; sign via foul flag
         self._measure_point = src
         self._measure_cm = cm
         self._measure_foul = self._reference.is_foul(src)
@@ -580,8 +592,8 @@ class VideoView(QWidget):
         prompts = {
             1: "Reference 1/4: click the FIRST (outer) end of the null / take-off line.",
             2: "Reference 2/4: click the SECOND (outer) end of the null line.",
-            3: "Reference 3/4: click the FIRST end of the take-off board (20 cm in front).",
-            4: "Reference 4/4: click the SECOND end of the take-off board.",
+            3: "Reference 3/4: click the board line (20 cm in front) straight OPPOSITE point 1.",
+            4: "Reference 4/4: click the board line straight OPPOSITE point 2.",
         }
         if idx in prompts:
             self.status.emit(prompts[idx])

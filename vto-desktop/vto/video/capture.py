@@ -104,12 +104,14 @@ class CaptureThread(QThread):
 
     def __init__(self, source_spec: dict, pre_seconds: float = 3.0,
                  post_seconds: float = 5.0, parent=None,
-                 clock: Callable[[], int] = time.perf_counter_ns):
+                 clock: Callable[[], int] = time.perf_counter_ns, max_fps: float = MAX_FPS):
         super().__init__(parent)
         self.source_spec = source_spec
         self.pre_seconds = float(pre_seconds)
         self.post_seconds = float(post_seconds)
         self.fps = 30.0
+        self.max_fps = float(min(max_fps, MAX_FPS))
+        self._source_fps = 0.0
         self.mirror = bool((source_spec or {}).get("mirror"))   # left <-> right, may change live
         self._clock = clock
 
@@ -126,7 +128,7 @@ class CaptureThread(QThread):
         self._rate_cap: Optional[float] = None
         self.last_clip: dict = {}
         self._throttle = DisplayThrottle()
-        self._capture_cap = RateCap(MAX_FPS)           # network sources: never more than 120 fps
+        self._capture_cap = RateCap(self.max_fps)      # never more than the chosen maximum
         self._latest = LatestFrame()
         self._stats_start: Optional[int] = None
         self._stats_n = 0
@@ -134,36 +136,51 @@ class CaptureThread(QThread):
         self._frame_waiting.connect(self._deliver_frame, Qt.QueuedConnection)
 
     # ---- lifecycle -----------------------------------------------------------
+    def set_max_fps(self, fps: float) -> None:
+        """Live change of the ceiling (applies from the next frame)."""
+        self.max_fps = float(min(fps, MAX_FPS))
+        self._capture_cap = RateCap(self.max_fps)
+        if self._source_fps:
+            self.fps = min(self._source_fps, self.max_fps)
+        if getattr(self, "_rate_cap", None):
+            self._rate_cap = min(self._source_fps or self._rate_cap, self.max_fps)   # expected frames per clip
+
     def stop(self) -> None:
         self._running = False
 
     def run(self) -> None:
         try:
-            source = create_source(self.source_spec)
+            spec = dict(self.source_spec)
+            self.max_fps_at_open = self.max_fps
+            if spec.get("type") == "device" and spec.get("fps"):
+                spec["fps"] = min(int(spec["fps"]), int(self.max_fps))   # ask the camera for <= max
+            source = create_source(spec)
             source.open()
         except Exception as exc:  # noqa: BLE001
             self.error.emit(str(exc))
             return
 
-        self.fps = min(sane_fps(source.fps), float(MAX_FPS))
+        self._source_fps = sane_fps(source.fps)
+        self.fps = min(self._source_fps, self.max_fps)
         # A capture device cannot deliver more than its negotiated rate: a higher measured rate
         # only means frames were picked up in a burst after a stall (busy computer). Network
         # sources often report nonsense rates, so they keep the measured value.
         reported = float(getattr(source, "fps", 0) or 0)
-        self._rate_cap = (sane_fps(reported) if self.source_spec.get("type") == "device" and 1 < reported <= 1000
-                          else None)
+        self._rate_cap = (min(sane_fps(reported), self.max_fps)
+                          if self.source_spec.get("type") == "device" and 1 < reported <= 1000 else None)
         self.info.emit(f"Bron geopend: {getattr(source, 'mode_text', '') or f'~{self.fps:.0f} fps'}")
         import cv2
 
         self._running = True
-        capped = self.source_spec.get("type") != "device"    # devices are negotiated at <= 120 fps
+        network = self.source_spec.get("type") != "device"
         try:
             while self._running:
                 ok, frame = source.read()
                 if not ok or frame is None:
                     time.sleep(0.002)       # NDI: no new frame yet
                     continue
-                if capped and not self._capture_cap.allow(self._clock()):
+                # Devices are asked for <= max; a camera that still sends more is thinned out too.
+                if (network or self._source_fps > self.max_fps + 0.5) and not self._capture_cap.allow(self._clock()):
                     continue                # above 120 fps: dropped before any processing
                 if self.mirror:     # before everything: live, recording and measuring agree
                     frame = cv2.flip(frame, 1)

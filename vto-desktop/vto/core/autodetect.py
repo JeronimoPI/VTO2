@@ -30,7 +30,15 @@ def _fields(shape, ref: Reference, back_cm: float, ahead_cm: float, margin: floa
     a, b, c = ref.null_line()
     cmpp = ref.scale_cm_per_px()
     ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)
-    fwd = forward_sign(ref) * (a * xs + b * ys + c) * cmpp
+    H = ref.plane_map()
+    if H is not None:                        # perspective-correct, like the manual measurement
+        from .geometry import apply_homography
+
+        fwd = (-apply_homography(H, xs.astype(np.float64), ys.astype(np.float64))[1]).astype(np.float32)
+        w = H[2, 0] * xs + H[2, 1] * ys + H[2, 2]
+        fwd[w * ref._w_sign <= 0] = np.inf       # beyond the horizon: never in the plank region
+    else:
+        fwd = forward_sign(ref) * (a * xs + b * ys + c) * cmpp
     t = -b * xs + a * ys  # position along the null line
     p1, p2 = ref.points[1], ref.points[2]
     t1, t2 = -b * p1[0] + a * p1[1], -b * p2[0] + a * p2[1]

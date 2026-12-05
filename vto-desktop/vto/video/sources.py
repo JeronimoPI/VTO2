@@ -36,6 +36,7 @@ class VideoSource:
 
 RESOLUTIONS = [(3840, 2160), (1920, 1080), (1280, 720), (640, 480)]
 MAX_FPS = 120          # higher rates overload the computer (user requirement)
+MAX_FPS_CHOICES = (60, 100, 120)   # user-selectable ceiling (Instellingen > Opname)
 FRAME_RATES = [30, 50, 60, 100, 120]
 FORMATS = [("MJPG", "MJPG (aanbevolen voor hoge fps)"), ("YUY2", "YUY2 (ongecomprimeerd)"), ("", "Automatisch")]
 DEFAULT_MODE = {"width": 1920, "height": 1080, "fps": 120, "fourcc": "MJPG"}

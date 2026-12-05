@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 from typing import List
 
-from .results import athlete_label, summarise
+from .results import athlete_label, signed_distance, summarise
 
 HEADERS = ["Tijd", "Atleet", "Borstnr.", "Vereniging", "Categorie", "Wedstrijd", "Onderdeel",
            "Groep", "Afstand tot nullijn (cm)", "VTO-oordeel", "Oordeel", "Overruled", "Reden", "Clip",
@@ -33,7 +33,7 @@ def export_xlsx(rows: List[dict], path: str) -> str:
         ws.append([
             (r.get("created_at") or "")[:19].replace("T", " "), r.get("athlete") or "", r.get("bib") or "",
             r.get("club") or "", r.get("category") or "", r.get("competition") or "",
-            r.get("discipline") or "", r.get("grp") or "", r.get("distance_cm"),
+            r.get("discipline") or "", r.get("grp") or "", signed_distance(r),
             r.get("auto_verdict") or "", r.get("verdict") or "", "ja" if r.get("overridden") else "",
             r.get("reason") or "", os.path.basename(r.get("clip_path") or ""),
             "geschat (tussenbeeld)" if r.get("estimated") else ("origineel" if r.get("distance_cm") is not None else ""),

@@ -111,3 +111,31 @@ def is_beyond_line(line: Line, p: Point, board_point: Point) -> bool:
     d = signed_distance(line, p)
     b = signed_distance(line, board_point)
     return b != 0 and d * b < 0
+
+
+# ---- perspective (camera looks at the board at an angle) ---------------------------
+def homography(src, dst):
+    """3x3 projective map taking the 4 image points src to the 4 plane points dst."""
+    import numpy as np
+
+    rows, rhs = [], []
+    for (x, y), (u, v) in zip(src, dst):
+        rows.append([x, y, 1, 0, 0, 0, -u * x, -u * y])
+        rhs.append(u)
+        rows.append([0, 0, 0, x, y, 1, -v * x, -v * y])
+        rhs.append(v)
+    h = np.linalg.solve(np.array(rows, float), np.array(rhs, float))
+    return np.append(h, 1.0).reshape(3, 3)
+
+
+def apply_homography(H, x, y):
+    """Plane coordinates (u, v) of image point(s) x, y (scalars or numpy arrays)."""
+    w = H[2, 0] * x + H[2, 1] * y + H[2, 2]
+    return (H[0, 0] * x + H[0, 1] * y + H[0, 2]) / w, (H[1, 0] * x + H[1, 1] * y + H[1, 2]) / w
+
+
+def segments_cross(a: Point, b: Point, c: Point, d: Point) -> bool:
+    def side(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+
+    return side(a, b, c) * side(a, b, d) < 0 and side(c, d, a) * side(c, d, b) < 0

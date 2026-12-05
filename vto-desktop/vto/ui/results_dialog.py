@@ -21,7 +21,8 @@ from PySide6.QtWidgets import (
 )
 
 from ..core.export import export_xlsx
-from ..core.results import FOUL, ResultsStore, athlete_label, summarise
+from ..core.results import FOUL, ResultsStore, athlete_label, signed_distance, summarise
+from . import style
 
 COLUMNS = ["Tijd", "Atleet", "Onderdeel", "Afstand (cm)", "Oordeel", "Reden", "Clip"]
 
@@ -51,7 +52,8 @@ class ResultsDialog(QDialog):
         lay.addLayout(top)
 
         self.summary = QLabel("")
-        self.summary.setObjectName("Readout")
+        self.summary.setObjectName("Summary")
+        self.summary.setWordWrap(True)
         lay.addWidget(self.summary)
 
         self.table = QTableWidget(0, len(COLUMNS))
@@ -64,7 +66,7 @@ class ResultsDialog(QDialog):
 
         bottom = QHBoxLayout()
         hint = QLabel("Dubbelklik een sprong om de clip te openen en het oordeel te wijzigen.")
-        hint.setStyleSheet("color:#8a90a0;")
+        hint.setObjectName("Hint")
         bottom.addWidget(hint)
         bottom.addStretch(1)
         self.delete_btn = QPushButton("Sprong verwijderen")
@@ -98,7 +100,7 @@ class ResultsDialog(QDialog):
         rows = self._rows()
         self.table.setRowCount(len(rows))
         for r, row in enumerate(rows):
-            dist = row.get("distance_cm")
+            dist = signed_distance(row)
             verdict = row.get("verdict") or "—"
             if row.get("overridden"):
                 verdict += "  (overruled)"
@@ -113,7 +115,7 @@ class ResultsDialog(QDialog):
                     item.setData(256, row["id"])
                     item.setData(257, row.get("clip_path") or "")
                 if row.get("verdict") == FOUL:
-                    item.setForeground(QColor("#ff5c5c"))
+                    item.setForeground(QColor(style.color("bad")))
                 self.table.setItem(r, c, item)
         self.table.resizeColumnsToContents()
         parts = []

@@ -75,13 +75,13 @@ class AnalysisDialog(QDialog):
         form.addRow("", self.auto_after)
 
         self.hint = QLabel()
-        self.hint.setStyleSheet("color:#8a90a0;")
+        self.hint.setObjectName("Hint")
         auto_v.addWidget(self.hint)
 
         self.preview = QLabel("Voorbeeld verschijnt hier zodra er beeld,\neen leeg beeld en een referentie is.")
         self.preview.setFixedSize(560, 220)
         self.preview.setAlignment(Qt.AlignCenter)
-        self.preview.setStyleSheet("background:#0b0c0f; color:#8a90a0; border:1px solid #2b2f38;")
+        self.preview.setObjectName("Preview")
         self.preview_label = QLabel("Wat VTO als schoen ziet (live)")
         auto_v.addWidget(self.preview_label)
         auto_v.addWidget(self.preview)

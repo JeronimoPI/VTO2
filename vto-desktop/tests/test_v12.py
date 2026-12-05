@@ -254,7 +254,7 @@ class TestWindow(unittest.TestCase):
         w._on_recording_started()
         self.assertTrue(w._rec_timer.isActive())
         self.assertIn("REC", w.video._rec_badge)
-        self.assertIn("c8141e", w.record_btn.styleSheet())
+        self.assertTrue(w.record_btn.property("recording"))              # red via the theme
         with mock.patch.object(w, "_load_clip"), mock.patch.object(w.results, "add_jump", return_value=1), \
                 mock.patch.object(w, "_scan_recorded_clip"):
             w._on_recording_saved(os.path.join(self.tmp.name, "c.mp4"))

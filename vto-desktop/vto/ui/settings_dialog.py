@@ -34,7 +34,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..system.network import list_network_adapters
-from ..video.sources import DEFAULT_MODE, FORMATS, FRAME_RATES, RESOLUTIONS, clip_memory_gb
+from ..video.sources import DEFAULT_MODE, FORMATS, FRAME_RATES, MAX_FPS_CHOICES, RESOLUTIONS, clip_memory_gb
 from . import shortcuts
 
 INTERP_DEFAULTS = {"enabled": False, "factor": 2, "method": "flow", "accel": "auto", "cache_mb": 1024,
@@ -77,7 +77,7 @@ def _shortcuts_page() -> QWidget:
         table.setObjectName("shortcuts-" + ("keys" if title.startswith("T") else "mouse"))
         lay.addWidget(table, len(rows))
     note = QLabel("Toetsen werken niet terwijl je in een tekstveld typt (bv. de atleetnaam).")
-    note.setStyleSheet("color:#8a90a0;")
+    note.setObjectName("Hint")
     lay.addWidget(note)
     return page
 
@@ -86,13 +86,15 @@ class SettingsDialog(QDialog):
     refresh_ndi = Signal()
     source_changed = Signal()
     clip_changed = Signal(float, float)     # pre, post seconds
+    max_fps_changed = Signal(int)
+    theme_changed = Signal(str)
     interp_changed = Signal()
     _bench_done = Signal(dict)
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Instellingen")
-        self.setMinimumWidth(620)
+        self.setMinimumWidth(780)                # all 5 tabs visible, no scroll arrows
 
         root = QVBoxLayout(self)
         root.setContentsMargins(18, 18, 18, 18)
@@ -106,6 +108,7 @@ class SettingsDialog(QDialog):
         self.tabs.addTab(page, "Netwerk && bron")
         self.tabs.addTab(self._recording_page(), "Opname")
         self.tabs.addTab(self._interp_page(), "Frame Interpolation")
+        self.tabs.addTab(self._look_page(), "Weergave")
         self.tabs.addTab(_shortcuts_page(), "Shortcuts")
 
         # ---- Network ---------------------------------------------------------
@@ -118,7 +121,7 @@ class SettingsDialog(QDialog):
         net_form.addRow("Netwerkkaart", self.net_combo)
         hint = QLabel("NDI zoekt en ontvangt alleen via deze kaart. Een wijziging vraagt om\n"
                       "een herstart van VTO. ZowieCam-zoeken gebruikt ook deze kaart.")
-        hint.setStyleSheet("color:#8a90a0;")
+        hint.setObjectName("Hint")
         net_form.addRow("", hint)
         outer.addWidget(net_box)
 
@@ -147,7 +150,8 @@ class SettingsDialog(QDialog):
             self.cap_fmt.addItem(label, code)
         self.cap_mem = QLabel("")
         self.cap_mem.setWordWrap(True)
-        self.cap_mem.setStyleSheet("color:#8a90a0;")
+        self.cap_mem.setObjectName("Hint")
+        self.cap_mem.setMinimumHeight(self.cap_mem.fontMetrics().lineSpacing() * 4 + 6)   # 3-4 lines, never overlapping
         for w in (self.cap_res, self.cap_fps, self.cap_fmt):
             w.currentIndexChanged.connect(self._on_mode_changed)
         src_form.addRow("Resolutie", self.cap_res)
@@ -234,9 +238,59 @@ class SettingsDialog(QDialog):
         form.addRow("Na het drukken", self.post_spin)
         hint = QLabel("De opname bevat dit stuk vóór en na het indrukken van de opnameknop.")
         hint.setWordWrap(True)
-        hint.setStyleSheet("color:#8a90a0;")
+        hint.setObjectName("Hint")
+        form.addRow("", hint)
+        self.max_fps_combo = QComboBox()
+        for f in MAX_FPS_CHOICES:
+            self.max_fps_combo.addItem(f"{f} fps", f)
+        self.max_fps_combo.setCurrentIndex(self.max_fps_combo.count() - 1)
+        self.max_fps_combo.currentIndexChanged.connect(
+            lambda _i: self.max_fps_changed.emit(int(self.max_fps_combo.currentData())))
+        form.addRow("Maximale beeldsnelheid", self.max_fps_combo)
+        fps_hint = QLabel("Lager = minder belasting, zodat een tragere pc vloeiend blijft. "
+                          "Geldt voor elke bron; een camera wordt om maximaal deze snelheid gevraagd.")
+        fps_hint.setWordWrap(True)
+        fps_hint.setObjectName("Hint")
+        form.addRow("", fps_hint)
+        return page
+
+    # ---- Weergave -----------------------------------------------------------------
+    def _look_page(self) -> QWidget:
+        from .style import THEME_CHOICES
+
+        page = QWidget()
+        form = QFormLayout(page)
+        form.setContentsMargins(12, 12, 12, 12)
+        self.theme_combo = QComboBox()
+        for label, key in THEME_CHOICES:
+            self.theme_combo.addItem(label, key)
+        self.theme_combo.currentIndexChanged.connect(lambda _i: self.theme_changed.emit(self.theme()))
+        form.addRow("Uitstraling", self.theme_combo)
+        hint = QLabel("Donker voor binnen en in de avond, Licht voor fel daglicht. Geldt direct voor alle "
+                      "vensters, ook het Volgorde-scherm. Het videobeeld zelf verandert niet.")
+        hint.setWordWrap(True)
+        hint.setObjectName("Hint")
         form.addRow("", hint)
         return page
+
+    def theme(self) -> str:
+        return self.theme_combo.currentData()
+
+    def set_theme(self, name: str) -> None:
+        i = self.theme_combo.findData(name)
+        self.theme_combo.blockSignals(True)
+        self.theme_combo.setCurrentIndex(max(0, i))
+        self.theme_combo.blockSignals(False)
+
+    def max_fps(self) -> int:
+        return int(self.max_fps_combo.currentData())
+
+    def set_max_fps(self, fps: int) -> None:
+        self.set_fps_ceiling(fps)
+        i = self.max_fps_combo.findData(int(fps))
+        self.max_fps_combo.blockSignals(True)
+        self.max_fps_combo.setCurrentIndex(i if i >= 0 else self.max_fps_combo.count() - 1)
+        self.max_fps_combo.blockSignals(False)
 
     def set_clip_durations(self, pre: float, post: float) -> None:
         for sp, v in ((self.pre_spin, pre), (self.post_spin, post)):
@@ -276,7 +330,7 @@ class SettingsDialog(QDialog):
         self.fi_gpu = QLabel("AI (RIFE): beschikbaar, gebruikt de videokaart via Vulkan/Metal." if exe else
                              "AI (RIFE) zit niet in deze versie; VTO gebruikt dan de ingebouwde methode.")
         self.fi_gpu.setWordWrap(True)
-        self.fi_gpu.setStyleSheet("color:#8a90a0;")
+        self.fi_gpu.setObjectName("Hint")
         self.fi_cache = QSpinBox()
         self.fi_cache.setRange(128, 16384)
         self.fi_cache.setSingleStep(128)
@@ -388,15 +442,22 @@ class SettingsDialog(QDialog):
         self._update_memory()
         self.source_changed.emit()
 
+    def set_fps_ceiling(self, fps: int) -> None:
+        self._fps_ceiling = int(fps)
+        self._update_memory()
+
     def _update_memory(self) -> None:
-        m = self.capture_mode()
+        m = dict(self.capture_mode())
+        m["fps"] = min(int(m["fps"]), getattr(self, "_fps_ceiling", 120))
         gb = clip_memory_gb(m["width"], m["height"], m["fps"], self._clip_seconds)
         pre = clip_memory_gb(m["width"], m["height"], m["fps"], self._pre_seconds)
         warn = "  Let op: veel geheugen, gebruik bij voorkeur een computer met 16 GB of meer." if gb + pre > 4 else ""
         self.cap_mem.setText(f"Geheugen per opname ({self._clip_seconds:.0f} s): ca. {gb:.1f} GB, plus "
                              f"{pre:.1f} GB voorbuffer die altijd gevuld is (piek ca. {gb + pre:.1f} GB).{warn} "
                              "Het apparaat moet deze modus ondersteunen; de echte fps staat na Start bij de bron.")
-        self.cap_mem.setStyleSheet("color:#ff6b35;" if gb + pre > 4 else "color:#8a90a0;")
+        self.cap_mem.setProperty("warn", gb + pre > 4)
+        self.cap_mem.style().unpolish(self.cap_mem)
+        self.cap_mem.style().polish(self.cap_mem)
 
     def _on_type(self, idx: int) -> None:
         for w in (self.cap_res, self.cap_fps, self.cap_fmt, self.cap_mem):
