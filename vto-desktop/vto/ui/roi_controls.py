@@ -9,7 +9,6 @@ from __future__ import annotations
 from typing import Optional
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QDoubleSpinBox, QHBoxLayout, QLabel, QPushButton, QWidget
 
 from ..core import roi as roi_core
@@ -55,8 +54,6 @@ class RoiWindowMixin:
         for w in (self.rot_hint, rot_title, self.rot_spin, self.rot_auto_btn):
             lay.addWidget(w)
         self.video.roi_changed.connect(self._on_roi_changed)
-        for key, horiz, step in (("Shift+Up", False, -10), ("Shift+Down", False, 10)):
-            QShortcut(QKeySequence(key), self, activated=lambda h=horiz, s=step: self.video.nudge_roi(h, s))
         self._roi_size = None          # (w, h) of the live frame the ROI belongs to
         self._clip_roi = None          # ROI of the clip under review (None = full frame)
         return bar

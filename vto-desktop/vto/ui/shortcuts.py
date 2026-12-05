@@ -1,4 +1,7 @@
-"""All keyboard shortcuts and mouse functions: one list for the keys and the 'Shortcuts' tab."""
+"""All keyboard shortcuts and mouse functions: one list for the keys and the 'Shortcuts' tab.
+
+KEYS holds the defaults; the operator can change every key in Instellingen -> Shortcuts
+(config 'shortcuts' = {action: key}, "" = no key)."""
 from __future__ import annotations
 
 # (key, action, description, where)
@@ -19,6 +22,10 @@ KEYS = [
     ("A", "auto_measure", "Auto-meten", "Overal"),
     ("E", "empty_frame", "Huidig beeld als leeg beeld", "Overal"),
     ("Esc", "remove_measurement", "Meting verwijderen", "Overal"),
+    ("Alt+Left", "nudge_left", "Meetpunt 1 pixel naar links", "Meting"),
+    ("Alt+Right", "nudge_right", "Meetpunt 1 pixel naar rechts", "Meting"),
+    ("Alt+Up", "nudge_up", "Meetpunt 1 pixel omhoog", "Meting"),
+    ("Alt+Down", "nudge_down", "Meetpunt 1 pixel omlaag", "Meting"),
     ("G", "valid", "Uitslag: Geldig", "Review"),
     ("X", "foul", "Uitslag: Overtreding", "Review"),
     ("N", "next_athlete", "Volgende atleet (startlijst)", "Overal"),
@@ -26,6 +33,8 @@ KEYS = [
     ("Shift+P", "photo_full", "Foto opslaan van het volledige beeld", "Overal"),
     ("F", "reset_zoom", "Zoom terug naar passend", "Overal"),
     ("O", "overlay", "Overlay aan/uit \u00b7 op een tussenbeeld: naar het dichtstbijzijnde originele beeld", "Overal"),
+    ("Shift+Up", "roi_up10", "Opnamekader: geselecteerde rand 10 px omhoog", "Kader aanpassen"),
+    ("Shift+Down", "roi_down10", "Opnamekader: geselecteerde rand 10 px omlaag", "Kader aanpassen"),
     ("F11", "", "Volgorde-scherm: volledig scherm aan/uit", "Volgorde-scherm"),
 ]
 
@@ -43,3 +52,31 @@ MOUSE = [
     ("Dubbelklik", "Volledig scherm aan/uit", "Volgorde-scherm"),
     ("Stream Deck-draaiknop", "Frame per frame vooruit / terug", "Review"),
 ]
+
+
+DEFAULTS = {action: key for key, action, _d, _w in KEYS if action}
+
+
+def effective(custom) -> dict:
+    """{action: key} with the operator's changes; unknown actions are ignored."""
+    keys = dict(DEFAULTS)
+    for action, key in (custom or {}).items():
+        if action in keys and isinstance(key, str):
+            keys[action] = key
+    return keys
+
+
+def normal(key: str) -> str:
+    """One spelling per key (so 'alt+left' and 'Alt+Left' are the same)."""
+    from PySide6.QtGui import QKeySequence
+
+    return QKeySequence(key).toString() if key else ""
+
+
+def duplicates(keys: dict) -> dict:
+    """{key: [actions]} for keys used by more than one action."""
+    seen = {}
+    for action, key in keys.items():
+        if key:
+            seen.setdefault(normal(key), []).append(action)
+    return {k: a for k, a in seen.items() if len(a) > 1}

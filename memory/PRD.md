@@ -303,3 +303,16 @@ app, **VTO — Video Take-Off**, to judge the take-off in long jump / triple jum
 - main_window._next_athlete: switches to live first (manual button / N key; not the auto-advance after verdict).
 - _on_mode_toggle(live): video.reset_view() -> zoom back to the full picture (button and next athlete).
 - tests/test_v18.py (3), test_v7_qa N-key test updated (N now goes live). Full suite 368 OK, smoke 0.
+
+## 2026-12-05 — 0.3.9 (branch release-0.3.9 @ 3ae4bce via API; local /app equals it)
+Contains the rotation suggestion + measuring line/back-to-live work above, plus:
+- Measuring line style: Instellingen → Weergave → MEETLIJN (colour, opacity; config "measure_line");
+  foul stays red. settings_dialog.measure_style/_paint_color_btn (black text on light colours).
+- Alt+arrows nudge the measuring point 1 source px (actions nudge_left/right/up/down → video.nudge_measure).
+- All shortcuts operator-editable: Instellingen → Shortcuts table col 0 = QKeySequenceEdit per action,
+  duplicates refused (warn hint), ✕ = no key, "Standaard herstellen". config "shortcuts" = {action: key}
+  (only differences). shortcuts.DEFAULTS/effective/normal/duplicates; MainWindow._install_shortcuts rebuilds.
+  ROI Shift+Up/Down now actions roi_up10/roi_down10 (no hardcoded QShortcut).
+- style.apply_theme: no-op when theme unchanged (was re-polishing every widget per new window).
+- MainWindow._closing: NDI scan / update check timers never start after close (fixed QThread-destroyed abort).
+- tests/test_v19.py (7). Full suite 375 OK in 54 s, clean exit. Validation 47558272653 green on 3 OS (first run hung on macOS Intel: new window tests ran a real NDI scan; fixed with _ndi_started=True). Release 47559405700: v0.3.9 PUBLISHED (VTO2 + VTO-releases).

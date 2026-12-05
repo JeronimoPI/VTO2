@@ -101,6 +101,21 @@ class VideoView(QWidget, RoiMixin):
         c = getattr(self, "_compare", None)
         return c[0] if c else None
 
+    def set_measure_line_style(self, style: dict) -> None:
+        self._measure_style = dict(style)
+        self.update()
+
+    def nudge_measure(self, dx: int, dy: int) -> bool:
+        """Move the measuring point by whole source pixels and measure again."""
+        if self._measure_point is None or self._frame is None:
+            return False
+        h, w = self._frame.shape[:2]
+        x = min(max(0.0, self._measure_point[0] + dx), w - 1.0)
+        y = min(max(0.0, self._measure_point[1] + dy), h - 1.0)
+        self._measure_auto = False
+        self._do_measure((x, y))
+        return True
+
     def set_null_line_style(self, style: dict) -> None:
         self._null_style = dict(style)
         self.update()
@@ -429,7 +444,8 @@ class VideoView(QWidget, RoiMixin):
             return
         wp = self._src_to_widget(self._measure_point)
         foul = self._foul_alert and self._measure_foul
-        color = QColor("#ff2d2d") if foul else QColor("#00e0a4")
+        st = getattr(self, "_measure_style", None) or {"color": "#00e0a4", "opacity": 1.0}
+        color = QColor("#ff2d2d") if foul else QColor(st["color"])
         # Other side of the null line = negative, also when the foul alert is off.
         neg = f"\u2212{self._measure_cm:.1f} cm" if self._measure_foul else f"{self._measure_cm:.1f} cm"
         text = f"OVERTREDING  {neg}" if foul else neg
@@ -437,12 +453,14 @@ class VideoView(QWidget, RoiMixin):
             text += "  (voorstel)"
         # 1 px line through the measured point, parallel to the null line, across the image.
         null_line = self._reference.null_line()
-        if null_line is not None:
+        if null_line is not None and st["opacity"] > 0:
             a, b, _ = null_line
             px, py = self._measure_point
             seg = geometry.clip_segment_to_rect((a, b, -(a * px + b * py)), self._src_w, self._src_h)
             if seg:
-                pen = QPen(color, 1)
+                line_color = QColor(color)
+                line_color.setAlphaF(float(st["opacity"]))
+                pen = QPen(line_color, 1)
                 pen.setCosmetic(True)
                 self._draw_hairline(painter, pen, seg)
         font = QFont("Barlow", 15 if foul else 13, QFont.Bold)

@@ -132,6 +132,7 @@ class TestWindow(unittest.TestCase):
         self.cfg = Config(os.path.join(self.tmp.name, "s.json"))
         self.cfg.set("updates", {"check_on_start": False})
         self.win = MainWindow(self.cfg)
+        self.win._ndi_started = True
         self.win.resize(1400, 900)
 
     def tearDown(self):

@@ -57,6 +57,7 @@ class TestBackToLive(unittest.TestCase):
                                "group": {"name": "G"},
                                "athletes": [{"name": "An", "bib": "1"}, {"name": "Bo", "bib": "2"}]})
         self.win = MainWindow(cfg)
+        self.win._ndi_started = True
         self.win._on_live_frame(np.zeros((720, 1280, 3), np.uint8))
 
     def tearDown(self):
