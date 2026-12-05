@@ -915,7 +915,9 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         if self.capture is not None:
             self.capture.set_max_fps(fps)
             spec = self.capture.source_spec if isinstance(self.capture.source_spec, dict) else {}
-            asked = min(int(spec.get("fps") or 0), int(getattr(self.capture, "max_fps_at_open", 0) or 120))
+            at_open = getattr(self.capture, "max_fps_at_open", 0)
+            at_open = at_open if isinstance(at_open, (int, float)) and at_open else 120
+            asked = min(int(spec.get("fps") or 0), int(at_open))
             msg = f"Maximale beeldsnelheid: {fps} fps"
             if spec.get("type") == "device" and asked and fps > asked:
                 msg += " — druk Stop en Start om de camera op deze hogere snelheid te openen."
