@@ -33,6 +33,9 @@ ArchitecturesInstallIn64BitMode=x64compatible
 ArchitecturesAllowed=x64compatible
 MinVersion=10.0.17763
 PrivilegesRequired=admin
+; Upgrades: close a running (or hanging) VTO so no DLL stays locked.
+CloseApplications=force
+RestartApplications=no
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -40,6 +43,10 @@ Name: "dutch"; MessagesFile: "compiler:Languages\Dutch.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+
+[InstallDelete]
+; Clean replace of the PyInstaller bundle: no stale DLLs / modules from an older version.
+Type: filesandordirs; Name: "{app}\_internal"
 
 [Files]
 ; PyInstaller onedir output lives in ..\dist\VTO relative to this .iss file
@@ -50,9 +57,21 @@ Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
-; Allow inbound replies for NDI / ZowieCam discovery through Windows Firewall.
+; Allow inbound replies for NDI / ZowieCam discovery through Windows Firewall (no duplicates on upgrade).
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""VTO"""; Flags: runhidden
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""VTO"" dir=in action=allow program=""{app}\{#MyAppExeName}"" enable=yes"; Flags: runhidden
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""VTO"""; Flags: runhidden; RunOnceId: "RemoveVTOFirewallRule"
+
+[Code]
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Code: Integer;
+begin
+  { A VTO.exe that is still running keeps its DLLs locked -> the upgrade cannot replace them. }
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM VTO.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Sleep(500);
+  Result := '';
+end;

@@ -107,6 +107,28 @@ jobs:
         run: |
           choco install innosetup --no-progress -y
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyAppVersion=$env:VTO_VERSION" installer\vto.iss
+      - name: Upgrade test (install previous release, keep it running, install this build over it)
+        timeout-minutes: 10
+        run: |
+          $prev = "$env:RUNNER_TEMP\VTO-prev-Setup.exe"
+          $rel = Invoke-RestMethod "https://api.github.com/repos/JeronimoPI/VTO-releases/releases/latest"
+          $asset = $rel.assets | Where-Object { $_.name -like "*Windows-Setup.exe" } | Select-Object -First 1
+          Invoke-WebRequest $asset.browser_download_url -OutFile $prev
+          $p = Start-Process $prev -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Write-Error "Previous release install failed ($($p.ExitCode))"; exit 1 }
+          $app = "C:\Program Files\VTO\VTO.exe"
+          $running = Start-Process $app -PassThru          # old VTO open = DLLs locked
+          Start-Sleep -Seconds 15
+          $p = Start-Process "installer\Output\VTO-Setup.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=upgrade.log" -Wait -PassThru
+          Get-Content upgrade.log -Tail 40
+          if ($p.ExitCode -ne 0) { Write-Error "Upgrade install failed ($($p.ExitCode))"; exit 1 }
+          $p = Start-Process $app -ArgumentList "--self-test", "installed-selftest.json" -Wait -PassThru
+          if (Test-Path installed-selftest.json) { Get-Content installed-selftest.json } else { Write-Error "No self-test report from installed VTO"; exit 1 }
+          if ($p.ExitCode -ne 0) { exit $p.ExitCode }
+          $ver = (Get-Content installed-selftest.json | ConvertFrom-Json).version
+          Write-Host "Installed version after upgrade: $ver (expected $env:VTO_VERSION)"
+          if ($env:VTO_VERSION -and $ver -and ($ver -ne $env:VTO_VERSION)) { Write-Error "Old version still installed"; exit 1 }
+
       - name: Upload Windows installer artifact
         uses: actions/upload-artifact@v4
         with:

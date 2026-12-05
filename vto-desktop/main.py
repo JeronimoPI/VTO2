@@ -28,6 +28,9 @@ def self_test(report_path: str | None = None) -> int:
 
     report = {"python": sys.version, "frozen": bool(getattr(sys, "frozen", False)),
               "modules": {}, "errors": [], "warnings": []}
+    from vto.version import get_version
+
+    report["version"] = get_version()
     for name in REQUIRED_MODULES:
         try:
             mod = importlib.import_module(name)
@@ -210,7 +213,12 @@ def main() -> int:
     ndi_ip = apply_ndi_adapter(os.path.dirname(config.path), config.get("network_adapter", ""))
     window = MainWindow(config, ndi_ip=ndi_ip)
     window.show()
-    return app.exec()
+    code = app.exec()
+    # Hard exit: native NDI/OpenCV threads must not keep an invisible VTO process alive
+    # (that would lock its DLLs and break the next update/install).
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(code)
 
 
 if __name__ == "__main__":
