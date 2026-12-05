@@ -21,17 +21,19 @@ from PySide6.QtWidgets import QWidget
 
 from ..core import geometry, overlay as overlay_core
 from ..core.reference import Reference
+from .roi_overlay import RoiMixin
 
 MODE_IDLE = "idle"
 MODE_SET_REF = "set_ref"
 MODE_MEASURE = "measure"
 
 
-class VideoView(QWidget):
+class VideoView(QWidget, RoiMixin):
     reference_point_added = Signal(int)   # index just captured
     reference_complete = Signal()
     measured = Signal(float, bool)        # distance in cm, foul (sand side)
     status = Signal(str)
+    roi_changed = Signal(object, bool)   # (x, y, w, h), final (mouse released / key)
     step_requested = Signal(int)          # wheel (no modifier): -1 back / +1 forward
 
     MIN_ZOOM = 1.0
@@ -44,6 +46,7 @@ class VideoView(QWidget):
         self._frame: Optional[np.ndarray] = None
         self._reference = Reference()
         self._mode = MODE_IDLE
+        self._roi_init()
 
         self._overlay_side: Optional[str] = None
         self._overlay_color = (0, 128, 255)  # BGR
@@ -97,6 +100,10 @@ class VideoView(QWidget):
     def compare_mode(self) -> Optional[str]:
         c = getattr(self, "_compare", None)
         return c[0] if c else None
+
+    def set_null_line_style(self, style: dict) -> None:
+        self._null_style = dict(style)
+        self.update()
 
     def set_frame(self, frame: np.ndarray) -> None:
         self._frame = frame
@@ -360,6 +367,7 @@ class VideoView(QWidget):
             self._paint_slider(painter, target)
 
         painter.setRenderHint(QPainter.Antialiasing, True)
+        self._paint_roi(painter, width, height)      # live: recording frame under the lines
         self._draw_reference(painter, null_line)
         self._draw_measurement(painter)
         if getattr(self, "_frame_info", None):
@@ -383,10 +391,15 @@ class VideoView(QWidget):
     def _draw_reference(self, painter: QPainter, null_line) -> None:
         pts = self._reference.points
         # Null line (red), drawn fully across the image.
-        if null_line is not None:
+        st = getattr(self, "_null_style", None) or {"visible": True, "color": "#ff2d2d", "opacity": 1.0}
+        if null_line is not None and st["visible"] and st["opacity"] > 0:
             seg = geometry.clip_segment_to_rect(null_line, self._src_w, self._src_h)
             if seg:
-                painter.setPen(QPen(QColor("#ff2d2d"), 3))
+                col = QColor(st["color"])
+                col.setAlphaF(float(st["opacity"]))
+                pen = QPen(col, 1)
+                pen.setCosmetic(True)            # exactly 1 pixel on screen, at every zoom
+                painter.setPen(pen)
                 painter.drawLine(self._src_to_widget(seg[0]), self._src_to_widget(seg[1]))
         # 20 cm scale line (dashed accent).
         if 3 in pts and 4 in pts:
@@ -439,6 +452,8 @@ class VideoView(QWidget):
             return
         if self.compare_mode() == "side" and event.position().x() > self._w:
             return                              # right half = original, view only
+        if event.button() == Qt.LeftButton and not self._ctrl(event) and self._roi_press(event.position()):
+            return
         # Ctrl + drag = rubber-band zoom (works in any mode).
         if event.button() == Qt.LeftButton and self._ctrl(event):
             self._rubber_start = event.position()
@@ -492,6 +507,8 @@ class VideoView(QWidget):
             self.setCursor(Qt.ClosedHandCursor)
 
     def mouseMoveEvent(self, event) -> None:
+        if self._roi_move(event.position()):
+            return
         if self._rubber_start is not None:
             self._rubber_now = event.position()
             self.update()
@@ -507,6 +524,8 @@ class VideoView(QWidget):
                 self.update()
 
     def mouseReleaseEvent(self, event) -> None:
+        if self._roi_release():
+            return
         if self._rubber_start is not None and self._rubber_now is not None:
             self._apply_rubber_zoom()
             self._rubber_start = None

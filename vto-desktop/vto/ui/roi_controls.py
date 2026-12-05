@@ -1,0 +1,221 @@
+"""Main-window side of the recording ROI and image rotation (mixed into MainWindow).
+
+Live coordinates = source pixels of the mirrored + rotated frame. The ROI and rotation are
+remembered per camera source; a clip stores its geometry in <clip>.vto.json and its
+reference points are translated to clip coordinates, so measuring uses the same physical
+points as in the live image."""
+from __future__ import annotations
+
+from typing import Optional
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtWidgets import QDoubleSpinBox, QHBoxLayout, QLabel, QPushButton, QWidget
+
+from ..core import roi as roi_core
+from ..core.reference import Reference
+
+
+class RoiWindowMixin:
+    # ---- UI -------------------------------------------------------------------------
+    def _build_roi_bar(self) -> QWidget:
+        bar = QWidget()
+        lay = QHBoxLayout(bar)
+        lay.setContentsMargins(0, 0, 0, 0)
+        title = QLabel("OPNAMEKADER")
+        title.setObjectName("SectionTitle")
+        self.roi_edit_btn = QPushButton("Kader aanpassen")
+        self.roi_edit_btn.setCheckable(True)
+        self.roi_edit_btn.setToolTip("Sleep een randgreep (alleen die rand) of binnen het kader (hele kader). "
+                                     "Pijltjes: geselecteerde rand 1 px, met Shift 10 px.")
+        self.roi_edit_btn.toggled.connect(self._on_roi_edit)
+        self.roi_full_btn = QPushButton("Volledig beeld")
+        self.roi_full_btn.clicked.connect(self._roi_full)
+        self.roi_label = QLabel("Volledig beeld")
+        self.roi_label.setObjectName("Hint")
+        rot_title = QLabel("ROTATIE")
+        rot_title.setObjectName("SectionTitle")
+        self.rot_spin = QDoubleSpinBox()
+        self.rot_spin.setRange(-180.0, 180.0)
+        self.rot_spin.setSingleStep(0.1)
+        self.rot_spin.setDecimals(1)
+        self.rot_spin.setSuffix(" \u00b0")
+        self.rot_spin.setToolTip("Draait het hele beeld (live, opname en meten), incl. nullijn en referentielijn.")
+        self.rot_spin.valueChanged.connect(self._on_rotation_spin)
+        self.rot_auto_btn = QPushButton("Nullijn verticaal")
+        self.rot_auto_btn.setToolTip("Draait het beeld zo dat de nullijn (punt 1-2) precies verticaal (90\u00b0) staat.")
+        self.rot_auto_btn.clicked.connect(self._rotate_null_vertical)
+        for w in (title, self.roi_edit_btn, self.roi_full_btn, self.roi_label):
+            lay.addWidget(w)
+        lay.addStretch(1)
+        for w in (rot_title, self.rot_spin, self.rot_auto_btn):
+            lay.addWidget(w)
+        self.video.roi_changed.connect(self._on_roi_changed)
+        for key, horiz, step in (("Shift+Up", False, -10), ("Shift+Down", False, 10)):
+            QShortcut(QKeySequence(key), self, activated=lambda h=horiz, s=step: self.video.nudge_roi(h, s))
+        self._roi_size = None          # (w, h) of the live frame the ROI belongs to
+        self._clip_roi = None          # ROI of the clip under review (None = full frame)
+        return bar
+
+    def _roi_arrow(self, horizontal: bool, delta: int) -> bool:
+        """Arrow keys go to the selected ROI edge while editing (else: normal shortcuts)."""
+        return (not self._review_mode) and self.video.nudge_roi(horizontal, delta)
+
+    # ---- per source state ---------------------------------------------------------------
+    def _roi_store(self) -> dict:
+        return dict(self.config.get("roi_by_source", {}) or {})
+
+    def _roi_key(self) -> str:
+        return roi_core.source_key(self._current_source_spec())
+
+    def _roi_state(self) -> dict:
+        return self._roi_store().get(self._roi_key(), {})
+
+    def _save_roi_state(self, **kw) -> None:
+        store = self._roi_store()
+        store[self._roi_key()] = {**store.get(self._roi_key(), {}), **kw}
+        self.config.set("roi_by_source", store)
+        self.config.save()
+
+    def _apply_source_geometry(self) -> None:
+        """New capture: this source's remembered rotation + ROI (ROI checked at the first frame)."""
+        st = self._roi_state()
+        self.rot_spin.blockSignals(True)
+        self.rot_spin.setValue(float(st.get("rotation", 0.0)))
+        self.rot_spin.blockSignals(False)
+        self._roi_size = None
+        if self.capture is not None:
+            self.capture.set_rotation(self.rot_spin.value())
+            self.capture.set_roi(None)
+
+    def _check_roi_for_frame(self, w: int, h: int) -> None:
+        """First frame / resolution change: (re)validate the remembered frame."""
+        if self._roi_size == (w, h):
+            return
+        st = self._roi_state()
+        roi = st.get("roi")
+        msg = None
+        if roi and st.get("size") and tuple(st["size"]) != (w, h):
+            roi = roi_core.rescale(tuple(roi), tuple(st["size"]), (w, h))
+            msg = f"Bronresolutie gewijzigd naar {w}\u00d7{h}: opnamekader aangepast ({roi_core.describe(roi)})."
+        roi = roi_core.clamp(tuple(roi), w, h) if roi else roi_core.full(w, h)
+        self._roi_size = (w, h)
+        self._set_roi(roi, save=bool(st.get("roi")))
+        if msg:
+            self._set_status(msg)
+
+    def _set_roi(self, roi, save: bool = True) -> None:
+        if self._roi_size is None:
+            return
+        w, h = self._roi_size
+        roi = roi_core.clamp(roi, w, h)
+        full = roi_core.is_full(roi, w, h)
+        self.video.set_roi(None if (full and not self.roi_edit_btn.isChecked()) or self._review_mode else roi)
+        if self.capture is not None:
+            self.capture.set_roi(None if full else roi)
+        self._live_roi = roi
+        self._update_roi_label()
+        if save:
+            self._save_roi_state(roi=list(roi), size=[w, h])
+
+    def _update_roi_label(self) -> None:
+        roi = getattr(self, "_live_roi", None)
+        if roi is None:
+            return
+        w, h = self._roi_size or (0, 0)
+        text = "Volledig beeld" if roi_core.is_full(roi, w, h) else roi_core.describe(roi)
+        if not roi_core.is_full(roi, w, h) and (roi[2] % 2 or roi[3] % 2):
+            text += f"  (clip {roi[2] - roi[2] % 2} \u00d7 {roi[3] - roi[3] % 2}: encoder vraagt even maten)"
+        out = roi_core.outside(self.video.reference().points, roi) if not self._review_mode else []
+        self.roi_label.setProperty("warn", bool(out))
+        if out:
+            text += "  \u2014  referentiepunt " + ", ".join(map(str, out)) + " valt buiten het kader"
+        self.roi_label.setText(text)
+        self.roi_label.style().unpolish(self.roi_label)
+        self.roi_label.style().polish(self.roi_label)
+
+    def _on_roi_changed(self, roi, final: bool) -> None:
+        self._set_roi(roi, save=final)
+
+    def _on_roi_edit(self, on: bool) -> None:
+        if on and self._review_mode:
+            self.mode_btn.setChecked(False)          # the frame is set on the live image
+        self.video.set_roi_edit(on)
+        if on:
+            self.video.setFocus()
+        if self._roi_size:
+            self._set_roi(self._live_roi, save=False)
+
+    def _roi_full(self) -> None:
+        if self._roi_size:
+            self._set_roi(roi_core.full(*self._roi_size))
+
+    # ---- rotation ---------------------------------------------------------------------
+    def _on_rotation_spin(self, deg: float) -> None:
+        self._set_rotation(deg)
+
+    def _set_rotation(self, deg: float) -> None:
+        deg = roi_core.normal_angle(deg)
+        old = float(self._roi_state().get("rotation", 0.0))
+        if self._roi_size and abs(deg - old) > 1e-9:
+            # the lines turn with the picture: same physical points
+            ref = self.video.reference()
+            ref.points = roi_core.rotate_points(ref.points, deg - old, *self._roi_size)
+            self.video.set_reference(ref)
+            self._persist_reference()
+        if self.capture is not None:
+            self.capture.set_rotation(deg)
+        self._save_roi_state(rotation=deg)
+        if abs(self.rot_spin.value() - deg) > 1e-9:
+            self.rot_spin.blockSignals(True)
+            self.rot_spin.setValue(deg)
+            self.rot_spin.blockSignals(False)
+        self._update_roi_label()
+
+    def _rotate_null_vertical(self) -> None:
+        pts = self.video.reference().points
+        if 1 not in pts or 2 not in pts:
+            self._set_status("Zet eerst punt 1 en 2 (de nullijn).")
+            return
+        self._set_rotation(self.rot_spin.value() + roi_core.angle_for_vertical(pts[1], pts[2]))
+        self._set_status(f"Beeld gedraaid: nullijn verticaal ({self.rot_spin.value():.1f}\u00b0).")
+
+    # ---- clips ------------------------------------------------------------------------
+    def _clip_reference(self, clip_path: str) -> Reference:
+        """Live reference translated to this clip's pixels (cropped clips start at the ROI)."""
+        meta = roi_core.read_meta(clip_path)
+        self._clip_roi = tuple(meta["roi"]) if meta and meta.get("roi") else None
+        live = Reference.from_dict(self.config.get("reference"))
+        live.points = roi_core.to_clip(live.points, self._clip_roi)
+        return live
+
+    def _reference_for_config(self) -> dict:
+        ref = self.video.reference()
+        if self._review_mode and self._clip_roi:
+            d = ref.to_dict()
+            ref2 = Reference.from_dict(d)
+            ref2.points = roi_core.to_source(ref.points, self._clip_roi)
+            return ref2.to_dict()
+        return ref.to_dict()
+
+    def _back_to_live_reference(self) -> None:
+        if self._clip_roi is not None:
+            self.video.set_reference(Reference.from_dict(self.config.get("reference")))
+            self._clip_roi = None
+        if self._roi_size:
+            self._set_roi(self._live_roi, save=False)
+
+    def _capture_roi(self) -> Optional[tuple]:
+        roi = getattr(self.capture, "roi", None)
+        return roi if isinstance(roi, tuple) else None
+
+    def _recording_burner_points(self) -> dict:
+        roi = self._capture_roi()
+        return roi_core.to_clip(self.video.reference().points, roi)
+
+    def _warn_reference_outside(self) -> None:
+        roi = self._capture_roi()
+        out = roi_core.outside(self.video.reference().points, roi) if roi else []
+        if out:
+            self._set_status("Let op: referentiepunt " + ", ".join(map(str, out)) + " valt buiten het opnamekader "
+                             "\u2014 meten blijft werken, maar het punt staat niet in de clip.")

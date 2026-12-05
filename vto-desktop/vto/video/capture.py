@@ -17,6 +17,9 @@ from typing import Callable, Optional
 from PySide6.QtCore import QThread, Qt, Signal
 
 from .recorder import measured_fps, sane_fps, write_clip_pair
+import cv2
+import numpy as np
+
 from .sources import MAX_FPS, create_source
 
 DISPLAY_FPS = 60.0
@@ -111,6 +114,11 @@ class CaptureThread(QThread):
         self.post_seconds = float(post_seconds)
         self.fps = 30.0
         self.max_fps = float(min(max_fps, MAX_FPS))
+        self.roi = None              # (x, y, w, h) recording crop in source pixels; None = full frame
+        self.rotation = 0.0          # deg, applied to every frame (live, recording, measuring)
+        self._rot_cache = None
+        self._record_roi = None
+        self._record_rotation = 0.0
         self._source_fps = 0.0
         self.mirror = bool((source_spec or {}).get("mirror"))   # left <-> right, may change live
         self._clock = clock
@@ -184,11 +192,29 @@ class CaptureThread(QThread):
                     continue                # above 120 fps: dropped before any processing
                 if self.mirror:     # before everything: live, recording and measuring agree
                     frame = cv2.flip(frame, 1)
+                if self.rotation:
+                    frame = self._rotate(frame)
                 self._on_frame(frame, self._clock())
         except Exception as exc:  # noqa: BLE001
             self.error.emit(str(exc))
         finally:
             source.release()
+
+    def _rotate(self, frame):
+        h, w = frame.shape[:2]
+        key = (self.rotation, w, h)
+        if self._rot_cache is None or self._rot_cache[0] != key:
+            from ..core.roi import rotation_matrix
+
+            self._rot_cache = (key, np.array(rotation_matrix(self.rotation, w, h), np.float32))
+        return cv2.warpAffine(frame, self._rot_cache[1], (w, h), flags=cv2.INTER_LINEAR)
+
+    def set_roi(self, roi) -> None:
+        """New crop for the NEXT clip; a running clip keeps the frame it started with."""
+        self.roi = tuple(int(v) for v in roi) if roi else None
+
+    def set_rotation(self, deg: float) -> None:
+        self.rotation = float(deg)
 
     def _on_frame(self, frame, now: int) -> None:
         """Every frame goes to pre-roll/recording; only the live view is rate limited."""
@@ -227,6 +253,8 @@ class CaptureThread(QThread):
                 return
             self._burn = burn
             self._output_path = output_path
+            self._record_roi = self.roi             # locked for the whole clip
+            self._record_rotation = self.rotation
             self._record_frames = list(self._buffer)  # pre-roll snapshot
             self._record_until = self._clock() + round(self.post_seconds * NS)
             self._recording = True
@@ -247,13 +275,28 @@ class CaptureThread(QThread):
         self.last_clip = {"frames": len(frames), "expected": expected, "fps": fps, "nominal": self._rate_cap}
         frames = [f for _, f in frames]
         burn, self._burn = self._burn, None
+        src_h, src_w = frames[0].shape[:2] if frames else (0, 0)
+        from ..core.roi import clamp, write_meta
+
+        roi = clamp(self._record_roi, src_w, src_h) if frames else None
+        if roi and roi != (0, 0, src_w, src_h):
+            x, y, w, h = roi                        # crop BEFORE the encoder, real resolution
+            w, h = w - w % 2, h - h % 2             # video encoders need even sizes: trim right/bottom 1 px
+            frames = [np.ascontiguousarray(f[y:y + h, x:x + w]) for f in frames]
+        self.last_clip.update(source_size=(src_w, src_h), roi=roi,
+                              size=(frames[0].shape[1], frames[0].shape[0]) if frames else None)
+        rotation = self._record_rotation
 
         def _worker():
             try:
                 # Off the capture loop, so the live image keeps running. The raw copy
                 # (Origineel/) is what VTO reviews and measures: burned lines would hide the
                 # shoe exactly at the null line.
-                self.recording_saved.emit(write_clip_pair(frames, path, fps, burn))
+                saved = write_clip_pair(frames, path, fps, burn)
+                if roi:
+                    size = (frames[0].shape[1], frames[0].shape[0]) if frames else None
+                    write_meta(saved, (src_w, src_h), roi, rotation, fps, size)
+                self.recording_saved.emit(saved)
             except Exception as exc:  # noqa: BLE001
                 self.recording_failed.emit(str(exc))
 

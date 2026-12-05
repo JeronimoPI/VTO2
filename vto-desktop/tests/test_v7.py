@@ -63,7 +63,7 @@ class TestBurnIn(unittest.TestCase):
             raw, _ = recorder.load_clip_frames(recorder.find_raw(path))
             self.assertEqual(len(raw), 10)
             self.assertTrue(_close(raw[0][300, 300], (60, 60, 60), 25))  # untouched copy in Origineel/
-            self.assertEqual(sorted(os.listdir(d)), ["Origineel", "VTO_sprong_001.mp4"])
+            self.assertEqual(sorted(os.listdir(d)), ["Origineel", "VTO_sprong_001.mp4", "VTO_sprong_001.mp4.vto.json"])  # + clip geometry
             from vto.core.naming import next_sequence_in_folder
 
             self.assertEqual(next_sequence_in_folder(d, "VTO_sprong"), 2)
