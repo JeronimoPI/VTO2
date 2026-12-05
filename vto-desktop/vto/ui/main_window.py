@@ -927,6 +927,7 @@ class MainWindow(QMainWindow):
             self._show_clip_frame(self._clip_index)
         elif not review_on:
             self._stop_playback()
+            self.video.set_compare(None)
 
     # ---- frame interpolation (virtual timeline; originals unchanged) ------------
     def _setup_interp(self) -> None:
@@ -1067,6 +1068,9 @@ class MainWindow(QMainWindow):
         if not (mode and self._review_mode and tl and tl.factor > 1 and not tl.is_original(self._virt)):
             self.video.set_compare(None)
             return
+        if self._interp is None or self._interp.get(self._virt) is None:
+            self.video.set_compare(None)        # in-between not ready yet (shows a placeholder)
+            return
         o = tl.nearest_original(self._virt)
         self.video.set_compare(mode, self._clip_frames[o], self.review.compare_split_value(),
                                f"ORIGINEEL #{o + 1}")
@@ -1081,6 +1085,7 @@ class MainWindow(QMainWindow):
                            self.review.factor(), self.review.method(), self.settings.interp())
         if dlg.exec() and dlg.written:
             self._set_status(f"Slow-motion opgeslagen: {dlg.written}")
+        dlg.deleteLater()                       # frees its reference to the clip frames
 
     def _show_clip_frame(self, idx: int) -> None:
         """Show ORIGINAL frame idx (all callers outside the player use original numbers)."""
@@ -1895,6 +1900,10 @@ class MainWindow(QMainWindow):
         if self._interp is not None:            # stop computing in-between frames
             self._interp.close()
             self._interp = None
+        from .slowmo_dialog import SlowmoDialog
+
+        for dlg in self.findChildren(SlowmoDialog):
+            dlg.reject()                        # cancels a running export
         self._stop_capture()
         if self.jog is not None:
             self.jog.stop()

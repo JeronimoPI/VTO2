@@ -220,3 +220,22 @@ app, **VTO — Video Take-Off**, to judge the take-off in long jump / triple jum
   + vto.spec; smoke test reports rife CPU test (informational). RIFE NOT measured on real hardware yet.
 - Tests: tests/test_v12.py; suite 269 OK. testing_agent iteration_9: 5 defects found -> fixed.
 - Next: user Save to GitHub -> validate (checks RIFE packaging on 3 OS) -> release 0.3.5.
+
+## 2026-12-05 — 0.3.5 validated (run 47504840156, all 3 OS, RIFE bundled: mac 35 MB fat x86_64+arm64, win 17 MB; CPU test ok)
+- Release attempt 47506521037 failed in `prepare`: GitHub `runs?head_sha=..&status=success` filter did not index
+  the new successful run (status filter index lags/misses). Fixed locally in .github/workflows/release.yml
+  (filter by head_sha only + jq conclusion==success) -> goes to GitHub with the next Save.
+- Second validation run 47508489110 dispatched on the same commit ec60d3d to get it indexed.
+
+## 2026-12-05 — 0.3.6 features built locally (NOT yet on GitHub)
+- Compare (review row "Vergelijken": Uit / Naast elkaar / Schuif + divider slider). Only on a computed in-between
+  frame, vs nearest original; right half view-only; never in snapshots; off in live view.
+- Speed test (Settings > Frame Interpolation > "Snelheidstest", at camera resolution) -> per method ms/frame,
+  fragment prep time 2x/4x/8x, advice (RIFE preferred if prep <= 30 s) + "Advies toepassen".
+- Slow-motion export (vto/video/slowmo.py + vto/ui/slowmo_dialog.py): fragment or whole clip, 30/60 fps,
+  burned-in label (wraps on small frames), cancel removes file, never overwrites clip/raw or another existing file.
+- tests/qtclean.py + tearDownModule in GUI test modules (leaked ~1170 top-level widgets made timer tests flaky).
+- Tests: test_v13.py + test_v13_qa.py; suite 309 OK. testing_agent iteration_10: 2 high + 7 minor -> all fixed.
+- 2026-12-05 11:07: v0.3.5 PUBLISHED (release run 47511619273, branch release-0.3.5 @ 675636b = ec60d3d +
+  release.yml check fix + test_v11 NDI pump-thread join fix; validation 47510586678 green on 3 OS).
+  First validation 47509805685 Intel segfault = test race (sender closed while pump thread writing) -> fixed.

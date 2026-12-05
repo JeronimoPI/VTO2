@@ -79,9 +79,25 @@ class TestSlowmoExport(unittest.TestCase):
     def test_label_marks_estimated_orange_and_original_green(self):
         est = slowmo.label_frame(self.frames[0], self.tl, 1)
         org = slowmo.label_frame(self.frames[0], self.tl, 4)
-        self.assertEqual(tuple(est[15, 15]), (0, 140, 255))
-        self.assertEqual(tuple(org[15, 15]), (70, 160, 30))
+        self.assertEqual(tuple(est[5, 5]), (0, 140, 255))
+        self.assertEqual(tuple(org[5, 5]), (70, 160, 30))
         self.assertTrue(np.array_equal(self.frames[0][15, 15], np.array([90, 90, 90], np.uint8)))  # source untouched
+
+    def test_small_frame_label_wraps_instead_of_cut(self):
+        small = slowmo.label_frame(scene(40, 320, 180), self.tl, 1)
+        self.assertEqual(tuple(small[4, 4]), (0, 140, 255))          # tag at the top-left
+        self.assertLess(int(small[20, 4].max()), 40)                 # info bar on the second line
+
+    def test_never_overwrites_clip_or_other_existing_file(self):
+        clip = os.path.join(self.tmp.name, "clip.mp4")
+        with open(clip, "wb") as fh:
+            fh.write(b"ORIGINAL")
+        with self.assertRaises(ValueError):
+            slowmo.export_slowmo(self.fn, self.tl, clip, 0, 4, protect=(clip,))
+        out = slowmo.export_slowmo(self.fn, self.tl, os.path.join(self.tmp.name, "clip.avi"), 0, 4)
+        self.assertTrue(out.endswith("clip.avi"))                     # keeps the chosen extension
+        with open(clip, "rb") as fh:
+            self.assertEqual(fh.read(), b"ORIGINAL")
 
     def test_cancel_removes_file(self):
         path = os.path.join(self.tmp.name, "c.mp4")
@@ -98,6 +114,7 @@ class TestCompareAndExportUI(_Base):
         w.review.compare_combo.setCurrentIndex(w.review.compare_combo.findData("side"))
         self.assertIsNone(w.video.compare_mode())                   # on an original frame
         w._step_clip(1)
+        self.wait_frame(1)                                          # off while still computing
         self.assertEqual(w.video.compare_mode(), "side")
         self.assertIs(w.video._compare[1], w._clip_frames[1])       # nearest original (0.5 rounds up)
         self.assertEqual(w.video._compare[3], "ORIGINEEL #2")

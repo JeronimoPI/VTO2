@@ -278,9 +278,7 @@ class VideoView(QWidget):
     def _paint_side(self, painter: QPainter, cmp) -> None:
         """Left: the shown (estimated) frame, interactive. Right: the original, same zoom/pan."""
         half = self.width() // 2
-        info, self._frame_info = getattr(self, "_frame_info", None), None
-        self._paint_content(painter, half, self.height())
-        self._frame_info = info
+        self._paint_content(painter, half, self.height())   # info bar stays in the left half
         painter.save()
         painter.setClipRect(QRectF(half, 0, self.width() - half, self.height()))
         painter.translate(half, 0)
@@ -294,8 +292,6 @@ class VideoView(QWidget):
         painter.drawLine(QPointF(half, 0), QPointF(half, self.height()))
         self._compare_label(painter, 10, "TUSSENBEELD (geschat)", QColor(255, 140, 0, 235))
         self._compare_label(painter, half + 10, cmp[3] or "ORIGINEEL", QColor(30, 160, 70, 235))
-        if info:
-            self._draw_frame_info(painter, self.width())
 
     def _paint_slider(self, painter: QPainter, target: QRectF) -> None:
         _mode, other, split, label = self._compare
@@ -323,10 +319,13 @@ class VideoView(QWidget):
         lines, estimated = self._frame_info
         tag = "TUSSENBEELD (geschat)" if estimated else "ORIGINEEL"
         color = QColor(255, 140, 0, 235) if estimated else QColor(30, 160, 70, 235)
-        painter.setFont(QFont("Barlow", 12, QFont.Bold))
-        fm = painter.fontMetrics()
-        tag_w = fm.horizontalAdvance(tag) + 20
         info = "   ".join(lines)
+        for size in (12, 11, 10, 9, 8):         # shrink to fit (e.g. half width when comparing)
+            painter.setFont(QFont("Barlow", size, QFont.Bold))
+            fm = painter.fontMetrics()
+            tag_w = fm.horizontalAdvance(tag) + 20
+            if tag_w + fm.horizontalAdvance(info) + 30 <= width - 20:
+                break
         bar = QRectF(10, 10, min(width - 20, tag_w + fm.horizontalAdvance(info) + 30), 28)
         painter.fillRect(bar, QColor(0, 0, 0, 170))
         painter.fillRect(QRectF(bar.x(), bar.y(), tag_w, bar.height()), color)
@@ -539,7 +538,10 @@ class VideoView(QWidget):
             return
         if self._ctrl(event):
             factor = 1.2 if delta > 0 else (1.0 / 1.2)
-            self._zoom_at(event.position(), factor)
+            pos = event.position()
+            if self.compare_mode() == "side" and pos.x() > self._w:
+                pos = QPointF(pos.x() - self._w, pos.y())    # same point on the original half
+            self._zoom_at(pos, factor)
         else:
             # No modifier: step one frame (review mode reacts; live ignores).
             self.step_requested.emit(1 if delta < 0 else -1)

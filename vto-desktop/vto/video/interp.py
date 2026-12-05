@@ -312,7 +312,7 @@ def recommend(results: Dict[str, Optional[float]], source_fps: float, fragment_s
     rows, choice = [], None
     for m in ("rife", "flow"):                              # RIFE first: better quality
         t = results.get(m)
-        if not t:
+        if t is None:
             rows.append(f"{names[m]}: niet beschikbaar")
             continue
         prep = {f: originals * (f - 1) * t for f in (2, 4, 8)}
@@ -324,7 +324,7 @@ def recommend(results: Dict[str, Optional[float]], source_fps: float, fragment_s
         if choice is None and ok:
             choice = (m, ok[0], prep[ok[0]], t, bool(live and max(live) >= ok[0]))
     if choice is None:
-        avail = [(results[m], m) for m in ("flow", "rife") if results.get(m)]
+        avail = [(results[m], m) for m in ("flow", "rife") if results.get(m) is not None]
         if not avail:
             return {"method": None, "factor": None, "rows": rows,
                     "text": "Geen methode werkte op deze computer; tussenbeelden worden afgeraden."}

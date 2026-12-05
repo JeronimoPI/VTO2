@@ -6,9 +6,10 @@ import threading
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
-                               QMessageBox, QProgressBar, QPushButton, QVBoxLayout)
+                               QProgressBar, QPushButton, QVBoxLayout)
 
 from ..video.interp import Interpolator, Timeline
+from ..video.recorder import find_raw
 from ..video.slowmo import ExportCancelled, export_slowmo, slowdown
 
 
@@ -24,6 +25,7 @@ class SlowmoDialog(QDialog):
         self.frames, self.fps, self.clip_path = frames, fps, clip_path
         self.center, self.method, self.fi = center_original, method, interp_settings
         self._cancel = False
+        self._thread = None
         self.written = None
         lay = QVBoxLayout(self)
         form = QFormLayout()
@@ -101,33 +103,55 @@ class SlowmoDialog(QDialog):
         self.bar.setVisible(True)
         interp = Interpolator(self.frames, tl, method=self.method, gpu=self.fi["accel"], cache_mb=256, radius=1)
 
-        def run():
+        protect = (self.clip_path, find_raw(self.clip_path) if self.clip_path else None)
+        fps_out, label = float(self.out_fps.currentData()), self.label.isChecked()
+
+        def emit(sig, *args):
             try:
-                out = export_slowmo(interp.compute, tl, path, a, b, float(self.out_fps.currentData()),
-                                    self.label.isChecked(), progress=self._progress.emit,
-                                    cancelled=lambda: self._cancel)
-                self._done.emit(out, "")
+                sig.emit(*args)
+            except RuntimeError:                # dialog already deleted
+                pass
+
+        def run():
+            result = ("", "")
+            try:
+                out = export_slowmo(interp.compute, tl, path, a, b, fps_out, label,
+                                    progress=lambda n, t: emit(self._progress, n, t),
+                                    cancelled=lambda: self._cancel, protect=protect)
+                result = (out, "")
             except ExportCancelled:
-                self._done.emit("", "")
+                pass
             except Exception as exc:  # noqa: BLE001
-                self._done.emit("", str(exc) or type(exc).__name__)
+                result = ("", str(exc) or type(exc).__name__)
             finally:
                 interp.close()
+            emit(self._done, *result)
 
         self._thread = threading.Thread(target=run, daemon=True)
         self._thread.start()
 
+    def running(self) -> bool:
+        return self._thread is not None and self._thread.is_alive()
+
     def _on_cancel(self) -> None:
-        if self.bar.isVisible() and not self.save_btn.isEnabled():
+        if self.running():
             self._cancel = True
         else:
             self.reject()
+
+    def reject(self) -> None:
+        """Esc / close button / app exit: a running export is cancelled (partial file removed)."""
+        if self.running():
+            self._cancel = True
+            self._thread.join(10)
+        super().reject()
 
     def _on_done(self, path: str, error: str) -> None:
         self.save_btn.setEnabled(True)
         self.bar.setVisible(False)
         if error:
-            QMessageBox.warning(self, "Exporteren mislukt", error)
+            self.summary.setText(f"Exporteren mislukt: {error}")
+            self.summary.setStyleSheet("color:#ff6b6b;")
             return
         if not path:
             self.summary.setText("Exporteren geannuleerd.")

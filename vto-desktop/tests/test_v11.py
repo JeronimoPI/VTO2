@@ -283,7 +283,8 @@ class TestNdiExtraIps(unittest.TestCase):
                 snd.write_video_async(img.ravel())
                 time.sleep(0.04)
 
-        threading.Thread(target=pump, daemon=True).start()
+        pumper = threading.Thread(target=pump, daemon=True)
+        pumper.start()
         try:
             sources.set_ndi_extra_ips("127.0.0.1")
             ok, names = sources.probe_ndi(5.0)
@@ -303,6 +304,7 @@ class TestNdiExtraIps(unittest.TestCase):
             self.assertLess(int(got[10, 300, 2]), 50)
         finally:
             stop.set()
+            pumper.join(2)          # never close the sender while a write is in flight (native crash)
             snd.close()
 
 

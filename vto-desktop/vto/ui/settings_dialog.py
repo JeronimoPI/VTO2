@@ -333,8 +333,9 @@ class SettingsDialog(QDialog):
         self.fi_bench.setEnabled(False)
         self.fi_bench_apply.setVisible(False)
         self.fi_bench_result.setText("Bezig met meten… (enkele seconden; met AI langer)")
-        accel = self.fi_accel.currentData()
-        threading.Thread(target=lambda: self._bench_done.emit(benchmark(gpu=accel)), daemon=True).start()
+        accel, mode = self.fi_accel.currentData(), self.capture_mode()
+        size = (int(mode["width"]), int(mode["height"]))          # measure at the camera resolution
+        threading.Thread(target=lambda: self._bench_done.emit(benchmark(size=size, gpu=accel)), daemon=True).start()
 
     def _on_bench_done(self, results: dict) -> None:
         from ..video.interp import recommend
