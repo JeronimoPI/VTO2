@@ -26,6 +26,8 @@ class ReviewControls(QFrame):
     interp_changed = Signal(int)   # factor 1/2/4/8
     method_changed = Signal(str)   # "flow" | "rife"
     prepare_requested = Signal()
+    compare_changed = Signal()     # mode or divider moved
+    export_requested = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -102,6 +104,31 @@ class ReviewControls(QFrame):
         speed_row.addWidget(self.speed_label)
         outer.addLayout(speed_row)
 
+        # Compare original vs in-between + slow-motion export.
+        cmp_row = QHBoxLayout()
+        cmp_title = QLabel("Vergelijken")
+        cmp_title.setObjectName("SectionTitle")
+        self.compare_combo = QComboBox()
+        self.compare_combo.setToolTip("Origineel naast of over het tussenbeeld (alleen bij een tussenbeeld)")
+        for label, key in (("Uit", ""), ("Naast elkaar", "side"), ("Schuif", "slider")):
+            self.compare_combo.addItem(label, key)
+        self.compare_split = QSlider(Qt.Horizontal)
+        self.compare_split.setRange(0, 100)
+        self.compare_split.setValue(50)
+        self.compare_split.setToolTip("Links van de lijn: origineel, rechts: tussenbeeld")
+        self.compare_split.setVisible(False)
+        self.compare_combo.currentIndexChanged.connect(self._on_compare_mode)
+        self.compare_split.valueChanged.connect(lambda _v: self.compare_changed.emit())
+        self.export_btn = QPushButton("Slow-motion exporteren…")
+        self.export_btn.setToolTip("Bewaar originelen + tussenbeelden als aparte slow-motion video met label")
+        self.export_btn.clicked.connect(self.export_requested.emit)
+        cmp_row.addWidget(cmp_title)
+        cmp_row.addWidget(self.compare_combo)
+        cmp_row.addWidget(self.compare_split, 1)
+        cmp_row.addStretch(0)
+        cmp_row.addWidget(self.export_btn)
+        outer.addLayout(cmp_row)
+
     # ---- signal plumbing -----------------------------------------------------
     def _on_play(self, checked: bool) -> None:
         self.play_btn.setText("\u2759\u2759 Pause" if checked else "\u25b6 Play")
@@ -116,6 +143,16 @@ class ReviewControls(QFrame):
         # Programmatic updates block signals (set_current_frame), so every change that
         # arrives here comes from the user: drag, click, scroll wheel or arrow keys.
         self.seek.emit(v)
+
+    def _on_compare_mode(self, _i: int) -> None:
+        self.compare_split.setVisible(self.compare_mode() == "slider")
+        self.compare_changed.emit()
+
+    def compare_mode(self) -> str:
+        return self.compare_combo.currentData() or ""
+
+    def compare_split_value(self) -> float:
+        return self.compare_split.value() / 100.0
 
     # ---- external ------------------------------------------------------------
     def set_total_frames(self, total: int) -> None:

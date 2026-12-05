@@ -319,5 +319,13 @@ class TestMainWindowControls(unittest.TestCase):
         self.assertNotIn("Leeg beeld wanneer", self.win.status_label.text())
 
 
+def tearDownModule():
+    try:
+        from tests.qtclean import dispose_all
+    except ImportError:
+        from qtclean import dispose_all
+    dispose_all()
+
+
 if __name__ == "__main__":
     unittest.main()

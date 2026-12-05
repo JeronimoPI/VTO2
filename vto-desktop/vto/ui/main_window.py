@@ -210,6 +210,8 @@ class MainWindow(QMainWindow):
         self.review.interp_changed.connect(self._on_interp_factor)
         self.review.method_changed.connect(lambda _m: self._setup_interp())
         self.review.prepare_requested.connect(self._prepare_fragment)
+        self.review.compare_changed.connect(self._update_compare)
+        self.review.export_requested.connect(self._export_slowmo)
         self._restore_settings()
         self._build_menu()
         self._install_shortcuts()
@@ -1052,11 +1054,33 @@ class MainWindow(QMainWindow):
             self.video.set_frame_info(lines, estimated=sub != 0)
         else:
             self.video.set_frame_info(None)
+        self._update_compare()
         if request and self._interp is not None and not getattr(self, "_fragment", None):
             self._interp.request(v)             # (a fragment being prepared keeps its queue)
             # cannot keep up (playback or long jumps): offer to prepare the take-off fragment
             self.review.prepare_btn.setVisible(self._interp.pending() > 4 * tl.factor
                                                and not getattr(self, "_fragment", None))
+
+    def _update_compare(self) -> None:
+        """Original next to / under the in-between frame (only while on an in-between frame)."""
+        mode, tl = self.review.compare_mode(), self._timeline
+        if not (mode and self._review_mode and tl and tl.factor > 1 and not tl.is_original(self._virt)):
+            self.video.set_compare(None)
+            return
+        o = tl.nearest_original(self._virt)
+        self.video.set_compare(mode, self._clip_frames[o], self.review.compare_split_value(),
+                               f"ORIGINEEL #{o + 1}")
+
+    def _export_slowmo(self) -> None:
+        from .slowmo_dialog import SlowmoDialog
+
+        if not self._clip_frames:
+            return
+        self._stop_playback()
+        dlg = SlowmoDialog(self, self._clip_frames, self._clip_fps, self._clip_path, self._clip_index,
+                           self.review.factor(), self.review.method(), self.settings.interp())
+        if dlg.exec() and dlg.written:
+            self._set_status(f"Slow-motion opgeslagen: {dlg.written}")
 
     def _show_clip_frame(self, idx: int) -> None:
         """Show ORIGINAL frame idx (all callers outside the player use original numbers)."""
@@ -1868,6 +1892,9 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event) -> None:
         self._stop_playback()
+        if self._interp is not None:            # stop computing in-between frames
+            self._interp.close()
+            self._interp = None
         self._stop_capture()
         if self.jog is not None:
             self.jog.stop()

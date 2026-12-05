@@ -48,7 +48,9 @@ jobs:
           if gh release view "v$V" >/dev/null 2>&1; then
             echo "::error::Release v$V already exists"; exit 1
           fi
-          OK=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/validate.yml/runs?head_sha=$GITHUB_SHA&status=success&per_page=1" --jq '.total_count')
+          # filter by commit only: the extra status filter uses a search index that lags minutes behind
+          OK=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/validate.yml/runs?head_sha=$GITHUB_SHA&per_page=20" \
+               --jq '[.workflow_runs[] | select(.conclusion == "success")] | length')
           if [ "${OK:-0}" -lt 1 ]; then
             echo "::error::Commit $GITHUB_SHA has no successful 'VTO — Pre-release validation' run. Run that workflow first."; exit 1
           fi

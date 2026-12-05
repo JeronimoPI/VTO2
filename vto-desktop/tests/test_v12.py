@@ -206,9 +206,13 @@ class TestWindow(unittest.TestCase):
         self.cfg = cfg
 
     def tearDown(self):
+        from PySide6.QtCore import QCoreApplication, QEvent
+
         if self.win._interp:
             self.win._interp.close()
         self.win.close()
+        self.win.deleteLater()                  # no leaked top-level widgets slowing later tests
+        QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
         self.tmp.cleanup()
 
     def load(self, n=10, fps=60.0):
@@ -367,6 +371,14 @@ class TestWindow(unittest.TestCase):
             text = fh.read()
         self.assertIn('"interp_toggle"', text)
         self.assertTrue(not keys or "I" in keys)
+
+
+def tearDownModule():
+    try:
+        from tests.qtclean import dispose_all
+    except ImportError:
+        from qtclean import dispose_all
+    dispose_all()
 
 
 if __name__ == "__main__":
