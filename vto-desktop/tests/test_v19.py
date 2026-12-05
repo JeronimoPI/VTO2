@@ -71,6 +71,7 @@ class TestWindow(unittest.TestCase):
         self.cfg = Config(self.path)
         self.cfg.set("updates", {"check_on_start": False})
         self.win = MainWindow(self.cfg)
+        self.win._ndi_started = True                     # no real NDI search in tests
         self.win._on_live_frame(np.zeros((600, 800, 3), np.uint8))
         ref = self.win.video.reference()
         for i, p in PTS.items():
@@ -105,6 +106,7 @@ class TestWindow(unittest.TestCase):
         s.set_measure_line({"color": "#123456", "opacity": 0.3})
         s.measure_line_changed.emit(s.measure_line())
         win2 = MainWindow(Config(self.path))
+        win2._ndi_started = True
         self.assertEqual(win2.settings.measure_line(), {"color": "#123456", "opacity": 0.3})
         self.assertEqual(win2.video._measure_style["color"], "#123456")
         win2.results.close()
@@ -124,7 +126,8 @@ class TestWindow(unittest.TestCase):
         self.assertEqual(called, [1])
         self._key(Qt.Key_N)
         self.assertEqual(called, [1])                                   # old key does nothing now
-        win2 = MainWindow(Config(self.path))                            # remembered after restart
+        win2 = MainWindow(Config(self.path))
+        win2._ndi_started = True                            # remembered after restart
         self.assertIn("K", win2._shortcuts)
         self.assertEqual(win2.settings._key_edits["next_athlete"].keySequence().toString(), "K")
         win2.results.close()
