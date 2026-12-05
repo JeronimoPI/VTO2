@@ -73,10 +73,6 @@ class ZowieCamBar(QFrame):
         self.toggle_btn.setCheckable(True)
         self.toggle_btn.setToolButtonStyle(Qt.ToolButtonTextOnly)
         self.toggle_btn.setToolTip("Camerabediening openen of sluiten.")
-        self.toggle_btn.setStyleSheet(
-            "QToolButton#CollapseHeader{border:none;background:transparent;color:#8a90a0;"
-            "font-weight:700;letter-spacing:1px;padding:2px 0;}"
-            "QToolButton#CollapseHeader:hover{color:#d7dbe2;}")
         self.toggle_btn.toggled.connect(self.set_expanded)
         outer.addWidget(self.toggle_btn, 0, Qt.AlignLeft)
 

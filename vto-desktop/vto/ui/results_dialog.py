@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 
 from ..core.export import export_xlsx
 from ..core.results import FOUL, ResultsStore, athlete_label, summarise
+from . import style
 
 COLUMNS = ["Tijd", "Atleet", "Onderdeel", "Afstand (cm)", "Oordeel", "Reden", "Clip"]
 
@@ -64,7 +65,7 @@ class ResultsDialog(QDialog):
 
         bottom = QHBoxLayout()
         hint = QLabel("Dubbelklik een sprong om de clip te openen en het oordeel te wijzigen.")
-        hint.setStyleSheet("color:#8a90a0;")
+        hint.setObjectName("Hint")
         bottom.addWidget(hint)
         bottom.addStretch(1)
         self.delete_btn = QPushButton("Sprong verwijderen")
@@ -113,7 +114,7 @@ class ResultsDialog(QDialog):
                     item.setData(256, row["id"])
                     item.setData(257, row.get("clip_path") or "")
                 if row.get("verdict") == FOUL:
-                    item.setForeground(QColor("#ff5c5c"))
+                    item.setForeground(QColor(style.color("bad")))
                 self.table.setItem(r, c, item)
         self.table.resizeColumnsToContents()
         parts = []

@@ -196,8 +196,8 @@ class TestUserCase120fps(unittest.TestCase):
             elapsed = time.perf_counter() - t0
         self.assertGreater(cam.n, 400)
         self.assertLessEqual(len(shown), elapsed * 60 + 2)
-        # pre-roll is time based: ~1 s of frames
-        self.assertTrue(200 <= len(th._buffer) <= 245, len(th._buffer))
+        # pre-roll is time based: ~1 s of frames, and a 240 fps camera is thinned to max 120 fps
+        self.assertTrue(100 <= len(th._buffer) <= 124, len(th._buffer))
 
     def test_source_open_error_emits_error(self):
         from PySide6.QtCore import Qt

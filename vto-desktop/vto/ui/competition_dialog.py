@@ -139,7 +139,7 @@ class CompetitionDialog(QDialog):
 
         self.status = QLabel("")
         self.status.setWordWrap(True)
-        self.status.setStyleSheet("color:#8a90a0;")
+        self.status.setObjectName("Hint")
         outer.addWidget(self.status)
 
         btn_row = QHBoxLayout()

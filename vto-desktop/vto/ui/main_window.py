@@ -38,6 +38,7 @@ from ..config import Config
 from ..core.reference import Reference
 from ..video.capture import CaptureThread
 from ..video.recorder import find_raw, load_clip_frames, missing_frames_warning
+from ..video.sources import MAX_FPS_CHOICES
 from .control_bar import ZowieCamBar
 from .review_controls import ReviewControls
 from ..core.results import (FOUL, REASONS, VALID, ResultsStore, athlete_label, context_rows, live_summary,
@@ -51,7 +52,7 @@ from . import shortcuts
 from ..core.burn import make_burner
 from .results_dialog import ResultsDialog
 from .settings_dialog import SettingsDialog
-from .style import APP_QSS
+from . import style
 from .video_view import MODE_IDLE, MODE_MEASURE, VideoView
 
 
@@ -167,9 +168,9 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle(window_title())
         self.resize(1280, 820)
-        self.setStyleSheet(APP_QSS)
 
         self.config = config or Config()
+        style.apply_theme(self.config.get("theme", style.DEFAULT_THEME))
         self.capture: Optional[CaptureThread] = None
         self.jog = None
         self._ndi_scan: Optional[_NdiScanThread] = None
@@ -302,6 +303,8 @@ class MainWindow(QMainWindow):
         self.settings.source_changed.connect(self._update_active_source_label)
         self.settings.mirror.toggled.connect(self._on_mirror_toggled)
         self.settings.clip_changed.connect(self._on_clip_changed)
+        self.settings.max_fps_changed.connect(self._on_max_fps_changed)
+        self.settings.theme_changed.connect(self._on_theme_changed)
         self.settings.interp_changed.connect(self._on_interp_settings)
         self.settings.fi_clear.clicked.connect(self._clear_interp_cache)
         self._interp_ready.connect(self._on_interp_ready)
@@ -407,7 +410,7 @@ class MainWindow(QMainWindow):
         ath_head.addStretch(1)
         self.round_label = QLabel("")
         self.round_label.setObjectName("SectionTitle")
-        self.round_label.setStyleSheet("color:#00e0a4;")
+        self.round_label.setObjectName("Good")
         ath_head.addWidget(self.round_label)
         ath_box.addLayout(ath_head)
         ath_box.addWidget(self.athlete_combo)
@@ -534,7 +537,7 @@ class MainWindow(QMainWindow):
     def _vsep(self) -> QFrame:
         sep = QFrame()
         sep.setFrameShape(QFrame.VLine)
-        sep.setStyleSheet("color:#2b2f38;")
+        sep.setObjectName("Separator")
         return sep
 
     def _build_menu(self) -> None:
@@ -561,6 +564,8 @@ class MainWindow(QMainWindow):
         self.source_type.setCurrentIndex({"device": 0, "rtsp": 1, "ndi": 2}.get(stype, 0))
         self.device_index.setValue(int(src.get("index", 0)))
         self.settings.set_capture_mode(src)
+        self.settings.set_max_fps(self._max_fps())
+        self.settings.set_theme(self.config.get("theme", style.DEFAULT_THEME))
         self.settings.set_clip_durations(float(self.config.get("pre_seconds", 3.0)),
                                          float(self.config.get("post_seconds", 5.0)))
         self._update_record_label()
@@ -767,6 +772,7 @@ class MainWindow(QMainWindow):
             spec,
             pre_seconds=float(self.config.get("pre_seconds", 3.0)),
             post_seconds=float(self.config.get("post_seconds", 5.0)),
+            max_fps=self._max_fps(),
         )
         self.capture.frame_ready.connect(self._on_live_frame)
         self.capture.error.connect(self._on_capture_error)
@@ -829,7 +835,7 @@ class MainWindow(QMainWindow):
     def _on_recording_started(self) -> None:
         self._set_status(f"Opname… ({self.capture.pre_seconds:g} s voor + {self.capture.post_seconds:g} s na)")
         self._rec_end = time.monotonic() + self.capture.post_seconds
-        self.record_btn.setStyleSheet("background:#c8141e;color:#ffffff;")
+        self._set_prop(self.record_btn, "recording", True)
         self._rec_timer.start()
         self._update_rec_badge()
 
@@ -844,7 +850,7 @@ class MainWindow(QMainWindow):
     def _end_rec_badge(self) -> None:
         self._rec_timer.stop()
         self.video.set_rec_badge(None)
-        self.record_btn.setStyleSheet("")
+        self._set_prop(self.record_btn, "recording", False)
 
     def show_banner(self, text: str, ms: int = 12000) -> None:
         self.banner.setText(text)
@@ -854,6 +860,32 @@ class MainWindow(QMainWindow):
     def _update_record_label(self) -> None:
         pre, post = float(self.config.get("pre_seconds", 3.0)), float(self.config.get("post_seconds", 5.0))
         self.record_btn.setText(f"\u25cf Opnemen (\u2212{pre:g} s / +{post:g} s)")
+
+    @staticmethod
+    def _set_prop(widget, name: str, value) -> None:
+        """Dynamic style state (QSS [prop=...]) for the current theme."""
+        widget.setProperty(name, value)
+        widget.style().unpolish(widget)
+        widget.style().polish(widget)
+
+    def _on_theme_changed(self, name: str) -> None:
+        self.config.set("theme", name)
+        self.config.save()
+        style.apply_theme(name)
+        self.up_next.apply_theme()
+        self._refresh_live()                    # foul rows use the theme colour
+        self._set_status("Uitstraling: " + {"dark": "donker", "light": "licht"}[style.current()])
+
+    def _max_fps(self) -> int:
+        v = int(self.config.get("max_fps", 120))
+        return v if v in MAX_FPS_CHOICES else 120
+
+    def _on_max_fps_changed(self, fps: int) -> None:
+        self.config.set("max_fps", int(fps))
+        self.config.save()
+        if self.capture is not None:
+            self.capture.set_max_fps(fps)
+            self._set_status(f"Maximale beeldsnelheid: {fps} fps")
 
     def _on_clip_changed(self, pre: float, post: float) -> None:
         self.config.set("pre_seconds", pre)
@@ -902,7 +934,7 @@ class MainWindow(QMainWindow):
         self._current_jump_id = row["id"] if row else None
         self.video.clear_measurement()
         self.readout.setText("— cm")
-        self.readout.setStyleSheet("")
+        self._set_prop(self.readout, "state", "")
         self._clip_fps = fps
         self._clip_index = 0
         self.video.reset_view()
@@ -1081,8 +1113,12 @@ class MainWindow(QMainWindow):
         if not self._clip_frames:
             return
         self._stop_playback()
+        from ..core.results import attempt_number, export_caption
+
+        row = self.results.get(self._current_jump_id) if self._current_jump_id is not None else None
+        caption = export_caption(row, attempt_number(self.results.jumps(), self._current_jump_id) if row else 0)
         dlg = SlowmoDialog(self, self._clip_frames, self._clip_fps, self._clip_path, self._clip_index,
-                           self.review.factor(), self.review.method(), self.settings.interp())
+                           self.review.factor(), self.review.method(), self.settings.interp(), caption)
         if dlg.exec() and dlg.written:
             self._set_status(f"Slow-motion opgeslagen: {dlg.written}")
         dlg.deleteLater()                       # frees its reference to the clip frames
@@ -1216,7 +1252,7 @@ class MainWindow(QMainWindow):
         self.video.set_reference(ref)
         self._persist_reference()
         self.readout.setText("— cm")
-        self.readout.setStyleSheet("")
+        self._set_prop(self.readout, "state", "")
         self._last_measure = (None, False)
         self.video.clear_measurement()
         self._set_status("Reference cleared.")
@@ -1287,7 +1323,7 @@ class MainWindow(QMainWindow):
         self.video.clear_measurement()
         self._last_measure = (None, False)
         self.readout.setText("— cm")
-        self.readout.setStyleSheet("")
+        self._set_prop(self.readout, "state", "")
         if self._review_mode and self._current_jump_id is not None:
             self.results.clear_measurement(self._current_jump_id)
             self._refresh_verdict_panel()
@@ -1297,15 +1333,16 @@ class MainWindow(QMainWindow):
         cm, foul = getattr(self, "_last_measure", (None, False))
         if cm is None:
             return
+        value = f"\u2212{cm:.1f} cm" if foul else f"{cm:.1f} cm"    # other side of the null line = negative
         if foul and self.foul_check.isChecked():
-            self.readout.setText(f"OVERTREDING  \u2212{cm:.1f} cm")
-            self.readout.setStyleSheet("color:#ff2d2d; font-weight:700;")
+            self.readout.setText(f"OVERTREDING  {value}")
+            self._set_prop(self.readout, "state", "foul")
         else:
-            self.readout.setText(f"{cm:.1f} cm")
-            self.readout.setStyleSheet("")
+            self.readout.setText(value)
+            self._set_prop(self.readout, "state", "")
         if self._review_mode and self._timeline and not self._timeline.is_original(self._virt):
             self.readout.setText(self.readout.text() + "  (geschat)")
-            self.readout.setStyleSheet("color:#ff8c00; font-weight:700;")
+            self._set_prop(self.readout, "state", "estimated")
 
     def _on_foul_toggle(self, on: bool) -> None:
         self.video.set_foul_alert(on)
@@ -1634,7 +1671,7 @@ class MainWindow(QMainWindow):
         self.verdict_info.setObjectName("Readout")
         lay.addWidget(self.verdict_info, 1)
         self.verdict_auto = QLabel("")
-        self.verdict_auto.setStyleSheet("color:#8a90a0;")
+        self.verdict_auto.setObjectName("Hint")
         lay.addWidget(self.verdict_auto)
         self.valid_btn = QPushButton("Geldig")
         self.foul_btn = QPushButton("Overtreding")
@@ -1758,7 +1795,7 @@ class MainWindow(QMainWindow):
     def _update_empty_btn(self) -> None:
         has = self._empty_frame is not None
         self.empty_btn.setText("Leeg beeld \u2713" if has else "Leeg beeld")
-        self.empty_btn.setStyleSheet("color:#00e0a4;" if has else "")
+        self._set_prop(self.empty_btn, "ok", bool(has))
 
     def _set_empty_frame(self) -> None:
         frame = self.video.current_frame()

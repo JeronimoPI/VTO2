@@ -4,6 +4,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import QAbstractItemView, QFrame, QHeaderView, QLabel, QTableWidget, QTableWidgetItem, QVBoxLayout
+from . import style
 
 COLUMNS = ["#", "Atleet", "Beste", "X"]
 
@@ -21,7 +22,7 @@ class LivePanel(QFrame):
         lay.addWidget(title)
         self.context_label = QLabel("")
         self.context_label.setWordWrap(True)
-        self.context_label.setStyleSheet("color:#8a90a0;")
+        self.context_label.setObjectName("Hint")
         lay.addWidget(self.context_label)
 
         self.table = QTableWidget(0, len(COLUMNS))
@@ -53,7 +54,7 @@ class LivePanel(QFrame):
                 else:
                     item.setToolTip(f"{v}  ·  {s.get('jumps', 0)} sprong(en), {s.get('valid', 0)} geldig")
                 if c == 3 and s.get("fouls"):
-                    item.setForeground(QColor("#ff2d2d"))
+                    item.setForeground(QColor(style.color("bad")))
                 if is_current:
                     item.setBackground(QColor(0, 224, 164, 45))
                     font = QFont(item.font())

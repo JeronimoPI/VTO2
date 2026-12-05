@@ -18,7 +18,7 @@ class SlowmoDialog(QDialog):
     _done = Signal(str, str)        # path, error
 
     def __init__(self, parent, frames, fps: float, clip_path: str, center_original: int, factor: int,
-                 method: str, interp_settings: dict):
+                 method: str, interp_settings: dict, caption: str = ""):
         super().__init__(parent)
         self.setWindowTitle("Slow-motion exporteren")
         self.setMinimumWidth(560)
@@ -41,13 +41,19 @@ class SlowmoDialog(QDialog):
             self.out_fps.addItem(f"{f} beelden/s", f)
         self.label = QCheckBox("Label in beeld (ORIGINEEL / TUSSENBEELD, nummer, tijd)")
         self.label.setChecked(True)
+        self.caption = caption
+        self.athlete = QCheckBox(f"Atleet, poging en meting in beeld: {caption}" if caption
+                                 else "Atleet, poging en meting in beeld (geen gekoppelde sprong)")
+        self.athlete.setChecked(bool(caption))
+        self.athlete.setEnabled(bool(caption))
         self.summary = QLabel()
         self.summary.setWordWrap(True)
-        self.summary.setStyleSheet("color:#8a90a0;")
+        self.summary.setObjectName("Hint")
         form.addRow("Tussenbeelden", self.factor)
         form.addRow("Deel", self.part)
         form.addRow("Afspelen", self.out_fps)
         form.addRow("", self.label)
+        form.addRow("", self.athlete)
         lay.addLayout(form)
         lay.addWidget(self.summary)
         self.bar = QProgressBar()
@@ -105,6 +111,7 @@ class SlowmoDialog(QDialog):
 
         protect = (self.clip_path, find_raw(self.clip_path) if self.clip_path else None)
         fps_out, label = float(self.out_fps.currentData()), self.label.isChecked()
+        caption = self.caption if self.athlete.isChecked() else ""
 
         def emit(sig, *args):
             try:
@@ -117,7 +124,7 @@ class SlowmoDialog(QDialog):
             try:
                 out = export_slowmo(interp.compute, tl, path, a, b, fps_out, label,
                                     progress=lambda n, t: emit(self._progress, n, t),
-                                    cancelled=lambda: self._cancel, protect=protect)
+                                    cancelled=lambda: self._cancel, protect=protect, caption=caption)
                 result = (out, "")
             except ExportCancelled:
                 pass
@@ -151,7 +158,9 @@ class SlowmoDialog(QDialog):
         self.bar.setVisible(False)
         if error:
             self.summary.setText(f"Exporteren mislukt: {error}")
-            self.summary.setStyleSheet("color:#ff6b6b;")
+            self.summary.setProperty("error", True)
+            self.summary.style().unpolish(self.summary)
+            self.summary.style().polish(self.summary)
             return
         if not path:
             self.summary.setText("Exporteren geannuleerd.")

@@ -324,12 +324,12 @@ class TestCaptureLoopDeterministic(unittest.TestCase):
         for fps in (30, 60, 120, 240, 59.94, 119.88):
             stamps = even_stamps(fps, 3)
             th, cam, shown, _, _, _ = self._run(stamps, fps=fps, pre=5.0)
-            self.assertEqual(len(th._buffer), len(stamps), fps)
+            self.assertAlmostEqual(len(th._buffer), min(len(stamps), 120 * 3), delta=3, msg=fps)   # max 120 fps
             self.assertAlmostEqual(len(shown), min(fps, 60) * 3, delta=1, msg=fps)
 
     def test_recording_gets_every_frame_at_native_rate(self):
         """User case: 3 s before + 5 s after, recording started at t = 4 s."""
-        for fps, n_expected in ((120, 961), (240, 1921), (119.88, 960), (60, 481)):
+        for fps, n_expected in ((120, 961), (119.88, 960), (60, 481)):     # > 120 fps: see test_v14
             stamps = even_stamps(fps, 10)
             k = next(i for i, t in enumerate(stamps) if t >= NS + 4 * NS)
             hooks = {k: lambda th: th.start_recording("x.mp4")}

@@ -128,6 +128,31 @@ class ResultsStore:
         self._db.commit()
 
 
+def attempt_number(rows: List[dict], jump_id: int) -> int:
+    """1-based attempt of this jump for its athlete (in recording order)."""
+    me = next((r for r in rows if r["id"] == jump_id), None)
+    if me is None:
+        return 0
+    key = athlete_label(me)
+    return sum(1 for r in rows if athlete_label(r) == key and r["id"] <= jump_id)
+
+
+def export_caption(row: Optional[dict], attempt: int) -> str:
+    """'Naam (123) · Club · Poging 2 · −3.1 cm · OVERTREDING' for burned-in labels."""
+    if not row:
+        return ""
+    name = (row.get("athlete") or "").strip()
+    parts = [f"{name} ({row['bib']})" if name and row.get("bib") else name, (row.get("club") or "").strip()]
+    if attempt:
+        parts.append(f"Poging {attempt}")
+    if row.get("distance_cm") is not None:
+        neg = row.get("auto_verdict") == FOUL                 # other side of the null line
+        parts.append(f"{'-' if neg else ''}{float(row['distance_cm']):.1f} cm")
+    if row.get("verdict"):
+        parts.append("OVERTREDING" if row["verdict"] == FOUL else "GELDIG")
+    return "  |  ".join(p for p in parts if p)
+
+
 def athlete_label(row: dict) -> str:
     name = (row.get("athlete") or "").strip() or "Onbekend"
     bib = (row.get("bib") or "").strip()

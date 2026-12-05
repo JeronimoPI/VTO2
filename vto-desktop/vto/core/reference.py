@@ -12,10 +12,14 @@ from typing import Dict, Optional
 from .geometry import (
     Line,
     Point,
+    apply_homography,
     cm_per_pixel_from_gap,
-    distance_cm_to_line,
-    is_beyond_line,
+    homography,
     line_through,
+    perpendicular_gap,
+    point_distance,
+    segments_cross,
+    signed_distance,
 )
 
 DEFAULT_REF_CM = 20.0
@@ -28,6 +32,12 @@ class Reference:
     Points 3 & 4 are the outer ends of the take-off board, which sits DEFAULT_REF_CM
     (20 cm) in front of the null line. The perpendicular gap between the null line and
     the board line therefore represents 20 cm and gives the image scale.
+
+    Perspective: the camera looks at the board at an angle, so one cm-per-pixel value is wrong
+    (far points too small, near points too large). The 4 points define a projective map of the
+    ground plane: 1-2 on y = 0, 3-4 on y = ref_cm (3 opposite 1, 4 opposite 2). A point's
+    distance is its plane y: the perpendicular to the null line through that point, in cm,
+    positive on the board side, negative on the other side.
     """
 
     def __init__(self, ref_cm: float = DEFAULT_REF_CM, front_positive: bool = True):
@@ -71,6 +81,41 @@ class Reference:
             return None
         return line_through(self.points[1], self.points[2])
 
+    def plane_map(self):
+        """Image -> ground-plane homography (cm), or None when the 4 points are degenerate."""
+        if not self.is_complete():
+            return None
+        key = (tuple(sorted(self.points.items())), self.ref_cm)
+        if getattr(self, "_plane_key", None) != key:
+            self._plane_key, self._plane = key, None
+            p1, p2, p3, p4 = (self.points[i] for i in (1, 2, 3, 4))
+            if segments_cross(p1, p3, p2, p4):           # 3 was placed opposite 2: swap pairing
+                p3, p4 = p4, p3
+            try:
+                gap = perpendicular_gap(self.null_line(), p3, p4)
+                length = point_distance(p1, p2) * self.ref_cm / gap   # any length works; keeps it well scaled
+                self._plane = homography([p1, p2, p3, p4],
+                                         [(0, 0), (length, 0), (0, self.ref_cm), (length, self.ref_cm)])
+            except (ValueError, ZeroDivisionError, ArithmeticError):
+                self._plane = None
+            except Exception:  # numpy.linalg.LinAlgError (singular)
+                self._plane = None
+        return self._plane
+
+    def signed_cm(self, p: Point) -> Optional[float]:
+        """Distance (cm) from the null line along its real-world perpendicular through p:
+        + on the board/reference side, - on the other side. None without a full reference."""
+        line = self.null_line()
+        if line is None or not self.has_scale():
+            return None
+        H = self.plane_map()
+        if H is not None:
+            _u, v = apply_homography(H, float(p[0]), float(p[1]))
+            return float(v)
+        board = ((self.points[3][0] + self.points[4][0]) / 2.0, (self.points[3][1] + self.points[4][1]) / 2.0)
+        side = 1.0 if signed_distance(line, board) > 0 else -1.0
+        return side * signed_distance(line, p) * self.scale_cm_per_px()
+
     def scale_cm_per_px(self) -> Optional[float]:
         line = self.null_line()
         if line is None or not self.has_scale():
@@ -80,14 +125,8 @@ class Reference:
     def is_foul(self, p: Point) -> bool:
         """True when p is past the null line on the sand side AND the shown value (0.1 cm)
         differs from 0: a point that reads 0.0 cm is on the line, so valid."""
-        line = self.null_line()
-        if line is None or not self.has_scale():
-            return False
-        p3, p4 = self.points[3], self.points[4]
-        board_mid = ((p3[0] + p4[0]) / 2.0, (p3[1] + p4[1]) / 2.0)
-        if not is_beyond_line(line, p, board_mid):
-            return False
-        return round(distance_cm_to_line(line, p, self.scale_cm_per_px()), 1) > 0
+        cm = self.signed_cm(p)
+        return cm is not None and round(cm, 1) < 0
 
     # ---- (de)serialisation ---------------------------------------------------
     def to_dict(self) -> dict:
