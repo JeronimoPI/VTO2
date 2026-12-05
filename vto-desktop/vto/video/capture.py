@@ -104,6 +104,7 @@ class CaptureThread(QThread):
         self._burn = None
 
         self._rate_cap: Optional[float] = None
+        self.last_clip: dict = {}
         self._throttle = DisplayThrottle()
         self._latest = LatestFrame()
         self._stats_start: Optional[int] = None
@@ -200,6 +201,9 @@ class CaptureThread(QThread):
         fps = measured_fps([t / NS for t, _ in frames], self.fps)
         if self._rate_cap and fps > self._rate_cap * 1.02:
             fps = self._rate_cap
+        span = (frames[-1][0] - frames[0][0]) / NS if len(frames) > 1 else 0.0
+        expected = round(span * self._rate_cap) + 1 if self._rate_cap and span > 0 else None
+        self.last_clip = {"frames": len(frames), "expected": expected, "fps": fps, "nominal": self._rate_cap}
         frames = [f for _, f in frames]
         burn, self._burn = self._burn, None
 

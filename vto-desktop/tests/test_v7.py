@@ -259,7 +259,7 @@ class TestShortcutsTab(unittest.TestCase):
 
         QApplication.instance() or QApplication([])
         d = SettingsDialog()
-        self.assertEqual([d.tabs.tabText(i) for i in range(d.tabs.count())], ["Netwerk && bron", "Shortcuts"])
+        self.assertEqual([d.tabs.tabText(i) for i in range(d.tabs.count())], ["Netwerk && bron", "Opname", "Frame Interpolation", "Shortcuts"])
         keys = d.findChild(QTableWidget, "shortcuts-keys")
         mouse = d.findChild(QTableWidget, "shortcuts-mouse")
         self.assertEqual(keys.rowCount(), len(shortcuts.KEYS))

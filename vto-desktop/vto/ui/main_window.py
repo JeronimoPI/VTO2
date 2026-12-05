@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import os
 import sys
+import time
 from typing import List, Optional
 
 import numpy as np
@@ -36,7 +37,7 @@ from PySide6.QtWidgets import (
 from ..config import Config
 from ..core.reference import Reference
 from ..video.capture import CaptureThread
-from ..video.recorder import find_raw, load_clip_frames
+from ..video.recorder import find_raw, load_clip_frames, missing_frames_warning
 from .control_bar import ZowieCamBar
 from .review_controls import ReviewControls
 from ..core.results import (FOUL, REASONS, VALID, ResultsStore, athlete_label, context_rows, live_summary,
@@ -160,6 +161,8 @@ class _UpdateCheckThread(QThread):
 
 
 class MainWindow(QMainWindow):
+    _interp_ready = Signal(int)     # worker thread -> GUI: virtual frame computed
+    _interp_notice = Signal(str)
     def __init__(self, config: Optional[Config] = None, ndi_ip: str = ""):
         super().__init__()
         self.setWindowTitle(window_title())
@@ -190,13 +193,23 @@ class MainWindow(QMainWindow):
         self._review_mode = False
         self._clip_frames: List[np.ndarray] = []
         self._clip_fps = 30.0
-        self._clip_index = 0
+        self._clip_index = 0                # original frame shown (or the one before an in-between)
+        self._virt = 0                      # virtual frame on the interpolation timeline
+        self._timeline = None
+        self._interp = None
+        self._interp_last = 2
+        self._rec_timer = QTimer(self)
+        self._rec_timer.setInterval(250)
+        self._rec_timer.timeout.connect(self._update_rec_badge)
         self._overlay_color_bgr = list(self.config.get("overlay", {}).get("color_bgr", [0, 128, 255]))
 
         self._play_timer = QTimer(self)
         self._play_timer.timeout.connect(self._advance_clip)
 
         self._build_ui()
+        self.review.interp_changed.connect(self._on_interp_factor)
+        self.review.method_changed.connect(lambda _m: self._setup_interp())
+        self.review.prepare_requested.connect(self._prepare_fragment)
         self._restore_settings()
         self._build_menu()
         self._install_shortcuts()
@@ -233,6 +246,14 @@ class MainWindow(QMainWindow):
         self.live_panel = LivePanel()
         middle = QHBoxLayout()
         middle.setSpacing(10)
+        self.banner = QLabel("")
+        self.banner.setWordWrap(True)
+        self.banner.setVisible(False)
+        self.banner.setStyleSheet("background:#ff8c00;color:#111;font-weight:600;padding:6px 10px;")
+        self._banner_timer = QTimer(self)
+        self._banner_timer.setSingleShot(True)
+        self._banner_timer.timeout.connect(lambda: self.banner.setVisible(False))
+        middle.addWidget(self.banner)
         middle.addWidget(self.video, 1)
         middle.addWidget(self.live_panel)
         layout.addLayout(middle, 1)
@@ -278,6 +299,11 @@ class MainWindow(QMainWindow):
         self.settings.refresh_ndi.connect(self._refresh_ndi)
         self.settings.source_changed.connect(self._update_active_source_label)
         self.settings.mirror.toggled.connect(self._on_mirror_toggled)
+        self.settings.clip_changed.connect(self._on_clip_changed)
+        self.settings.interp_changed.connect(self._on_interp_settings)
+        self.settings.fi_clear.clicked.connect(self._clear_interp_cache)
+        self._interp_ready.connect(self._on_interp_ready)
+        self._interp_notice.connect(self._set_status)
         self.settings.ndi_ip.editingFinished.connect(self._on_ndi_ip_changed)
         self.source_type.currentIndexChanged.connect(self._on_source_type_changed)
 
@@ -533,8 +559,12 @@ class MainWindow(QMainWindow):
         self.source_type.setCurrentIndex({"device": 0, "rtsp": 1, "ndi": 2}.get(stype, 0))
         self.device_index.setValue(int(src.get("index", 0)))
         self.settings.set_capture_mode(src)
-        pre = float(self.config.get("pre_seconds", 3.0))
-        self.settings.set_clip_seconds(pre + float(self.config.get("post_seconds", 5.0)), pre)
+        self.settings.set_clip_durations(float(self.config.get("pre_seconds", 3.0)),
+                                         float(self.config.get("post_seconds", 5.0)))
+        self._update_record_label()
+        self.settings.set_interp(self.config.get("interpolation", {}))
+        self._interp_last = int(self.settings.interp()["factor"])
+        self._apply_interp_enabled()
         self.rtsp_url.setText(src.get("url", ""))
         self.settings.ndi_ip.setText(src.get("ndi_ip", ""))
         self.settings.mirror.setChecked(bool(src.get("mirror", False)))
@@ -740,8 +770,7 @@ class MainWindow(QMainWindow):
         self.capture.error.connect(self._on_capture_error)
         self.capture.info.connect(self._set_status)
         self.capture.stats.connect(self._on_capture_stats)
-        self.capture.recording_started.connect(lambda: self._set_status(
-            f"Opname… ({self.capture.pre_seconds:.0f} s voor + {self.capture.post_seconds:.0f} s na)"))
+        self.capture.recording_started.connect(self._on_recording_started)
         self.capture.recording_saved.connect(self._on_recording_saved)
         self.capture.recording_failed.connect(self._on_recording_failed)
         self.capture.start()
@@ -795,11 +824,53 @@ class MainWindow(QMainWindow):
         # Null line, 20 cm line and points 1-4 are burned into every saved clip.
         self.capture.start_recording(path, burn=make_burner(self.video.reference().points))
 
+    def _on_recording_started(self) -> None:
+        self._set_status(f"Opname… ({self.capture.pre_seconds:g} s voor + {self.capture.post_seconds:g} s na)")
+        self._rec_end = time.monotonic() + self.capture.post_seconds
+        self.record_btn.setStyleSheet("background:#c8141e;color:#ffffff;")
+        self._rec_timer.start()
+        self._update_rec_badge()
+
+    def _update_rec_badge(self) -> None:
+        left = self._rec_end - time.monotonic()
+        if left <= 0:
+            self._end_rec_badge()
+            return
+        dot = "\u25cf" if int(time.monotonic() * 2) % 2 == 0 else "  "
+        self.video.set_rec_badge(f"{dot} REC  {left:.1f} s")
+
+    def _end_rec_badge(self) -> None:
+        self._rec_timer.stop()
+        self.video.set_rec_badge(None)
+        self.record_btn.setStyleSheet("")
+
+    def show_banner(self, text: str, ms: int = 12000) -> None:
+        self.banner.setText(text)
+        self.banner.setVisible(True)
+        self._banner_timer.start(ms)
+
+    def _update_record_label(self) -> None:
+        pre, post = float(self.config.get("pre_seconds", 3.0)), float(self.config.get("post_seconds", 5.0))
+        self.record_btn.setText(f"\u25cf Opnemen (\u2212{pre:g} s / +{post:g} s)")
+
+    def _on_clip_changed(self, pre: float, post: float) -> None:
+        self.config.set("pre_seconds", pre)
+        self.config.set("post_seconds", post)
+        self.config.save()
+        self._update_record_label()
+        if self.capture is not None:
+            self.capture.pre_seconds, self.capture.post_seconds = pre, post
+
     def _on_recording_failed(self, error: str) -> None:
+        self._end_rec_badge()
         self._set_status(f"Opname mislukt: {error}")
         QMessageBox.warning(self, "Opname mislukt", error)
 
     def _on_recording_saved(self, path: str) -> None:
+        self._end_rec_badge()
+        warning = missing_frames_warning(getattr(self.capture, "last_clip", {}) if self.capture else {})
+        if warning:
+            self.show_banner(warning)
         self.config.set("sequence", self.config.get("sequence", 1) + 1)
         self.config.save()
         self._set_status(f"Saved {os.path.basename(path)} — opening in review…")
@@ -833,8 +904,12 @@ class MainWindow(QMainWindow):
         self._clip_fps = fps
         self._clip_index = 0
         self.video.reset_view()
-        self.review.set_total_frames(len(frames))
-        self.review.set_current_frame(0)
+        fi = self.settings.interp()
+        self.review.blockSignals(True)
+        self.review.set_factor(fi["factor"] if fi["enabled"] else 1)
+        self.review.set_method(fi["method"])
+        self.review.blockSignals(False)
+        self._setup_interp()
         self.mode_btn.setEnabled(True)
         self.mode_btn.setChecked(True)  # switch to review
         self._show_clip_frame(0)
@@ -849,28 +924,153 @@ class MainWindow(QMainWindow):
         elif not review_on:
             self._stop_playback()
 
-    def _show_clip_frame(self, idx: int) -> None:
+    # ---- frame interpolation (virtual timeline; originals unchanged) ------------
+    def _setup_interp(self) -> None:
+        from ..video.interp import Interpolator, Timeline
+
+        if self._interp is not None:
+            self._interp.close()
+            self._interp = None
         if not self._clip_frames:
             return
-        idx = max(0, min(idx, len(self._clip_frames) - 1))
-        self._clip_index = idx
-        self.video.set_frame(self._clip_frames[idx])
-        self.review.set_current_frame(idx)
+        factor = self.review.factor()
+        orig = self._timeline.split(self._virt)[0] if self._timeline else self._clip_index
+        self._timeline = Timeline(len(self._clip_frames), self._clip_fps, factor)
+        if factor > 1:
+            fi = self.settings.interp()
+            self._interp = Interpolator(self._clip_frames, self._timeline, method=self.review.method(),
+                                        gpu=fi["accel"], cache_mb=fi["cache_mb"], radius=fi["radius"],
+                                        on_ready=self._interp_ready.emit, on_notice=self._interp_notice.emit)
+            if self._interp.method != self.review.method():
+                self.review.set_method(self._interp.method)
+        self.review.set_total_frames(self._timeline.count)
+        self._virt = self._timeline.from_original(orig)
+        self.review.prepare_btn.setVisible(False)
+        self.review.progress.setVisible(False)
+        self._fragment = None
+
+    def _on_interp_factor(self, factor: int) -> None:
+        if factor > 1:
+            self._interp_last = factor
+        self._stop_playback()
+        self._setup_interp()
+        if self._review_mode:
+            self._show_virtual(self._virt)
+
+    def _on_interp_settings(self) -> None:
+        self.config.set("interpolation", self.settings.interp())
+        self.config.save()
+        self._apply_interp_enabled()
+
+    def _apply_interp_enabled(self) -> None:
+        on = bool(self.settings.interp()["enabled"])
+        self.review.interp_combo.setEnabled(on)
+        self.review.method_combo.setEnabled(on)
+        if not on and self.review.factor() != 1:
+            self.review.set_factor(1)
+
+    def _clear_interp_cache(self) -> None:
+        if self._interp is not None:
+            self._interp.clear()
+        self._set_status("Cache met tussenbeelden gewist.")
+
+    def _toggle_interp(self) -> None:
+        if not self._review_mode or not self.settings.interp()["enabled"]:
+            return
+        self.review.set_factor(1 if self.review.factor() > 1 else self._interp_last)
+
+    def _go_nearest_original(self) -> bool:
+        if not (self._review_mode and self._timeline and not self._timeline.is_original(self._virt)):
+            return False
+        self._stop_playback()
+        self._show_clip_frame(self._timeline.nearest_original(self._virt))
+        return True
+
+    def _on_overlay_key(self) -> None:
+        if not self._go_nearest_original() and self.ov_toggle.isEnabled():
+            self.ov_toggle.toggle()
+
+    def _on_interp_ready(self, v: int) -> None:
+        if v == self._virt and self._review_mode:
+            self._show_virtual(v, request=False)
+        if getattr(self, "_fragment", None) and self._interp is not None:
+            left = len(self._interp.missing(*self._fragment))
+            self.review.progress.setValue(self.review.progress.maximum() - left)
+            if left == 0:
+                self._fragment = None
+                self.review.progress.setVisible(False)
+                self._set_status("Fragment voorbereid.")
+
+    def _prepare_fragment(self) -> None:
+        if self._interp is None:
+            return
+        frames = max(1, round(self.settings.interp()["fragment_s"] * self._clip_fps))
+        r = frames * self._timeline.factor
+        self._fragment = (self._virt - r, self._virt + r)
+        self._interp.request(self._virt, radius_frames=frames)
+        total = len(self._interp.missing(*self._fragment))
+        self.review.progress.setRange(0, max(1, total))
+        self.review.progress.setValue(0)
+        self.review.progress.setVisible(total > 0)
+        self.review.prepare_btn.setVisible(False)
+        if not total:
+            self._fragment = None
+
+    def current_frame_info(self) -> dict:
+        from ..video.interp import frame_info
+
+        return frame_info(self._timeline, self._virt) if self._timeline else {}
+
+    def _show_virtual(self, v: int, request: bool = True) -> None:
+        if not self._clip_frames or self._timeline is None:
+            return
+        tl = self._timeline
+        v = max(0, min(int(v), tl.count - 1))
+        self._virt = v
+        i, sub = tl.split(v)
+        self._clip_index = i
+        img = self._clip_frames[i] if sub == 0 else (self._interp.get(v) if self._interp else None)
+        waiting = img is None
+        if waiting:
+            img = self._clip_frames[i]
+        self.video.set_frame(img)
+        self.review.set_current_frame(v)
+        if tl.factor > 1 and self.settings.interp()["show_info"]:
+            lines = [f"{tl.fps:g} fps \u2192 {tl.virtual_fps:g} fps", f"origineel #{i + 1}",
+                     f"virtueel #{v + 1}/{tl.count}", f"{tl.time_ms(v):.3f} ms"]
+            if waiting:
+                lines.append("berekenen\u2026")
+            self.video.set_frame_info(lines, estimated=sub != 0)
+        else:
+            self.video.set_frame_info(None)
+        if request and self._interp is not None:
+            self._interp.request(v)
+            # cannot keep up (playback or long jumps): offer to prepare the take-off fragment
+            self.review.prepare_btn.setVisible(self._interp.pending() > 4 * tl.factor
+                                               and not getattr(self, "_fragment", None))
+
+    def _show_clip_frame(self, idx: int) -> None:
+        """Show ORIGINAL frame idx (all callers outside the player use original numbers)."""
+        if not self._clip_frames:
+            return
+        if self._timeline is None:
+            self._setup_interp()
+        self._show_virtual(self._timeline.from_original(idx))
 
     def _step_clip(self, delta: int) -> None:
         if not self._review_mode or not self._clip_frames:
             return
         self._stop_playback()
-        self._show_clip_frame(self._clip_index + delta)
+        self._show_virtual(self._virt + delta)
 
     def _on_scroll_step(self, delta: int) -> None:
         # Mouse wheel without modifiers: frame-by-frame, review only.
         if self._review_mode and self._clip_frames:
             self._step_clip(delta)
 
-    def _seek_clip(self, idx: int) -> None:
+    def _seek_clip(self, v: int) -> None:
         if self._clip_frames:
-            self._show_clip_frame(idx)
+            self._show_virtual(v)
 
     def _on_play_toggled(self, playing: bool) -> None:
         if playing and self._clip_frames:
@@ -880,7 +1080,8 @@ class MainWindow(QMainWindow):
 
     def _start_playback(self) -> None:
         speed = max(0.1, self.review.speed_value())
-        interval = int(1000.0 / (self._clip_fps * speed))
+        vfps = self._timeline.virtual_fps if self._timeline else self._clip_fps
+        interval = int(1000.0 / (vfps * speed))
         self._play_timer.start(max(10, interval))
 
     def _stop_playback(self) -> None:
@@ -896,10 +1097,10 @@ class MainWindow(QMainWindow):
         if not self._clip_frames:
             self._stop_playback()
             return
-        if self._clip_index >= len(self._clip_frames) - 1:
+        if self._timeline is None or self._virt >= self._timeline.count - 1:
             self._stop_playback()
             return
-        self._show_clip_frame(self._clip_index + 1)
+        self._show_virtual(self._virt + 1)
 
     # ============================================================= reference
     def _build_reference_popup(self) -> None:
@@ -933,6 +1134,21 @@ class MainWindow(QMainWindow):
         self.ref_popup.hide()
         if self._confirm(title, text + "\n\nWeet je het zeker?"):
             action()
+
+    def _confirm_on_estimated(self) -> str:
+        """'yes' | 'original' | 'no' for a decision while an in-between frame is shown."""
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Warning)
+        box.setWindowTitle("Beslissing op een tussenbeeld")
+        box.setText("Je staat op een TUSSENBEELD (geschat), niet op een origineel beeld.")
+        box.setInformativeText("Een officiële beslissing hoort op een origineel beeld. Toch beslissen?")
+        yes = box.addButton("Toch beslissen", QMessageBox.YesRole)
+        orig = box.addButton("Naar origineel beeld", QMessageBox.AcceptRole)
+        no = box.addButton("Annuleren", QMessageBox.RejectRole)
+        box.setDefaultButton(orig)
+        box.setEscapeButton(no)
+        box.exec()
+        return {id(yes): "yes", id(orig): "original"}.get(id(box.clickedButton()), "no")
 
     def _confirm(self, title: str, text: str) -> bool:
         box = QMessageBox(self)
@@ -975,7 +1191,10 @@ class MainWindow(QMainWindow):
         self._last_measure = (cm, foul)
         self._style_readout()
         if self._review_mode and self._current_jump_id is not None:
-            self.results.set_measurement(self._current_jump_id, cm, foul)
+            info = self.current_frame_info()
+            between = info.get("between") if info and not info.get("is_original", True) else None
+            self.results.set_measurement(self._current_jump_id, cm, foul,
+                                         frame_index=info.get("original", self._clip_index), between=between)
             self._refresh_verdict_panel()
 
     # ============================================================ shortcuts
@@ -987,7 +1206,8 @@ class MainWindow(QMainWindow):
             "step_back10": lambda: self._step_clip(-10),
             "step_fwd10": lambda: self._step_clip(10),
             "first_frame": lambda: self._review_mode and self._seek_clip(0),
-            "last_frame": lambda: self._review_mode and self._seek_clip(len(self._clip_frames) - 1),
+            "last_frame": lambda: self._review_mode and self._timeline and self._seek_clip(self._timeline.count - 1),
+            "interp_toggle": self._toggle_interp,
             "speed_up": lambda: self._review_mode and not self._in_combo() and self.review.nudge_speed(0.1),
             "speed_down": lambda: self._review_mode and not self._in_combo() and self.review.nudge_speed(-0.1),
             "record": lambda: not self._review_mode and self.record_btn.isEnabled() and self.record_btn.click(),
@@ -1002,7 +1222,7 @@ class MainWindow(QMainWindow):
             "photo_view": self.photo_view_btn.click,
             "photo_full": self.photo_full_btn.click,
             "reset_zoom": self.video.reset_view,
-            "overlay": lambda: self.ov_toggle.isEnabled() and self.ov_toggle.toggle(),
+            "overlay": self._on_overlay_key,
         }
         self._shortcuts = {}
         for key, action, _desc, _where in shortcuts.KEYS:
@@ -1040,6 +1260,9 @@ class MainWindow(QMainWindow):
         else:
             self.readout.setText(f"{cm:.1f} cm")
             self.readout.setStyleSheet("")
+        if self._review_mode and self._timeline and not self._timeline.is_original(self._virt):
+            self.readout.setText(self.readout.text() + "  (geschat)")
+            self.readout.setStyleSheet("color:#ff8c00; font-weight:700;")
 
     def _on_foul_toggle(self, on: bool) -> None:
         self.video.set_foul_alert(on)
@@ -1396,6 +1619,13 @@ class MainWindow(QMainWindow):
     def _set_verdict(self, verdict: str) -> None:
         if self._current_jump_id is None:
             return
+        if self._review_mode and self._timeline and not self._timeline.is_original(self._virt):
+            choice = self._confirm_on_estimated()
+            if choice == "original":
+                self._go_nearest_original()
+                return
+            if choice != "yes":
+                return
         reason = self.reason_combo.currentText() if verdict == FOUL else ""
         row = self.results.set_verdict(self._current_jump_id, verdict, reason)
         if self.up_next.isVisible() and row:

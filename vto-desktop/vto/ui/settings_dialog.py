@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
     QComboBox,
+    QDoubleSpinBox,
     QDialog,
     QFormLayout,
     QGroupBox,
@@ -35,6 +36,9 @@ from PySide6.QtWidgets import (
 from ..system.network import list_network_adapters
 from ..video.sources import DEFAULT_MODE, FORMATS, FRAME_RATES, RESOLUTIONS, clip_memory_gb
 from . import shortcuts
+
+INTERP_DEFAULTS = {"enabled": False, "factor": 2, "method": "flow", "accel": "auto", "cache_mb": 1024,
+                   "radius": 8, "fragment_s": 0.5, "show_info": True}
 
 
 def _shortcut_table(rows) -> QTableWidget:
@@ -81,6 +85,8 @@ def _shortcuts_page() -> QWidget:
 class SettingsDialog(QDialog):
     refresh_ndi = Signal()
     source_changed = Signal()
+    clip_changed = Signal(float, float)     # pre, post seconds
+    interp_changed = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -97,6 +103,8 @@ class SettingsDialog(QDialog):
         outer.setContentsMargins(12, 12, 12, 12)
         outer.setSpacing(16)
         self.tabs.addTab(page, "Netwerk && bron")
+        self.tabs.addTab(self._recording_page(), "Opname")
+        self.tabs.addTab(self._interp_page(), "Frame Interpolation")
         self.tabs.addTab(_shortcuts_page(), "Shortcuts")
 
         # ---- Network ---------------------------------------------------------
@@ -208,6 +216,120 @@ class SettingsDialog(QDialog):
             combo.setCurrentIndex(max(0, i))
             combo.blockSignals(False)
         self._update_memory()
+
+    # ---- Opname -------------------------------------------------------------------
+    def _recording_page(self) -> QWidget:
+        page = QWidget()
+        form = QFormLayout(page)
+        form.setContentsMargins(12, 12, 12, 12)
+        self.pre_spin, self.post_spin = QDoubleSpinBox(), QDoubleSpinBox()
+        for sp, lo in ((self.pre_spin, 0.0), (self.post_spin, 1.0)):
+            sp.setRange(lo, 5.0)
+            sp.setSingleStep(0.5)
+            sp.setDecimals(1)
+            sp.setSuffix(" s")
+            sp.valueChanged.connect(self._on_clip_spin)
+        form.addRow("Vóór het drukken", self.pre_spin)
+        form.addRow("Na het drukken", self.post_spin)
+        hint = QLabel("De opname bevat dit stuk vóór en na het indrukken van de opnameknop.")
+        hint.setWordWrap(True)
+        hint.setStyleSheet("color:#8a90a0;")
+        form.addRow("", hint)
+        return page
+
+    def set_clip_durations(self, pre: float, post: float) -> None:
+        for sp, v in ((self.pre_spin, pre), (self.post_spin, post)):
+            sp.blockSignals(True)
+            sp.setValue(round(float(v) * 2) / 2)
+            sp.blockSignals(False)
+        self.set_clip_seconds(self.pre_spin.value() + self.post_spin.value(), self.pre_spin.value())
+
+    def _on_clip_spin(self, _v: float) -> None:
+        for sp in (self.pre_spin, self.post_spin):
+            v = round(sp.value() * 2) / 2
+            if abs(v - sp.value()) > 1e-6:
+                sp.blockSignals(True)
+                sp.setValue(v)
+                sp.blockSignals(False)
+        self.set_clip_seconds(self.pre_spin.value() + self.post_spin.value(), self.pre_spin.value())
+        self.clip_changed.emit(self.pre_spin.value(), self.post_spin.value())
+
+    # ---- Frame Interpolation ---------------------------------------------------------
+    def _interp_page(self) -> QWidget:
+        from ..video.interp import rife_executable
+
+        page = QWidget()
+        form = QFormLayout(page)
+        form.setContentsMargins(12, 12, 12, 12)
+        self.fi_enabled = QCheckBox("Tussenbeelden gebruiken in de speler")
+        self.fi_factor = QComboBox()
+        for f in (2, 4, 8):
+            self.fi_factor.addItem(f"{f}×", f)
+        self.fi_method = QComboBox()
+        self.fi_method.addItem("Ingebouwd (bewegingsschatting)", "flow")
+        self.fi_method.addItem("AI (RIFE)", "rife")
+        self.fi_accel = QComboBox()
+        for label, key in (("Automatisch", "auto"), ("Videokaart", "gpu"), ("Alleen processor", "cpu")):
+            self.fi_accel.addItem(label, key)
+        exe = rife_executable()
+        self.fi_gpu = QLabel("AI (RIFE): beschikbaar, gebruikt de videokaart via Vulkan/Metal." if exe else
+                             "AI (RIFE) zit niet in deze versie; VTO gebruikt dan de ingebouwde methode.")
+        self.fi_gpu.setWordWrap(True)
+        self.fi_gpu.setStyleSheet("color:#8a90a0;")
+        self.fi_cache = QSpinBox()
+        self.fi_cache.setRange(128, 16384)
+        self.fi_cache.setSingleStep(128)
+        self.fi_cache.setSuffix(" MB")
+        self.fi_radius = QSpinBox()
+        self.fi_radius.setRange(1, 60)
+        self.fi_radius.setSuffix(" originele beelden")
+        self.fi_fragment = QDoubleSpinBox()
+        self.fi_fragment.setRange(0.1, 3.0)
+        self.fi_fragment.setSingleStep(0.1)
+        self.fi_fragment.setSuffix(" s")
+        self.fi_info = QCheckBox("Beeldinformatie tonen (fps, beeldnummer, tijd, ORIGINEEL/TUSSENBEELD)")
+        self.fi_clear = QPushButton("Cache wissen")
+        for w in (self.fi_enabled, self.fi_info):
+            w.toggled.connect(lambda _c: self.interp_changed.emit())
+        for w in (self.fi_factor, self.fi_method, self.fi_accel):
+            w.currentIndexChanged.connect(lambda _i: self.interp_changed.emit())
+        for w in (self.fi_cache, self.fi_radius, self.fi_fragment):
+            w.valueChanged.connect(lambda _v: self.interp_changed.emit())
+        form.addRow("", self.fi_enabled)
+        form.addRow("Standaard", self.fi_factor)
+        form.addRow("Methode", self.fi_method)
+        form.addRow("Versnelling", self.fi_accel)
+        form.addRow("", self.fi_gpu)
+        form.addRow("Cachegrootte", self.fi_cache)
+        form.addRow("Vooruit/achteruit", self.fi_radius)
+        form.addRow("Fragment rond afzet", self.fi_fragment)
+        form.addRow("", self.fi_info)
+        form.addRow("", self.fi_clear)
+        self.set_interp(INTERP_DEFAULTS)
+        return page
+
+    def set_interp(self, v: dict) -> None:
+        v = {**INTERP_DEFAULTS, **(v or {})}
+        widgets = (self.fi_enabled, self.fi_info, self.fi_factor, self.fi_method, self.fi_accel,
+                   self.fi_cache, self.fi_radius, self.fi_fragment)
+        for w in widgets:
+            w.blockSignals(True)
+        self.fi_enabled.setChecked(bool(v["enabled"]))
+        self.fi_info.setChecked(bool(v["show_info"]))
+        for combo, key in ((self.fi_factor, int(v["factor"])), (self.fi_method, v["method"]),
+                           (self.fi_accel, v["accel"])):
+            combo.setCurrentIndex(max(0, combo.findData(key)))
+        self.fi_cache.setValue(int(v["cache_mb"]))
+        self.fi_radius.setValue(int(v["radius"]))
+        self.fi_fragment.setValue(float(v["fragment_s"]))
+        for w in widgets:
+            w.blockSignals(False)
+
+    def interp(self) -> dict:
+        return {"enabled": self.fi_enabled.isChecked(), "factor": self.fi_factor.currentData(),
+                "method": self.fi_method.currentData(), "accel": self.fi_accel.currentData(),
+                "cache_mb": self.fi_cache.value(), "radius": self.fi_radius.value(),
+                "fragment_s": round(self.fi_fragment.value(), 2), "show_info": self.fi_info.isChecked()}
 
     def set_clip_seconds(self, seconds: float, pre_seconds: float = 3.0) -> None:
         self._clip_seconds = float(seconds)

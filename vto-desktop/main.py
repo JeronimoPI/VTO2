@@ -152,6 +152,19 @@ def _smoke(report: dict) -> None:
         report["errors"].append(f"recording failed: {saved.get('error', 'timeout')}")
     if len(shown) >= 2:
         report["live_view_fps"] = round((len(shown) - 1) / (shown[-1] - shown[0]), 1)
+    from vto.video import interp
+
+    exe = interp.rife_executable()
+    report["rife"] = exe or "not bundled"
+    if exe:                               # informational: CI machines often have no Vulkan GPU
+        a = np.zeros((64, 64, 3), np.uint8)
+        b = np.full((64, 64, 3), 200, np.uint8)
+        try:
+            t0 = time.perf_counter()
+            out = interp.rife_interpolate(a, b, 0.5, exe, gpu="cpu")
+            report["rife_cpu_test"] = f"ok {out.shape} in {time.perf_counter() - t0:.1f} s"
+        except Exception as exc:  # noqa: BLE001
+            report["rife_cpu_test"] = f"error: {exc}"
     if not report.get("window_visible"):
         report["errors"].append("main window not visible")
     win.close()
@@ -185,6 +198,9 @@ def main() -> int:
         # Own taskbar identity, so Windows shows the VTO icon instead of Python's.
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("com.vto.videotakeoff")
     app = QApplication(sys.argv)
+    from vto.system.appnap import disable_app_nap
+
+    disable_app_nap()
     app.setApplicationName("VTO")
     app.setOrganizationName("VTO")
     app.setWindowIcon(QIcon(icon_path()))

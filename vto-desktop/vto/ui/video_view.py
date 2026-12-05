@@ -74,6 +74,17 @@ class VideoView(QWidget):
         self._rubber_now = None
 
     # ---- external API --------------------------------------------------------
+    def set_rec_badge(self, text: Optional[str]) -> None:
+        """Red 'REC' badge while recording (None hides it). Not part of snapshots."""
+        self._rec_badge = text
+        self.update()
+
+    def set_frame_info(self, lines: Optional[list], estimated: bool = False) -> None:
+        """Info bar for interpolated review: green ORIGINEEL / orange TUSSENBEELD (geschat).
+        Drawn on top of the frame (and into snapshots), never into the frame itself."""
+        self._frame_info = (lines, estimated) if lines else None
+        self.update()
+
     def set_frame(self, frame: np.ndarray) -> None:
         self._frame = frame
         self.update()
@@ -224,7 +235,34 @@ class VideoView(QWidget):
         if not self._hide_hud:
             self._draw_zoom_badge(painter)
             self._draw_rubber_band(painter)
+        if getattr(self, "_rec_badge", None):
+            self._draw_rec_badge(painter)
         painter.end()
+
+    def _draw_rec_badge(self, painter: QPainter) -> None:
+        painter.setFont(QFont("Barlow", 16, QFont.Bold))
+        text = self._rec_badge
+        w = painter.fontMetrics().horizontalAdvance(text) + 24
+        rect = QRectF(self.width() - w - 14, 12, w, 34)
+        painter.fillRect(rect, QColor(200, 20, 30, 220))
+        painter.setPen(QColor("#ffffff"))
+        painter.drawText(rect, Qt.AlignCenter, text)
+
+    def _draw_frame_info(self, painter: QPainter, width: int) -> None:
+        lines, estimated = self._frame_info
+        tag = "TUSSENBEELD (geschat)" if estimated else "ORIGINEEL"
+        color = QColor(255, 140, 0, 235) if estimated else QColor(30, 160, 70, 235)
+        painter.setFont(QFont("Barlow", 12, QFont.Bold))
+        fm = painter.fontMetrics()
+        tag_w = fm.horizontalAdvance(tag) + 20
+        info = "   ".join(lines)
+        bar = QRectF(10, 10, min(width - 20, tag_w + fm.horizontalAdvance(info) + 30), 28)
+        painter.fillRect(bar, QColor(0, 0, 0, 170))
+        painter.fillRect(QRectF(bar.x(), bar.y(), tag_w, bar.height()), color)
+        painter.setPen(QColor("#ffffff"))
+        painter.drawText(QRectF(bar.x(), bar.y(), tag_w, bar.height()), Qt.AlignCenter, tag)
+        painter.drawText(QRectF(bar.x() + tag_w + 10, bar.y(), bar.width() - tag_w - 10, bar.height()),
+                         Qt.AlignVCenter | Qt.AlignLeft, info)
 
     def _paint_content(self, painter: QPainter, width: int, height: int) -> None:
         self._recompute_mapping(width, height)
@@ -249,6 +287,8 @@ class VideoView(QWidget):
         painter.setRenderHint(QPainter.Antialiasing, True)
         self._draw_reference(painter, null_line)
         self._draw_measurement(painter)
+        if getattr(self, "_frame_info", None):
+            self._draw_frame_info(painter, width)
 
     def _draw_zoom_badge(self, painter: QPainter) -> None:
         if self._zoom <= 1.001:

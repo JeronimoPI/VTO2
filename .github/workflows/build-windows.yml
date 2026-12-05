@@ -71,6 +71,10 @@ jobs:
           python tools/write_build_info.py --version "$VERSION" --repo "${{ github.repository }}" --commit "${{ github.sha }}" --update-repo "${{ vars.VTO_RELEASES_REPO || format('{0}/VTO-releases', github.repository_owner) }}"
           echo "VTO_VERSION=$VERSION" >> "$GITHUB_ENV"
 
+      - name: Fetch RIFE (AI frame interpolation)
+        shell: bash
+        run: bash tools/fetch_rife.sh
+
       - name: Build VTO.exe with PyInstaller
         run: python -m PyInstaller vto.spec --noconfirm
 

@@ -47,6 +47,15 @@ for _pkg in ("cyndilib", "StreamDeck"):
     binaries += _b
     hiddenimports += _h
 
+# AI frame interpolation (RIFE ncnn-Vulkan), fetched by tools/fetch_rife.sh in CI.
+_rife = os.path.join(SPECPATH, "rife")
+if os.path.isdir(_rife):
+    for _f in os.listdir(_rife):
+        _p = os.path.join(_rife, _f)
+        if os.path.isfile(_p):
+            binaries.append((_p, "rife"))
+    datas.append((os.path.join(_rife, "rife-v4.6"), os.path.join("rife", "rife-v4.6")))
+
 a = Analysis(
     ["main.py"],
     pathex=["."],
@@ -91,6 +100,7 @@ if sys.platform == "darwin":
         bundle_identifier="com.vto.videotakeoff",
         info_plist={
             "NSCameraUsageDescription": "VTO needs the camera / capture device to show the live feed.",
+            "NSAppSleepDisabled": True,
             "NSLocalNetworkUsageDescription": "VTO finds and connects to NDI cameras, RTSP streams and the ZowieCam on your local network.",
             # Declaring the Bonjour service types makes macOS show the
             # 'Local Network' permission prompt and lists VTO under

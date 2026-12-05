@@ -81,6 +81,10 @@ jobs:
       - name: Install create-dmg
         run: brew install create-dmg || true
 
+      - name: Fetch RIFE (AI frame interpolation)
+        shell: bash
+        run: bash tools/fetch_rife.sh
+
       - name: Build .app, self-test it and create .dmg
         timeout-minutes: 20
         run: |

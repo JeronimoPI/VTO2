@@ -7,7 +7,17 @@ from typing import List
 from .results import athlete_label, summarise
 
 HEADERS = ["Tijd", "Atleet", "Borstnr.", "Vereniging", "Categorie", "Wedstrijd", "Onderdeel",
-           "Groep", "Afstand tot nullijn (cm)", "VTO-oordeel", "Oordeel", "Overruled", "Reden", "Clip"]
+           "Groep", "Afstand tot nullijn (cm)", "VTO-oordeel", "Oordeel", "Overruled", "Reden", "Clip",
+           "Meting op", "Beeld", "Tussen originele beelden"]
+
+
+def _between(text) -> str:
+    """'12-13' (0-based) -> '13 / 14' (as shown in the player)."""
+    try:
+        a, b = (int(x) + 1 for x in str(text).split("-"))
+        return f"{a} / {b}"
+    except (TypeError, ValueError):
+        return ""
 
 
 def export_xlsx(rows: List[dict], path: str) -> str:
@@ -26,6 +36,9 @@ def export_xlsx(rows: List[dict], path: str) -> str:
             r.get("discipline") or "", r.get("grp") or "", r.get("distance_cm"),
             r.get("auto_verdict") or "", r.get("verdict") or "", "ja" if r.get("overridden") else "",
             r.get("reason") or "", os.path.basename(r.get("clip_path") or ""),
+            "geschat (tussenbeeld)" if r.get("estimated") else ("origineel" if r.get("distance_cm") is not None else ""),
+            (r.get("frame_index") + 1) if r.get("frame_index") is not None else "",
+            _between(r.get("between_frames")),
         ])
         if r.get("verdict") == "overtreding":
             for cell in ws[ws.max_row]:

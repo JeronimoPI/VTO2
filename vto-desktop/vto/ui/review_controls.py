@@ -7,9 +7,11 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
+    QComboBox,
     QFrame,
     QHBoxLayout,
     QLabel,
+    QProgressBar,
     QPushButton,
     QSlider,
     QVBoxLayout,
@@ -20,7 +22,10 @@ class ReviewControls(QFrame):
     play_toggled = Signal(bool)
     step = Signal(int)            # -1 back, +1 forward
     speed_changed = Signal(float)  # 0.1 .. 1.0
-    seek = Signal(int)             # absolute frame index
+    seek = Signal(int)             # absolute (virtual) frame index
+    interp_changed = Signal(int)   # factor 1/2/4/8
+    method_changed = Signal(str)   # "flow" | "rife"
+    prepare_requested = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -50,6 +55,27 @@ class ReviewControls(QFrame):
         transport.addWidget(self.fwd_btn)
         transport.addStretch(1)
 
+        self.interp_combo = QComboBox()
+        self.interp_combo.setToolTip("Frame Interpolation: geschatte tussenbeelden (I = aan/uit)")
+        for label, f in (("UIT \u2013 Native", 1), ("2\u00d7", 2), ("4\u00d7", 4), ("8\u00d7", 8)):
+            self.interp_combo.addItem(label, f)
+        self.interp_combo.currentIndexChanged.connect(lambda _i: self.interp_changed.emit(self.factor()))
+        self.method_combo = QComboBox()
+        self.method_combo.addItem("Ingebouwd", "flow")
+        self.method_combo.addItem("AI (RIFE)", "rife")
+        self.method_combo.currentIndexChanged.connect(lambda _i: self.method_changed.emit(self.method()))
+        self.prepare_btn = QPushButton("Fragment voorbereiden")
+        self.prepare_btn.setToolTip("Berekent vooraf alle tussenbeelden rond de huidige positie")
+        self.prepare_btn.setVisible(False)
+        self.prepare_btn.clicked.connect(self.prepare_requested.emit)
+        self.progress = QProgressBar()
+        self.progress.setMaximumWidth(140)
+        self.progress.setVisible(False)
+        transport.addWidget(QLabel("Frame Interpolation"))
+        transport.addWidget(self.interp_combo)
+        transport.addWidget(self.method_combo)
+        transport.addWidget(self.prepare_btn)
+        transport.addWidget(self.progress)
         self.frame_label = QLabel("Frame 0 / 0")
         transport.addWidget(self.frame_label)
         outer.addLayout(transport)
@@ -102,6 +128,20 @@ class ReviewControls(QFrame):
         self.position.setValue(idx)
         self.position.blockSignals(False)
         self._update_label(idx, getattr(self, "_total", self.position.maximum() + 1))
+
+    def factor(self) -> int:
+        return int(self.interp_combo.currentData() or 1)
+
+    def set_factor(self, f: int) -> None:
+        self.interp_combo.setCurrentIndex(max(0, self.interp_combo.findData(int(f))))
+
+    def method(self) -> str:
+        return self.method_combo.currentData() or "flow"
+
+    def set_method(self, m: str) -> None:
+        self.method_combo.blockSignals(True)
+        self.method_combo.setCurrentIndex(max(0, self.method_combo.findData(m)))
+        self.method_combo.blockSignals(False)
 
     def speed_value(self) -> float:
         return self.speed.value() / 100.0

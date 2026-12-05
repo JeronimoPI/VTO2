@@ -219,3 +219,12 @@ def load_clip_frames(path: str) -> Tuple[List[np.ndarray], float]:
         frames.append(frame)
     cap.release()
     return frames, fps
+
+
+def missing_frames_warning(stats: dict, threshold: float = 0.05) -> str:
+    """Dutch warning when a clip has clearly fewer frames than the camera mode promises."""
+    n, exp, nominal = stats.get("frames"), stats.get("expected"), stats.get("nominal")
+    if not (n and exp and nominal) or n >= exp * (1 - threshold):
+        return ""
+    return (f"Deze clip heeft {n} van de verwachte {exp} beelden ({round(100 * n / exp)} %). "
+            f"De camera of USB-poort haalt {nominal:.0f} fps niet; kies een lagere stand of een andere poort.")

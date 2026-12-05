@@ -16,7 +16,7 @@ REASONS = ["Afzet (nullijn)", "Landing", "Uitstappen", "Tijd overschreden", "And
 _COLUMNS = [
     "id", "created_at", "clip_path", "athlete", "bib", "club", "category",
     "competition", "discipline", "grp", "distance_cm", "auto_verdict", "verdict",
-    "overridden", "reason",
+    "overridden", "reason", "frame_index", "estimated", "between_frames",
 ]
 
 
@@ -38,6 +38,10 @@ class ResultsStore:
                 reason TEXT DEFAULT ''
             )"""
         )
+        have = {r[1] for r in self._db.execute("PRAGMA table_info(jumps)")}
+        for col, typ in (("frame_index", "INTEGER"), ("estimated", "INTEGER DEFAULT 0"), ("between_frames", "TEXT")):
+            if col not in have:                     # older result files: add the new columns
+                self._db.execute(f"ALTER TABLE jumps ADD COLUMN {col} {typ}")
         self._db.commit()
 
     def close(self) -> None:
@@ -62,15 +66,22 @@ class ResultsStore:
         row = self._db.execute("SELECT * FROM jumps WHERE id = ?", (jump_id,)).fetchone()
         return dict(row) if row else None
 
-    def set_measurement(self, jump_id: int, distance_cm: float, foul: bool) -> dict:
-        """Store the measurement; the verdict follows it unless the official overruled it."""
+    def set_measurement(self, jump_id: int, distance_cm: float, foul: bool,
+                        frame_index: Optional[int] = None, between: Optional[tuple] = None) -> dict:
+        """Store the measurement; the verdict follows it unless the official overruled it.
+
+        `frame_index` = original frame measured on. `between` = (i, i+1) when measured on an
+        estimated in-between frame: the measurement is then marked as estimated.
+        """
         auto = FOUL if foul else VALID
         self._db.execute(
             """UPDATE jumps SET distance_cm = ?, auto_verdict = ?,
                verdict = CASE WHEN overridden = 1 THEN verdict ELSE ? END,
-               reason = CASE WHEN overridden = 1 THEN reason ELSE ? END
+               reason = CASE WHEN overridden = 1 THEN reason ELSE ? END,
+               frame_index = ?, estimated = ?, between_frames = ?
                WHERE id = ?""",
-            (round(float(distance_cm), 1), auto, auto, REASONS[0] if foul else "", jump_id),
+            (round(float(distance_cm), 1), auto, auto, REASONS[0] if foul else "", frame_index,
+             1 if between else 0, f"{between[0]}-{between[1]}" if between else None, jump_id),
         )
         self._db.commit()
         return self.get(jump_id)

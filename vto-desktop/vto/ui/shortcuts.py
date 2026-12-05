@@ -8,6 +8,7 @@ KEYS = [
     ("Right", "step_fwd", "1 frame vooruit", "Review"),
     ("Shift+Left", "step_back10", "10 frames terug", "Review"),
     ("Shift+Right", "step_fwd10", "10 frames vooruit", "Review"),
+    ("I", "interp_toggle", "Frame Interpolation: native \u2194 laatst gekozen", "Review"),
     ("Home", "first_frame", "Naar het eerste frame", "Review"),
     ("End", "last_frame", "Naar het laatste frame", "Review"),
     ("Up", "speed_up", "Slow-motion sneller (+0.1x)", "Review"),
@@ -24,7 +25,7 @@ KEYS = [
     ("P", "photo_view", "Foto opslaan zoals getoond", "Overal"),
     ("Shift+P", "photo_full", "Foto opslaan van het volledige beeld", "Overal"),
     ("F", "reset_zoom", "Zoom terug naar passend", "Overal"),
-    ("O", "overlay", "Overlay aan/uit", "Overal"),
+    ("O", "overlay", "Overlay aan/uit \u00b7 op een tussenbeeld: naar het dichtstbijzijnde originele beeld", "Overal"),
     ("F11", "", "Volgorde-scherm: volledig scherm aan/uit", "Volgorde-scherm"),
 ]
 
