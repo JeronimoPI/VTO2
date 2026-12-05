@@ -167,6 +167,8 @@ class TestShortcutsQA(_Win):
         self.assertNotEqual(ov, self.win.ov_toggle.isChecked())
         self._key(v, Qt.Key_N)
         self.assertEqual(self.win._cursor(), (2, 1))
+        self.assertFalse(self.win._review_mode)          # next athlete = back to live
+        self.win.mode_btn.setChecked(True)
         # R must not record in review mode
         called = []
         self.win._on_record = lambda: called.append(1)

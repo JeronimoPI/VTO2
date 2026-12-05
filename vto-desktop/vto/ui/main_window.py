@@ -1003,6 +1003,7 @@ class MainWindow(QMainWindow, RoiWindowMixin):
             self._stop_playback()
             self.video.set_compare(None)
             self._back_to_live_reference()
+            self.video.reset_view()                      # live always starts on the full picture
         if review_on:
             self.roi_edit_btn.setChecked(False)
             self.video.set_roi(None)
@@ -1598,7 +1599,9 @@ class MainWindow(QMainWindow, RoiWindowMixin):
             self._refresh_live()
 
     def _next_athlete(self) -> None:
-        """Manual 'Volgende atleet': always one step on the start list."""
+        """Manual 'Volgende atleet': always one step on the start list, back to the live image."""
+        if self._review_mode:
+            self.mode_btn.setChecked(False)
         athletes = self._start_list()
         if not athletes:
             self._set_status("Geen startlijst geladen (Wedstrijd \u2192 Atletiek.nu).")

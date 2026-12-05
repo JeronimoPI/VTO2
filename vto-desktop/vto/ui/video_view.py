@@ -399,8 +399,7 @@ class VideoView(QWidget, RoiMixin):
                 col.setAlphaF(float(st["opacity"]))
                 pen = QPen(col, 1)
                 pen.setCosmetic(True)            # exactly 1 pixel on screen, at every zoom
-                painter.setPen(pen)
-                painter.drawLine(self._src_to_widget(seg[0]), self._src_to_widget(seg[1]))
+                self._draw_hairline(painter, pen, seg)
         # 20 cm scale line (dashed accent).
         if 3 in pts and 4 in pts:
             pen = QPen(QColor("#ff6b35"), 2, Qt.DashLine)
@@ -417,6 +416,14 @@ class VideoView(QWidget, RoiMixin):
             painter.drawEllipse(wp, 6, 6)
             painter.drawText(QPointF(wp.x() + 9, wp.y() - 9), str(idx))
 
+    def _draw_hairline(self, painter: QPainter, pen: QPen, seg) -> None:
+        """A sharp 1 px line (no anti-aliasing, which would smear it over 2 pixels)."""
+        painter.save()
+        painter.setRenderHint(QPainter.Antialiasing, False)
+        painter.setPen(pen)
+        painter.drawLine(self._src_to_widget(seg[0]), self._src_to_widget(seg[1]))
+        painter.restore()
+
     def _draw_measurement(self, painter: QPainter) -> None:
         if self._measure_point is None or self._measure_cm is None:
             return
@@ -428,9 +435,16 @@ class VideoView(QWidget, RoiMixin):
         text = f"OVERTREDING  {neg}" if foul else neg
         if self._measure_auto and not self._hide_hud:
             text += "  (voorstel)"
-        painter.setPen(QPen(color, 2))
-        painter.setBrush(color)
-        painter.drawEllipse(wp, 5, 5)
+        # 1 px line through the measured point, parallel to the null line, across the image.
+        null_line = self._reference.null_line()
+        if null_line is not None:
+            a, b, _ = null_line
+            px, py = self._measure_point
+            seg = geometry.clip_segment_to_rect((a, b, -(a * px + b * py)), self._src_w, self._src_h)
+            if seg:
+                pen = QPen(color, 1)
+                pen.setCosmetic(True)
+                self._draw_hairline(painter, pen, seg)
         font = QFont("Barlow", 15 if foul else 13, QFont.Bold)
         painter.setFont(font)
         pos = QPointF(wp.x() + 10, wp.y() + 4)

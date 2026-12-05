@@ -295,3 +295,11 @@ app, **VTO — Video Take-Off**, to judge the take-off in long jump / triple jum
   hidden in review / without both points. Status message right after placing point 1 or 2.
   Hooks: _on_reference_point_added (MainWindow signal), _persist_reference, _set_rotation, mode toggle, startup.
 - tests/test_v17.py +1 (test_rotation_suggestion_after_points_1_and_2). Full suite 365 OK, smoke 0.
+
+## 2026-12-05 — Measuring line + back to live (local only, NOT on GitHub / not released)
+- video_view._draw_measurement: no dot; 1 px line (green, red on foul) through the measured point,
+  parallel to the null line, across the whole image; label stays at the point. _draw_hairline draws
+  null line + measuring line without anti-aliasing (sharp 1 px).
+- main_window._next_athlete: switches to live first (manual button / N key; not the auto-advance after verdict).
+- _on_mode_toggle(live): video.reset_view() -> zoom back to the full picture (button and next athlete).
+- tests/test_v18.py (3), test_v7_qa N-key test updated (N now goes live). Full suite 368 OK, smoke 0.
