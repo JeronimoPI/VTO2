@@ -94,7 +94,7 @@ jobs:
 
       - name: Upload self-test report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: VTO-Windows-selftest
           path: |
@@ -108,7 +108,7 @@ jobs:
           choco install innosetup --no-progress -y
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyAppVersion=$env:VTO_VERSION" installer\vto.iss
       - name: Upload Windows installer artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: VTO-Windows-Setup
           path: vto-desktop/installer/Output/VTO-Setup.exe
