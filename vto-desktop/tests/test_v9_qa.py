@@ -270,7 +270,7 @@ class TestSettingsCaptureModeQA(unittest.TestCase):
                     d.set_capture_mode(m)
                     self.assertEqual(d.capture_mode(), m)
                     n += 1
-        self.assertEqual(n, 72)
+        self.assertEqual(n, len(sources.RESOLUTIONS) * len(sources.FRAME_RATES) * len(sources.FORMATS))  # 4 x 5 x 3, max 120 fps
 
     def test_rows_visible_only_for_device(self):
         from vto.ui.settings_dialog import SettingsDialog

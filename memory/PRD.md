@@ -239,3 +239,18 @@ app, **VTO — Video Take-Off**, to judge the take-off in long jump / triple jum
 - 2026-12-05 11:07: v0.3.5 PUBLISHED (release run 47511619273, branch release-0.3.5 @ 675636b = ec60d3d +
   release.yml check fix + test_v11 NDI pump-thread join fix; validation 47510586678 green on 3 OS).
   First validation 47509805685 Intel segfault = test race (sender closed while pump thread writing) -> fixed.
+
+## 2026-12-05 — 0.3.6 work (branch release-0.3.6 on GitHub, pushed via API; local /app equals it)
+- User: Windows 11 Pro 23H2 "niet geschikt voor deze pc" -> later "Er zat geen fout in". Hardening anyway:
+  installer CloseApplications=force, taskkill VTO.exe in PrepareToInstall, [InstallDelete] {app}\_internal,
+  firewall rule deduped, ArchitecturesAllowed=x64compatible, MinVersion=10.0.17763; main.py os._exit after app.exec;
+  self-test reports "version"; CI Windows upgrade test (install latest public release, keep it running,
+  install new build over it, self-test installed exe) -> passed.
+- CI test step now tools/run_tests.py (result-based exit code + faulthandler + teardown report, hard exit):
+  release run 47520638074 had 309 OK but python exit code 1 at Windows interpreter shutdown.
+- MAX 120 FPS (user): screenshot NDI 1280x720 "212 fps". Root cause: cyndilib frame_sync.capture_video()
+  always returns the latest frame -> loop spun at ~3000 copies/s. Fix: NDISource.read drops frames whose
+  get_timestamp_posix() did not change + uses stream frame rate; CaptureThread RateCap token bucket (120 fps,
+  burst 3) for non-device sources; FRAME_RATES max 120 (240 removed, saved 240 clamped). Real NDI measured:
+  50 fps source -> 51/s, 120 fps -> 121/s. tests/test_v14.py.
+- 2026-12-05 13:37: v0.3.6 PUBLISHED (release run 47524772898, release-0.3.6 @ 2f20431, validation 47523530585 green).
