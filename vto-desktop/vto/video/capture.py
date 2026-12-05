@@ -9,6 +9,8 @@ All timing uses one monotonic integer-nanosecond clock (injectable for tests).
 """
 from __future__ import annotations
 
+import os
+
 import threading
 import time
 from collections import deque
@@ -293,7 +295,7 @@ class CaptureThread(QThread):
                 # (Origineel/) is what VTO reviews and measures: burned lines would hide the
                 # shoe exactly at the null line.
                 saved = write_clip_pair(frames, path, fps, burn)
-                if roi:
+                if roi and saved and os.path.isfile(saved):
                     size = (frames[0].shape[1], frames[0].shape[0]) if frames else None
                     write_meta(saved, (src_w, src_h), roi, rotation, fps, size)
                 self.recording_saved.emit(saved)
