@@ -35,7 +35,8 @@ class VideoSource:
 
 
 RESOLUTIONS = [(3840, 2160), (1920, 1080), (1280, 720), (640, 480)]
-FRAME_RATES = [30, 50, 60, 100, 120, 240]
+MAX_FPS = 120          # higher rates overload the computer (user requirement)
+FRAME_RATES = [30, 50, 60, 100, 120]
 FORMATS = [("MJPG", "MJPG (aanbevolen voor hoge fps)"), ("YUY2", "YUY2 (ongecomprimeerd)"), ("", "Automatisch")]
 DEFAULT_MODE = {"width": 1920, "height": 1080, "fps": 120, "fourcc": "MJPG"}
 
@@ -250,6 +251,7 @@ class NDISource(VideoSource):
         self._receiver = None
         self._video_frame = None
         self._finder = None
+        self._last_ts = None
 
     def open(self) -> None:
         # Imports kept local so a missing NDI runtime doesn't break app start-up.
@@ -276,17 +278,26 @@ class NDISource(VideoSource):
         self._video_frame = VideoFrameSync()
         self._receiver.frame_sync.set_video_frame(self._video_frame)
         self._receiver.set_source(source)
-        self.fps = 50.0  # NDI HX is commonly 50/60; refined per frame if exposed.
+        self.fps = 50.0  # refined from the stream in read()
 
     def read(self):
         if self._receiver is None or self._video_frame is None:
             return False, None
         try:
+            # Frame sync always hands out the LATEST frame, also when nothing new arrived: only a
+            # new NDI timestamp is a new camera frame (else VTO spins at 1000s of copies/s).
             self._receiver.frame_sync.capture_video()
             w = self._video_frame.xres
             h = self._video_frame.yres
             if not w or not h:
                 return False, None
+            ts = self._video_frame.get_timestamp_posix()
+            if ts and ts == self._last_ts:
+                return False, None
+            self._last_ts = ts
+            rate = float(self._video_frame.get_frame_rate() or 0)
+            if 1 < rate <= 1000:
+                self.fps = rate
             arr = np.array(self._video_frame, copy=True)
             arr = arr.reshape((h, w, 4))  # BGRX
             return True, np.ascontiguousarray(arr[:, :, :3])
@@ -314,6 +325,7 @@ def create_source(spec: dict) -> VideoSource:
     stype = spec.get("type", "device")
     if stype == "device":
         mode = {**DEFAULT_MODE, **{k: spec[k] for k in DEFAULT_MODE if spec.get(k) not in (None, "")}}
+        mode["fps"] = min(int(mode["fps"]), MAX_FPS)        # old settings may still say 240
         if spec.get("fourcc") == "":
             mode["fourcc"] = ""
         return CaptureDeviceSource(int(spec.get("index", 0)), mode["width"], mode["height"], mode["fps"],

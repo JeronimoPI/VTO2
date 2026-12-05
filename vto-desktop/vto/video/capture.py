@@ -17,7 +17,7 @@ from typing import Callable, Optional
 from PySide6.QtCore import QThread, Qt, Signal
 
 from .recorder import measured_fps, sane_fps, write_clip_pair
-from .sources import create_source
+from .sources import MAX_FPS, create_source
 
 DISPLAY_FPS = 60.0
 NS = 1_000_000_000
@@ -43,6 +43,26 @@ class DisplayThrottle:
         grid = now_ns + self.interval if self._next is None else self._next + self.interval
         self._next = max(grid, now_ns + self.interval // 2)
         return True
+
+
+class RateCap:
+    """Token bucket: long-run rate <= max_fps while network jitter (a few frames early or late)
+    passes unharmed, so a real 120 fps stream keeps every frame and 200+ fps is thinned out."""
+
+    def __init__(self, max_fps: float, burst: int = 3):
+        self.interval = NS / max_fps
+        self.burst = burst
+        self._tokens = float(burst)
+        self._last: Optional[int] = None
+
+    def allow(self, now_ns: int) -> bool:
+        if self._last is not None:
+            self._tokens = min(self.burst, self._tokens + (now_ns - self._last) / self.interval)
+        self._last = now_ns
+        if self._tokens >= 1.0:
+            self._tokens -= 1.0
+            return True
+        return False
 
 
 class LatestFrame:
@@ -106,6 +126,7 @@ class CaptureThread(QThread):
         self._rate_cap: Optional[float] = None
         self.last_clip: dict = {}
         self._throttle = DisplayThrottle()
+        self._capture_cap = RateCap(MAX_FPS)           # network sources: never more than 120 fps
         self._latest = LatestFrame()
         self._stats_start: Optional[int] = None
         self._stats_n = 0
@@ -124,7 +145,7 @@ class CaptureThread(QThread):
             self.error.emit(str(exc))
             return
 
-        self.fps = sane_fps(source.fps)
+        self.fps = min(sane_fps(source.fps), float(MAX_FPS))
         # A capture device cannot deliver more than its negotiated rate: a higher measured rate
         # only means frames were picked up in a burst after a stall (busy computer). Network
         # sources often report nonsense rates, so they keep the measured value.
@@ -135,12 +156,15 @@ class CaptureThread(QThread):
         import cv2
 
         self._running = True
+        capped = self.source_spec.get("type") != "device"    # devices are negotiated at <= 120 fps
         try:
             while self._running:
                 ok, frame = source.read()
                 if not ok or frame is None:
-                    time.sleep(0.005)
+                    time.sleep(0.002)       # NDI: no new frame yet
                     continue
+                if capped and not self._capture_cap.allow(self._clock()):
+                    continue                # above 120 fps: dropped before any processing
                 if self.mirror:     # before everything: live, recording and measuring agree
                     frame = cv2.flip(frame, 1)
                 self._on_frame(frame, self._clock())
