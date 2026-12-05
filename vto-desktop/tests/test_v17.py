@@ -212,6 +212,31 @@ class TestWindow(unittest.TestCase):
         self.assertNotEqual(w.rot_spin.value(), 0.0)
         self.assertEqual(self.cfg.get("roi_by_source")[w._roi_key()]["rotation"], w.rot_spin.value())
 
+    def test_rotation_suggestion_after_points_1_and_2(self):
+        w = self.win
+        self.live()
+        ref = w.video.reference()
+        ref.set_point(1, (600, 100))
+        w.video.reference_point_added.emit(1)
+        self.assertTrue(w.rot_hint.isHidden())                               # only one point: no suggestion
+        ref.set_point(2, (700, 600))
+        w.video.reference_point_added.emit(2)
+        self.assertFalse(w.rot_hint.isHidden())
+        self.assertIn("11.3\u00b0 scheef", w.rot_hint.text())
+        self.assertIn("-11.3\u00b0 (rechtsom)", w.rot_hint.text())
+        self.assertTrue(w.rot_hint.property("warn"))
+        self.assertIn("-11.3", w.rot_auto_btn.text())
+        self.assertIn("voorstel: draai -11.3", w.status_label.text())
+        w._rotate_null_vertical()                                            # apply the suggestion
+        self.assertEqual(w.rot_hint.text(), "Nullijn staat verticaal")
+        self.assertFalse(w.rot_hint.property("warn"))
+        self.assertEqual(w.rot_auto_btn.text(), "Nullijn verticaal")
+        w.mode_btn.setChecked(True)                                          # review: rotation is set live
+        self.assertTrue(w.rot_hint.isHidden())
+        w.mode_btn.setChecked(False)
+        self.assertFalse(w.rot_hint.isHidden())
+
+
     def test_null_line_setting_saved(self):
         s = self.win.settings
         s.nl_opacity.setValue(40)

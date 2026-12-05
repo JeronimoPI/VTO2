@@ -247,7 +247,7 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         layout.addWidget(self.camera_bar)
 
         self.video = VideoView()
-        self.video.reference_point_added.connect(lambda i: self._persist_reference())
+        self.video.reference_point_added.connect(self._on_reference_point_added)
         self.video.reference_complete.connect(self._persist_reference)
         self.video.measured.connect(self._on_measured)
         self.video.status.connect(self._set_status)
@@ -312,6 +312,8 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         self.settings.max_fps_changed.connect(self._on_max_fps_changed)
         self.settings.theme_changed.connect(self._on_theme_changed)
         self.settings.null_line_changed.connect(self._on_null_line_changed)
+        self.settings.measure_line_changed.connect(self._on_measure_line_changed)
+        self.settings.shortcuts_changed.connect(self._on_shortcuts_changed)
         self.settings.interp_changed.connect(self._on_interp_settings)
         self.settings.fi_clear.clicked.connect(self._clear_interp_cache)
         self._interp_ready.connect(self._on_interp_ready)
@@ -577,6 +579,9 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         self.settings.set_theme(self.config.get("theme", style.DEFAULT_THEME))
         self.settings.set_null_line(self.config.get("null_line") or {})
         self.video.set_null_line_style(self.settings.null_line())
+        self.settings.set_measure_line(self.config.get("measure_line") or {})
+        self.video.set_measure_line_style(self.settings.measure_line())
+        self.settings.set_shortcuts(self.config.get("shortcuts") or {})
         self.settings.set_clip_durations(float(self.config.get("pre_seconds", 3.0)),
                                          float(self.config.get("post_seconds", 5.0)))
         self._update_record_label()
@@ -597,6 +602,7 @@ class MainWindow(QMainWindow, RoiWindowMixin):
 
         ref = Reference.from_dict(self.config.get("reference"))
         self.video.set_reference(ref)
+        self._update_rotation_hint()
 
         cam = self.config.get("camera", {})
         self.camera_bar.set_host(cam.get("host", ""), cam.get("protocol", "visca-udp"))
@@ -632,6 +638,7 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         self.config.save()
         self._update_record_enabled()
         self._update_roi_label()
+        self._update_rotation_hint()
 
     def _persist_save_settings(self) -> None:
         self.config.set("name_prefix", self.prefix_edit.text().strip() or "VTO_sprong")
@@ -683,6 +690,8 @@ class MainWindow(QMainWindow, RoiWindowMixin):
     def _start_ndi_scan(self) -> None:
         """Kick off a background NDI discovery. On first launch this scan is what
         makes macOS show the 'Local Network' permission prompt."""
+        if getattr(self, "_closing", False):     # timer fired after close: no thread on a closed window
+            return
         if self._ndi_scan is not None and self._ndi_scan.isRunning():
             return
         self._remembered_ndi = self.ndi_combo.currentText().strip()
@@ -895,6 +904,16 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         self._refresh_live()                    # foul rows use the theme colour
         self._set_status("Uitstraling: " + {"dark": "donker", "light": "licht"}[style.current()])
 
+    def _on_measure_line_changed(self, st: dict) -> None:
+        self.config.set("measure_line", st)
+        self.config.save()
+        self.video.set_measure_line_style(st)
+
+    def _on_shortcuts_changed(self, custom: dict) -> None:
+        self.config.set("shortcuts", custom)
+        self.config.save()
+        self._install_shortcuts()
+
     def _on_null_line_changed(self, st: dict) -> None:
         self.config.set("null_line", st)
         self.config.save()
@@ -1001,9 +1020,11 @@ class MainWindow(QMainWindow, RoiWindowMixin):
             self._stop_playback()
             self.video.set_compare(None)
             self._back_to_live_reference()
+            self.video.reset_view()                      # live always starts on the full picture
         if review_on:
             self.roi_edit_btn.setChecked(False)
             self.video.set_roi(None)
+            self._update_rotation_hint()
 
     # ---- frame interpolation (virtual timeline; originals unchanged) ------------
     def _setup_interp(self) -> None:
@@ -1349,13 +1370,28 @@ class MainWindow(QMainWindow, RoiWindowMixin):
             "photo_full": self.photo_full_btn.click,
             "reset_zoom": self.video.reset_view,
             "overlay": self._on_overlay_key,
+            "nudge_left": lambda: self._nudge_measure(-1, 0),
+            "nudge_right": lambda: self._nudge_measure(1, 0),
+            "nudge_up": lambda: self._nudge_measure(0, -1),
+            "nudge_down": lambda: self._nudge_measure(0, 1),
+            "roi_up10": lambda: self.video.nudge_roi(False, -10),
+            "roi_down10": lambda: self.video.nudge_roi(False, 10),
         }
+        for sc in getattr(self, "_shortcuts", {}).values():     # operator changed a key: rebuild
+            sc.setEnabled(False)
+            sc.deleteLater()
         self._shortcuts = {}
-        for key, action, _desc, _where in shortcuts.KEYS:
-            if action:
+        for action, key in shortcuts.effective(self.config.get("shortcuts")).items():
+            if key:
                 sc = QShortcut(QKeySequence(key), self)
                 sc.activated.connect(actions[action])
                 self._shortcuts[key] = sc
+
+    def _nudge_measure(self, dx: int, dy: int) -> None:
+        """Move the measuring point one source pixel (not while typing in a text field)."""
+        if isinstance(QApplication.focusWidget(), QLineEdit):
+            return
+        self.video.nudge_measure(dx, dy)
 
     @staticmethod
     def _in_combo() -> bool:
@@ -1595,7 +1631,9 @@ class MainWindow(QMainWindow, RoiWindowMixin):
             self._refresh_live()
 
     def _next_athlete(self) -> None:
-        """Manual 'Volgende atleet': always one step on the start list."""
+        """Manual 'Volgende atleet': always one step on the start list, back to the live image."""
+        if self._review_mode:
+            self.mode_btn.setChecked(False)
         athletes = self._start_list()
         if not athletes:
             self._set_status("Geen startlijst geladen (Wedstrijd \u2192 Atletiek.nu).")
@@ -1977,9 +2015,10 @@ class MainWindow(QMainWindow, RoiWindowMixin):
             self._ndi_started = True
             QTimer.singleShot(300, self._start_ndi_scan)
             if (self.config.get("updates", {}) or {}).get("check_on_start", True):
-                QTimer.singleShot(2500, self._check_updates)
+                QTimer.singleShot(2500, lambda: getattr(self, "_closing", False) or self._check_updates())
 
     def closeEvent(self, event) -> None:
+        self._closing = True
         self._stop_playback()
         if self._interp is not None:            # stop computing in-between frames
             self._interp.close()

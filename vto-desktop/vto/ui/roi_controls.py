@@ -9,7 +9,6 @@ from __future__ import annotations
 from typing import Optional
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QDoubleSpinBox, QHBoxLayout, QLabel, QPushButton, QWidget
 
 from ..core import roi as roi_core
@@ -45,14 +44,16 @@ class RoiWindowMixin:
         self.rot_auto_btn = QPushButton("Nullijn verticaal")
         self.rot_auto_btn.setToolTip("Draait het beeld zo dat de nullijn (punt 1-2) precies verticaal (90\u00b0) staat.")
         self.rot_auto_btn.clicked.connect(self._rotate_null_vertical)
+        self.rot_hint = QLabel("")
+        self.rot_hint.setObjectName("Hint")
+        self.rot_hint.setAccessibleName("rotation-suggestion")
+        self.rot_hint.setVisible(False)
         for w in (title, self.roi_edit_btn, self.roi_full_btn, self.roi_label):
             lay.addWidget(w)
         lay.addStretch(1)
-        for w in (rot_title, self.rot_spin, self.rot_auto_btn):
+        for w in (self.rot_hint, rot_title, self.rot_spin, self.rot_auto_btn):
             lay.addWidget(w)
         self.video.roi_changed.connect(self._on_roi_changed)
-        for key, horiz, step in (("Shift+Up", False, -10), ("Shift+Down", False, 10)):
-            QShortcut(QKeySequence(key), self, activated=lambda h=horiz, s=step: self.video.nudge_roi(h, s))
         self._roi_size = None          # (w, h) of the live frame the ROI belongs to
         self._clip_roi = None          # ROI of the clip under review (None = full frame)
         return bar
@@ -171,6 +172,37 @@ class RoiWindowMixin:
             self.rot_spin.setValue(deg)
             self.rot_spin.blockSignals(False)
         self._update_roi_label()
+        self._update_rotation_hint()
+
+    def _null_tilt(self) -> Optional[float]:
+        """Extra rotation that makes the live null line (points 1-2) vertical; None without both points."""
+        pts = self.video.reference().points
+        if self._review_mode or 1 not in pts or 2 not in pts:
+            return None
+        return roi_core.angle_for_vertical(pts[1], pts[2])
+
+    @staticmethod
+    def _tilt_text(a: float) -> str:
+        turn = "linksom" if a > 0 else "rechtsom"
+        return f"Nullijn {abs(a):.1f}\u00b0 scheef \u2014 voorstel: draai {a:+.1f}\u00b0 ({turn})"
+
+    def _update_rotation_hint(self) -> None:
+        a = self._null_tilt()
+        self.rot_hint.setVisible(a is not None)
+        self.rot_auto_btn.setText("Nullijn verticaal" if a is None or abs(a) < 0.05 else f"Nullijn verticaal ({a:+.1f}\u00b0)")
+        if a is None:
+            return
+        vertical = abs(a) < 0.05
+        self.rot_hint.setText("Nullijn staat verticaal" if vertical else self._tilt_text(a))
+        self.rot_hint.setProperty("warn", not vertical)
+        self.rot_hint.style().unpolish(self.rot_hint)
+        self.rot_hint.style().polish(self.rot_hint)
+
+    def _on_reference_point_added(self, i: int) -> None:
+        self._persist_reference()
+        a = self._null_tilt()
+        if i in (1, 2) and a is not None and abs(a) >= 0.05:
+            self._set_status(self._tilt_text(a) + ". Klik 'Nullijn verticaal' om het beeld te draaien.")
 
     def _rotate_null_vertical(self) -> None:
         pts = self.video.reference().points
@@ -199,6 +231,7 @@ class RoiWindowMixin:
         return ref.to_dict()
 
     def _back_to_live_reference(self) -> None:
+        self._update_rotation_hint()
         if self._clip_roi is not None:
             self.video.set_reference(Reference.from_dict(self.config.get("reference")))
             self._clip_roi = None

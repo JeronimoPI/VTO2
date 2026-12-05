@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QGroupBox,
     QHBoxLayout,
     QHeaderView,
+    QKeySequenceEdit,
     QLabel,
     QLineEdit,
     QPushButton,
@@ -37,6 +38,24 @@ from PySide6.QtWidgets import (
 from ..system.network import list_network_adapters
 from ..video.sources import DEFAULT_MODE, FORMATS, FRAME_RATES, MAX_FPS_CHOICES, RESOLUTIONS, clip_memory_gb
 from . import shortcuts
+
+MEASURE_LINE = {"color": "#00e0a4", "opacity": 1.0}
+
+
+def measure_style(style) -> dict:
+    s = {**MEASURE_LINE, **(style or {})}
+    s["opacity"] = min(1.0, max(0.0, float(s["opacity"])))
+    return s
+
+
+def _paint_color_btn(btn, color: str) -> None:
+    from PySide6.QtGui import QColor
+
+    c = QColor(color)
+    text = "#000000" if 0.299 * c.red() + 0.587 * c.green() + 0.114 * c.blue() > 150 else "#ffffff"
+    btn.setText(color.upper())
+    btn.setStyleSheet(f"background:{color}; color:{text}; font-weight:700;")
+
 
 INTERP_DEFAULTS = {"enabled": False, "factor": 2, "method": "flow", "accel": "auto", "cache_mb": 1024,
                    "radius": 8, "fragment_s": 0.5, "show_info": True}
@@ -64,25 +83,6 @@ def _shortcut_table(rows) -> QTableWidget:
     return table
 
 
-def _shortcuts_page() -> QWidget:
-    page = QWidget()
-    lay = QVBoxLayout(page)
-    lay.setContentsMargins(12, 12, 12, 12)
-    for title, rows in (("TOETSENBORD", [(QKeySequence(k).toString(QKeySequence.NativeText) or k, d, w)
-                                         for k, _a, d, w in shortcuts.KEYS]),
-                        ("MUIS", shortcuts.MOUSE)):
-        lab = QLabel(title)
-        lab.setObjectName("SectionTitle")
-        lay.addWidget(lab)
-        table = _shortcut_table(rows)
-        table.setObjectName("shortcuts-" + ("keys" if title.startswith("T") else "mouse"))
-        lay.addWidget(table, len(rows))
-    note = QLabel("Toetsen werken niet terwijl je in een tekstveld typt (bv. de atleetnaam).")
-    note.setObjectName("Hint")
-    lay.addWidget(note)
-    return page
-
-
 class SettingsDialog(QDialog):
     refresh_ndi = Signal()
     source_changed = Signal()
@@ -90,6 +90,8 @@ class SettingsDialog(QDialog):
     max_fps_changed = Signal(int)
     theme_changed = Signal(str)
     null_line_changed = Signal(dict)
+    measure_line_changed = Signal(dict)
+    shortcuts_changed = Signal(dict)       # {action: key} that differ from the defaults
     interp_changed = Signal()
     _bench_done = Signal(dict)
 
@@ -111,7 +113,7 @@ class SettingsDialog(QDialog):
         self.tabs.addTab(self._recording_page(), "Opname")
         self.tabs.addTab(self._interp_page(), "Frame Interpolation")
         self.tabs.addTab(self._look_page(), "Weergave")
-        self.tabs.addTab(_shortcuts_page(), "Shortcuts")
+        self.tabs.addTab(self._shortcuts_page(), "Shortcuts")
 
         # ---- Network ---------------------------------------------------------
         net_box = QGroupBox("Netwerk")
@@ -299,11 +301,153 @@ class SettingsDialog(QDialog):
         nl_hint.setWordWrap(True)
         nl_hint.setObjectName("Hint")
         form.addRow("", nl_hint)
+        title = QLabel("MEETLIJN")
+        title.setObjectName("SectionTitle")
+        form.addRow(title)
+        self.ml_color_btn = QPushButton()
+        self.ml_color_btn.setToolTip("Kleur van de meetlijn (een overtreding blijft rood)")
+        self.ml_color_btn.clicked.connect(self._pick_measure_color)
+        self.ml_opacity = QSlider(Qt.Horizontal)
+        self.ml_opacity.setRange(0, 100)
+        self.ml_opacity.setValue(100)
+        self.ml_opacity_label = QLabel("100 %")
+        ml_row = QHBoxLayout()
+        ml_row.addWidget(self.ml_opacity, 1)
+        ml_row.addWidget(self.ml_opacity_label)
+        self._ml_color = MEASURE_LINE["color"]
+        _paint_color_btn(self.ml_color_btn, self._ml_color)
+        self.ml_opacity.valueChanged.connect(
+            lambda v: (self.ml_opacity_label.setText(f"{v} %"), self.measure_line_changed.emit(self.measure_line())))
+        form.addRow("Kleur", self.ml_color_btn)
+        form.addRow("Zichtbaarheid", ml_row)
+        ml_hint = QLabel("De meetlijn loopt door het meetpunt, evenwijdig aan de nullijn, en is altijd 1 pixel dik. "
+                         "Bij een overtreding is de lijn rood.")
+        ml_hint.setWordWrap(True)
+        ml_hint.setObjectName("Hint")
+        form.addRow("", ml_hint)
         return page
 
+    def _pick_measure_color(self) -> None:
+        from PySide6.QtGui import QColor
+        from PySide6.QtWidgets import QColorDialog
+
+        c = QColorDialog.getColor(QColor(self._ml_color), self, "Kleur meetlijn")
+        if c.isValid():
+            self.set_measure_line({**self.measure_line(), "color": c.name()})
+            self.measure_line_changed.emit(self.measure_line())
+
+    def measure_line(self) -> dict:
+        return {"color": self._ml_color, "opacity": self.ml_opacity.value() / 100.0}
+
+    def set_measure_line(self, style: dict) -> None:
+        st = measure_style(style)
+        self.ml_opacity.blockSignals(True)
+        self.ml_opacity.setValue(int(round(st["opacity"] * 100)))
+        self.ml_opacity.blockSignals(False)
+        self.ml_opacity_label.setText(f"{self.ml_opacity.value()} %")
+        self._ml_color = st["color"]
+        _paint_color_btn(self.ml_color_btn, self._ml_color)
+
+    # ---- Shortcuts (every key can be changed by the operator) -------------------------
+    def _shortcuts_page(self) -> QWidget:
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(12, 12, 12, 12)
+        lab = QLabel("TOETSENBORD  \u00b7  klik op een toets en druk de nieuwe toets(combinatie)")
+        lab.setObjectName("SectionTitle")
+        lay.addWidget(lab)
+        self.keys_table = _shortcut_table([(QKeySequence(k).toString(QKeySequence.NativeText) or k, d, w)
+                                           for k, _a, d, w in shortcuts.KEYS])
+        self.keys_table.setObjectName("shortcuts-keys")
+        self.keys_table.verticalHeader().setDefaultSectionSize(34)
+        self.keys_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Fixed)
+        self.keys_table.setColumnWidth(0, 190)
+        self._key_edits = {}
+        for r, (_k, action, _d, _w) in enumerate(shortcuts.KEYS):
+            if not action:
+                continue
+            ed = QKeySequenceEdit()
+            ed.setMaximumSequenceLength(1)
+            ed.setClearButtonEnabled(True)
+            ed.setObjectName(f"shortcut-{action}")
+            ed.keySequenceChanged.connect(lambda _seq, a=action: self._on_key_edited(a))
+            self.keys_table.setCellWidget(r, 0, ed)
+            self._key_edits[action] = ed
+        lay.addWidget(self.keys_table, len(shortcuts.KEYS))
+        row = QHBoxLayout()
+        self.keys_hint = QLabel("")
+        self.keys_hint.setObjectName("Hint")
+        self.keys_hint.setWordWrap(True)
+        self.keys_reset_btn = QPushButton("Standaard herstellen")
+        self.keys_reset_btn.setObjectName("shortcuts-reset")
+        self.keys_reset_btn.clicked.connect(self._reset_keys)
+        row.addWidget(self.keys_hint, 1)
+        row.addWidget(self.keys_reset_btn)
+        lay.addLayout(row)
+        lab = QLabel("MUIS")
+        lab.setObjectName("SectionTitle")
+        lay.addWidget(lab)
+        mouse = _shortcut_table(shortcuts.MOUSE)
+        mouse.setObjectName("shortcuts-mouse")
+        lay.addWidget(mouse, len(shortcuts.MOUSE))
+        note = QLabel("Toetsen werken niet terwijl je in een tekstveld typt (bv. de atleetnaam). "
+                      "Wis een toets met \u2715 om de functie zonder toets te laten.")
+        note.setObjectName("Hint")
+        note.setWordWrap(True)
+        lay.addWidget(note)
+        self._keys = dict(shortcuts.DEFAULTS)
+        self.set_shortcuts({})
+        return page
+
+    def _show_key(self, action: str) -> None:
+        key = self._keys.get(action, "")
+        ed = self._key_edits[action]
+        ed.blockSignals(True)
+        ed.setKeySequence(QKeySequence(key))
+        ed.blockSignals(False)
+        r = [a for _k, a, _d, _w in shortcuts.KEYS].index(action)
+        self.keys_table.item(r, 0).setText(QKeySequence(key).toString(QKeySequence.NativeText) if key else "\u2014")
+
+    def set_shortcuts(self, custom: dict) -> None:
+        self._keys = shortcuts.effective(custom)
+        for action in self._key_edits:
+            self._show_key(action)
+        self._key_hint("")
+
+    def shortcut_keys(self) -> dict:
+        return dict(self._keys)
+
+    def custom_shortcuts(self) -> dict:
+        return {a: k for a, k in self._keys.items() if shortcuts.normal(k) != shortcuts.normal(shortcuts.DEFAULTS[a])}
+
+    def _key_hint(self, text: str, warn: bool = False) -> None:
+        self.keys_hint.setText(text)
+        self.keys_hint.setProperty("warn", warn)
+        self.keys_hint.style().unpolish(self.keys_hint)
+        self.keys_hint.style().polish(self.keys_hint)
+
+    def _on_key_edited(self, action: str) -> None:
+        new = shortcuts.normal(self._key_edits[action].keySequence().toString())
+        desc = {a: d for _k, a, d, _w in shortcuts.KEYS}
+        taken = [a for a, k in self._keys.items() if a != action and k and shortcuts.normal(k) == new]
+        if new and taken:
+            self._show_key(action)                       # keep the old key
+            native = QKeySequence(new).toString(QKeySequence.NativeText)
+            self._key_hint(f"{native} wordt al gebruikt voor \u2018{desc[taken[0]]}\u2019. Kies een andere toets.", True)
+            return
+        self._keys[action] = new
+        self._show_key(action)
+        self._key_hint(f"\u2018{desc[action]}\u2019: " + (QKeySequence(new).toString(QKeySequence.NativeText)
+                                                       if new else "geen toets") + " (opgeslagen)")
+        self.shortcuts_changed.emit(self.custom_shortcuts())
+
+    def _reset_keys(self) -> None:
+        self.set_shortcuts({})
+        self._key_hint("Alle toetsen terug naar de standaard.")
+        self.shortcuts_changed.emit({})
+
     def _paint_null_color(self) -> None:
-        self.nl_color_btn.setText(self._nl_color.upper())
-        self.nl_color_btn.setStyleSheet(f"background:{self._nl_color}; color:#ffffff; font-weight:700;")
+        _paint_color_btn(self.nl_color_btn, self._nl_color)
 
     def _pick_null_color(self) -> None:
         from PySide6.QtGui import QColor

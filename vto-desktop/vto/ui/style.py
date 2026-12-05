@@ -265,7 +265,8 @@ def apply_theme(name: Optional[str]) -> str:
 
     _current = resolve(name)
     app = QApplication.instance()
-    if app is not None:
+    if app is not None and app.property("vto_theme") != _current:   # same theme: nothing to re-polish
+        app.setProperty("vto_theme", _current)
         app.setStyle("Fusion")             # same look on macOS and Windows; follows the palette
         app.setPalette(_palette(THEMES[_current]))
         app.setStyleSheet(build_qss(_current))
