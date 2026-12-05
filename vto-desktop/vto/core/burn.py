@@ -34,7 +34,39 @@ def _dashed(img, p1, p2, color, thick, dash):
         cv2.line(img, q1, q2, color, thick, cv2.LINE_AA)
 
 
-def burn_reference(frame: np.ndarray, points: Dict[int, Point]) -> np.ndarray:
+NULL_STYLE = {"visible": True, "color": "#ff2d2d", "opacity": 1.0}   # Instellingen > Weergave > Nullijn
+
+
+def null_style(style: Optional[dict]) -> dict:
+    s = {**NULL_STYLE, **(style or {})}
+    s["opacity"] = min(1.0, max(0.0, float(s["opacity"])))
+    return s
+
+
+def _hex_bgr(c: str) -> tuple:
+    c = c.lstrip("#")
+    return (int(c[4:6], 16), int(c[2:4], 16), int(c[0:2], 16))
+
+
+def draw_null_line(img: np.ndarray, p1: Point, p2: Point, style: Optional[dict] = None) -> None:
+    """Exactly 1 pixel wide, own colour and transparency (in place)."""
+    import cv2
+
+    s = null_style(style)
+    if not s["visible"] or s["opacity"] <= 0:
+        return
+    h, w = img.shape[:2]
+    seg = geometry.clip_segment_to_rect(geometry.line_through(p1, p2), w, h)
+    if not seg:
+        return
+    mask = np.zeros((h, w), np.uint8)
+    cv2.line(mask, tuple(int(round(v)) for v in seg[0]), tuple(int(round(v)) for v in seg[1]), 255, 1, cv2.LINE_8)
+    sel = mask > 0
+    a = s["opacity"]
+    img[sel] = (img[sel] * (1 - a) + np.array(_hex_bgr(s["color"]), np.float32) * a).astype(np.uint8)
+
+
+def burn_reference(frame: np.ndarray, points: Dict[int, Point], style: Optional[dict] = None) -> np.ndarray:
     """Copy of `frame` with the reference drawn in (frame itself is not changed)."""
     import cv2  # lazy
 
@@ -43,10 +75,8 @@ def burn_reference(frame: np.ndarray, points: Dict[int, Point]) -> np.ndarray:
     img = np.ascontiguousarray(frame[:, :, :3]).copy() if frame.ndim == 3 else cv2.cvtColor(frame, cv2.COLOR_GRAY2BGR)
     h, w = img.shape[:2]
     k = max(1.0, h / 540.0)
-    if 1 in points and 2 in points:
-        seg = geometry.clip_segment_to_rect(geometry.line_through(points[1], points[2]), w, h)
-        if seg:
-            cv2.line(img, tuple(int(v) for v in seg[0]), tuple(int(v) for v in seg[1]), RED, int(3 * k), cv2.LINE_AA)
+    if 1 in points and 2 in points and points[1] != points[2]:
+        draw_null_line(img, points[1], points[2], style)
     if 3 in points and 4 in points:
         _dashed(img, points[3], points[4], ORANGE, max(1, int(2 * k)), int(8 * k))
     r = int(6 * k)
@@ -61,6 +91,7 @@ def burn_reference(frame: np.ndarray, points: Dict[int, Point]) -> np.ndarray:
     return img
 
 
-def make_burner(points: Dict[int, Point]) -> Optional[Callable[[np.ndarray], np.ndarray]]:
+def make_burner(points: Dict[int, Point], style: Optional[dict] = None) -> Optional[Callable[[np.ndarray], np.ndarray]]:
     pts = {int(i): (float(p[0]), float(p[1])) for i, p in (points or {}).items()}
-    return (lambda f: burn_reference(f, pts)) if pts else None
+    st = null_style(style)
+    return (lambda f: burn_reference(f, pts, st)) if pts else None

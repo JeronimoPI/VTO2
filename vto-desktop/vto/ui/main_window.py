@@ -47,6 +47,7 @@ from ..version import get_version, window_title
 from .analysis_dialog import AnalysisDialog
 from .competition_dialog import CompetitionDialog
 from .live_panel import LivePanel
+from .roi_controls import RoiWindowMixin
 from .up_next_window import UpNextWindow
 from . import shortcuts
 from ..core.burn import make_burner
@@ -161,7 +162,7 @@ class _UpdateCheckThread(QThread):
             self.done.emit(None, f"Updatecontrole mislukt: {exc}")
 
 
-class MainWindow(QMainWindow):
+class MainWindow(QMainWindow, RoiWindowMixin):
     _interp_ready = Signal(int)     # worker thread -> GUI: virtual frame computed
     _interp_notice = Signal(str)
     def __init__(self, config: Optional[Config] = None, ndi_ip: str = ""):
@@ -310,6 +311,7 @@ class MainWindow(QMainWindow):
         self.settings.clip_changed.connect(self._on_clip_changed)
         self.settings.max_fps_changed.connect(self._on_max_fps_changed)
         self.settings.theme_changed.connect(self._on_theme_changed)
+        self.settings.null_line_changed.connect(self._on_null_line_changed)
         self.settings.interp_changed.connect(self._on_interp_settings)
         self.settings.fi_clear.clicked.connect(self._clear_interp_cache)
         self._interp_ready.connect(self._on_interp_ready)
@@ -469,6 +471,7 @@ class MainWindow(QMainWindow):
         self.mode_btn.toggled.connect(self._on_mode_toggle)
         row_a.addWidget(self.mode_btn)
         outer.addLayout(row_a)
+        outer.addWidget(self._build_roi_bar())
 
         # ---- row B: overlay + save -----------------------------------------
         row_b = QHBoxLayout()
@@ -572,6 +575,8 @@ class MainWindow(QMainWindow):
         self.settings.set_capture_mode(src)
         self.settings.set_max_fps(self._max_fps())
         self.settings.set_theme(self.config.get("theme", style.DEFAULT_THEME))
+        self.settings.set_null_line(self.config.get("null_line") or {})
+        self.video.set_null_line_style(self.settings.null_line())
         self.settings.set_clip_durations(float(self.config.get("pre_seconds", 3.0)),
                                          float(self.config.get("post_seconds", 5.0)))
         self._update_record_label()
@@ -623,9 +628,10 @@ class MainWindow(QMainWindow):
         self.settings.net_combo.activated.connect(self._on_adapter_chosen)
 
     def _persist_reference(self) -> None:
-        self.config.set("reference", self.video.reference().to_dict())
+        self.config.set("reference", self._reference_for_config())
         self.config.save()
         self._update_record_enabled()
+        self._update_roi_label()
 
     def _persist_save_settings(self) -> None:
         self.config.set("name_prefix", self.prefix_edit.text().strip() or "VTO_sprong")
@@ -781,6 +787,7 @@ class MainWindow(QMainWindow):
             max_fps=self._max_fps(),
         )
         self.capture.frame_ready.connect(self._on_live_frame)
+        self._apply_source_geometry()
         self.capture.error.connect(self._on_capture_error)
         self.capture.info.connect(self._set_status)
         self.capture.stats.connect(self._on_capture_stats)
@@ -817,6 +824,7 @@ class MainWindow(QMainWindow):
         self._stop_capture()
 
     def _on_live_frame(self, frame: np.ndarray) -> None:
+        self._check_roi_for_frame(frame.shape[1], frame.shape[0])
         if not self._review_mode:
             self.video.set_frame(frame)
 
@@ -836,7 +844,9 @@ class MainWindow(QMainWindow):
         path = clip_path(folder, prefix, seq)
         self._pending_athlete = (self._current_athlete(), self._competition_context())
         # Null line, 20 cm line and points 1-4 are burned into every saved clip.
-        self.capture.start_recording(path, burn=make_burner(self.video.reference().points))
+        # ROI: the clip is cropped, so the burned lines use clip coordinates.
+        self._warn_reference_outside()
+        self.capture.start_recording(path, burn=make_burner(self._recording_burner_points(), self.settings.null_line()))
 
     def _on_recording_started(self) -> None:
         self._set_status(f"Opname… ({self.capture.pre_seconds:g} s voor + {self.capture.post_seconds:g} s na)")
@@ -885,6 +895,11 @@ class MainWindow(QMainWindow):
         self._refresh_live()                    # foul rows use the theme colour
         self._set_status("Uitstraling: " + {"dark": "donker", "light": "licht"}[style.current()])
 
+    def _on_null_line_changed(self, st: dict) -> None:
+        self.config.set("null_line", st)
+        self.config.save()
+        self.video.set_null_line_style(st)
+
     def _max_fps(self) -> int:
         try:
             v = int(self.config.get("max_fps", 120))
@@ -900,7 +915,9 @@ class MainWindow(QMainWindow):
         if self.capture is not None:
             self.capture.set_max_fps(fps)
             spec = self.capture.source_spec if isinstance(self.capture.source_spec, dict) else {}
-            asked = min(int(spec.get("fps") or 0), int(getattr(self.capture, "max_fps_at_open", 0) or 120))
+            at_open = getattr(self.capture, "max_fps_at_open", 0)
+            at_open = at_open if isinstance(at_open, (int, float)) and at_open else 120
+            asked = min(int(spec.get("fps") or 0), int(at_open))
             msg = f"Maximale beeldsnelheid: {fps} fps"
             if spec.get("type") == "device" and asked and fps > asked:
                 msg += " — druk Stop en Start om de camera op deze hogere snelheid te openen."
@@ -947,6 +964,10 @@ class MainWindow(QMainWindow):
             return
         self._clip_frames = frames
         self._clip_path = path
+        if not self._review_mode:
+            self.roi_edit_btn.setChecked(False)
+        self.video.set_roi(None)
+        self.video.set_reference(self._clip_reference(path))     # same physical points in the clip
         self._empty_frame = None  # default: first frame of this clip
         self._update_empty_btn()
         row = self.results.by_clip(path)
@@ -979,6 +1000,10 @@ class MainWindow(QMainWindow):
         elif not review_on:
             self._stop_playback()
             self.video.set_compare(None)
+            self._back_to_live_reference()
+        if review_on:
+            self.roi_edit_btn.setChecked(False)
+            self.video.set_roi(None)
 
     # ---- frame interpolation (virtual timeline; originals unchanged) ------------
     def _setup_interp(self) -> None:
@@ -1300,15 +1325,17 @@ class MainWindow(QMainWindow):
     def _install_shortcuts(self) -> None:
         actions = {
             "play_pause": lambda: self._review_mode and self.review.play_btn.toggle(),
-            "step_back": lambda: self._step_clip(-1),
-            "step_fwd": lambda: self._step_clip(1),
-            "step_back10": lambda: self._step_clip(-10),
-            "step_fwd10": lambda: self._step_clip(10),
+            "step_back": lambda: self._roi_arrow(True, -1) or self._step_clip(-1),
+            "step_fwd": lambda: self._roi_arrow(True, 1) or self._step_clip(1),
+            "step_back10": lambda: self._roi_arrow(True, -10) or self._step_clip(-10),
+            "step_fwd10": lambda: self._roi_arrow(True, 10) or self._step_clip(10),
             "first_frame": lambda: self._review_mode and self._seek_clip(0),
             "last_frame": lambda: self._review_mode and self._timeline and self._seek_clip(self._timeline.count - 1),
             "interp_toggle": self._toggle_interp,
-            "speed_up": lambda: self._review_mode and not self._in_combo() and self.review.nudge_speed(0.1),
-            "speed_down": lambda: self._review_mode and not self._in_combo() and self.review.nudge_speed(-0.1),
+            "speed_up": lambda: self._roi_arrow(False, -1) or (self._review_mode and not self._in_combo()
+                                                                  and self.review.nudge_speed(0.1)),
+            "speed_down": lambda: self._roi_arrow(False, 1) or (self._review_mode and not self._in_combo()
+                                                                 and self.review.nudge_speed(-0.1)),
             "record": lambda: not self._review_mode and self.record_btn.isEnabled() and self.record_btn.click(),
             "toggle_review": lambda: self.mode_btn.isEnabled() and self.mode_btn.toggle(),
             "measure": lambda: self.measure_btn.isEnabled() and self.measure_btn.toggle(),

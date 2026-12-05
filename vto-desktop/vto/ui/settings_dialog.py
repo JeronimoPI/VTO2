@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPushButton,
+    QSlider,
     QSpinBox,
     QTableWidget,
     QTableWidgetItem,
@@ -88,6 +89,7 @@ class SettingsDialog(QDialog):
     clip_changed = Signal(float, float)     # pre, post seconds
     max_fps_changed = Signal(int)
     theme_changed = Signal(str)
+    null_line_changed = Signal(dict)
     interp_changed = Signal()
     _bench_done = Signal(dict)
 
@@ -271,7 +273,67 @@ class SettingsDialog(QDialog):
         hint.setWordWrap(True)
         hint.setObjectName("Hint")
         form.addRow("", hint)
+        title = QLabel("NULLIJN")
+        title.setObjectName("SectionTitle")
+        form.addRow(title)
+        self.nl_visible = QCheckBox("Nullijn tonen (beeld en opgeslagen clip)")
+        self.nl_visible.setChecked(True)
+        self.nl_color_btn = QPushButton()
+        self.nl_color_btn.setToolTip("Kleur van de nullijn")
+        self.nl_color_btn.clicked.connect(self._pick_null_color)
+        self.nl_opacity = QSlider(Qt.Horizontal)
+        self.nl_opacity.setRange(0, 100)
+        self.nl_opacity.setValue(100)
+        self.nl_opacity_label = QLabel("100 %")
+        op_row = QHBoxLayout()
+        op_row.addWidget(self.nl_opacity, 1)
+        op_row.addWidget(self.nl_opacity_label)
+        self._nl_color = "#ff2d2d"
+        self._paint_null_color()
+        self.nl_visible.toggled.connect(lambda _v: self._emit_null_line())
+        self.nl_opacity.valueChanged.connect(lambda v: (self.nl_opacity_label.setText(f"{v} %"), self._emit_null_line()))
+        form.addRow("", self.nl_visible)
+        form.addRow("Kleur", self.nl_color_btn)
+        form.addRow("Zichtbaarheid", op_row)
+        nl_hint = QLabel("De nullijn is altijd 1 pixel dik. Meten en afkeuren werken ook als de lijn uit staat.")
+        nl_hint.setWordWrap(True)
+        nl_hint.setObjectName("Hint")
+        form.addRow("", nl_hint)
         return page
+
+    def _paint_null_color(self) -> None:
+        self.nl_color_btn.setText(self._nl_color.upper())
+        self.nl_color_btn.setStyleSheet(f"background:{self._nl_color}; color:#ffffff; font-weight:700;")
+
+    def _pick_null_color(self) -> None:
+        from PySide6.QtGui import QColor
+        from PySide6.QtWidgets import QColorDialog
+
+        c = QColorDialog.getColor(QColor(self._nl_color), self, "Kleur nullijn")
+        if c.isValid():
+            self.set_null_line({**self.null_line(), "color": c.name()})
+            self._emit_null_line()
+
+    def null_line(self) -> dict:
+        return {"visible": self.nl_visible.isChecked(), "color": self._nl_color,
+                "opacity": self.nl_opacity.value() / 100.0}
+
+    def set_null_line(self, style: dict) -> None:
+        from ..core.burn import null_style
+
+        st = null_style(style)
+        for wdg in (self.nl_visible, self.nl_opacity):
+            wdg.blockSignals(True)
+        self.nl_visible.setChecked(bool(st["visible"]))
+        self.nl_opacity.setValue(int(round(st["opacity"] * 100)))
+        self.nl_opacity_label.setText(f"{self.nl_opacity.value()} %")
+        for wdg in (self.nl_visible, self.nl_opacity):
+            wdg.blockSignals(False)
+        self._nl_color = st["color"]
+        self._paint_null_color()
+
+    def _emit_null_line(self) -> None:
+        self.null_line_changed.emit(self.null_line())
 
     def theme(self) -> str:
         return self.theme_combo.currentData()

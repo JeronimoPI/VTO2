@@ -272,3 +272,19 @@ app, **VTO — Video Take-Off**, to judge the take-off in long jump / triple jum
 - Tests: test_v15 (perspective), test_v16 (+QA test_v16_qa); suite 352 OK. testing_agent iteration_11: 2 high
   + 9 minor + UI issues -> all fixed.
 - 2026-12-05 15:21: release-0.3.7 @ 94b2a8f validated green on 3 OS (run 47534389155). NOT released yet (user did not ask). test_v9_qa user-case rate check now average + per-second 70..180 (Intel CI stall/burst).
+
+## 2026-12-05 — 0.3.8 (branch release-0.3.8 @ 94cac5c via API; local /app equals it)
+- Recording ROI (live incl. NDI): full source preview, darker outside, arrow handle per edge (edge only),
+  drag inside moves frame, arrows 1 px / Shift 10 px on selected edge, x/y/w/h in source px, "Volledig beeld",
+  per-source memory (key per camera source), re-clamp on resolution change. Files: vto/core/roi.py,
+  vto/ui/roi_overlay.py, vto/ui/roi_controls.py (MainWindow mixin), capture.py crops before encoder,
+  ROI+rotation snapshotted at record start until clip end. Clip sidecar <clip>.vto.json (source size, roi,
+  rotation, fps, clip size) only when ROI used and clip exists; references translated to clip coords on load.
+  Warning before recording when a reference point lies outside the frame.
+- Rotation (manual, spin + "Nullijn verticaal"), applied to live and recorded clip.
+- Null line style: Instellingen → Weergave → Nullijn: on/off, colour, opacity; always 1 px (view + burn-in).
+- tools/roi_compare.py + reports/ROI_VERGELIJKING.md: 1080p120 3 s full vs ROI: 357/357 frames, 0 dropped,
+  CPU 3.72 s vs 1.13 s, same measurement −4.31 cm.
+- Tests: tests/test_v17.py (12); full suite 364 OK. test_v7 burned-line check is now "clearly red nearby"
+  (macOS encoder 4:2:0 softens 1 px line). Validation 47544416217 green on 3 OS. Release run 47545743067: v0.3.8 PUBLISHED (VTO2 + VTO-releases).
+- Known: some local Qt test processes abort at interpreter exit after all tests pass (pre-existing, not on CI).

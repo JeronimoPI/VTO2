@@ -16,6 +16,12 @@ PTS = {1: (100.0, 300.0), 2: (500.0, 300.0), 3: (100.0, 200.0), 4: (500.0, 200.0
 ATHLETES = [{"name": "An", "bib": "1"}, {"name": "Bo", "bib": "2"}, {"name": "Cas", "bib": "3"}]
 
 
+
+def _reddish(img, y, x, r=3):
+    """A 1 px red line survives the encoder (4:2:0 chroma) as a clearly red pixel nearby."""
+    win = img[y - r:y + r + 1, x - r:x + r + 1].reshape(-1, 3).astype(int)
+    return any(px[2] > 120 and px[2] - max(px[0], px[1]) > 60 for px in win)
+
 def _close(px, bgr, tol=60):
     return all(abs(int(a) - int(b)) <= tol for a, b in zip(px, bgr))
 
@@ -58,12 +64,12 @@ class TestBurnIn(unittest.TestCase):
             frames, _ = recorder.load_clip_frames(result["path"])
             self.assertEqual(len(frames), 10)
             for f in (frames[0], frames[-1]):
-                self.assertTrue(_close(f[300, 300], RED, 80), f[300, 300])
+                self.assertTrue(_reddish(f, 300, 300), f[300, 295:306])
                 self.assertTrue(_close(f[100, 300], (60, 60, 60), 25))  # rest of the image unchanged
             raw, _ = recorder.load_clip_frames(recorder.find_raw(path))
             self.assertEqual(len(raw), 10)
             self.assertTrue(_close(raw[0][300, 300], (60, 60, 60), 25))  # untouched copy in Origineel/
-            self.assertEqual(sorted(os.listdir(d)), ["Origineel", "VTO_sprong_001.mp4"])
+            self.assertEqual(sorted(os.listdir(d)), ["Origineel", "VTO_sprong_001.mp4", "VTO_sprong_001.mp4.vto.json"])  # + clip geometry
             from vto.core.naming import next_sequence_in_folder
 
             self.assertEqual(next_sequence_in_folder(d, "VTO_sprong"), 2)
@@ -133,7 +139,7 @@ class TestReviewUsesRawCopy(_WindowCase):
         self.assertTrue(_close(self.win._clip_frames[0][300, 300], (60, 60, 60), 25))  # no burned line
         os.remove(recorder.find_raw(path))
         self.win._load_clip(path)  # older clips without a raw copy still open
-        self.assertTrue(_close(self.win._clip_frames[0][300, 300], RED, 80))
+        self.assertTrue(_reddish(self.win._clip_frames[0], 300, 300))
 
 
 class TestReviewNavigation(_WindowCase):

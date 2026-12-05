@@ -8,8 +8,10 @@ def gh(method, path, data=None):
 branch, msg, files = sys.argv[1], sys.argv[2], sys.argv[3:]
 head = gh("GET", f"/git/ref/heads/{branch}")["object"]["sha"]
 tree = gh("GET", f"/git/commits/{head}")["tree"]["sha"]
+import os  # a file missing locally is deleted on the branch
 items = [{"path": f, "mode": "100644", "type": "blob",
           "sha": gh("POST", "/git/blobs", {"content": base64.b64encode(open('/app/' + f, "rb").read()).decode(), "encoding": "base64"})["sha"]}
+         if os.path.isfile('/app/' + f) else {"path": f, "mode": "100644", "type": "blob", "sha": None}
          for f in files]
 t = gh("POST", "/git/trees", {"base_tree": tree, "tree": items})
 c = gh("POST", "/git/commits", {"message": msg, "tree": t["sha"], "parents": [head]})
