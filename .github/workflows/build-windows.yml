@@ -47,7 +47,7 @@ jobs:
           python -c "import sys, platform, numpy, cv2, PySide6; print(sys.executable, sys.version, platform.machine()); print('numpy', numpy.__version__, '| opencv', cv2.__version__, '| PySide6', PySide6.__version__)"
 
       - name: Run full unit test suite
-        run: python -m unittest discover -s tests -v
+        run: python tools/run_tests.py
 
       # Release gate for the high-FPS chain: deterministic tests, 20 runs in a row.
       - name: Repeat high-FPS and NDI tests 20 times
