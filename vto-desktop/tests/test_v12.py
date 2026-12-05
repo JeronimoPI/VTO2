@@ -332,6 +332,28 @@ class TestWindow(unittest.TestCase):
         frames = round(0.1 * 60)
         self.assertEqual(w._interp.missing(0, frames * 2), [])
 
+    def test_review_fixes(self):
+        w = self.win
+        self.load(n=40, fps=120.0)
+        w.review.set_factor(8)                                      # 960 virtual fps
+        w.review.speed.setValue(100)
+        w._start_playback()
+        t0 = time.monotonic()
+        while time.monotonic() - t0 < 0.3:
+            self.app.processEvents()
+            time.sleep(0.005)
+        w._stop_playback()
+        self.assertGreater(w._virt, 0.3 * 960 * 0.6)                # real speed, not 1 frame per tick
+        w._current_jump_id = w.results.add_jump(os.path.join(self.tmp.name, "k.mp4"), {"name": "B"}, {})
+        w._seek_clip(3)
+        with mock.patch.object(w, "_confirm_on_estimated", return_value="no"), \
+                mock.patch.object(w, "_refresh_verdict_panel") as refresh:
+            w._set_verdict("geldig")
+            refresh.assert_called_once()
+        w._on_measured(2.0, False)
+        row = w.results.clear_measurement(w._current_jump_id)
+        self.assertEqual((row["estimated"], row["frame_index"], row["between_frames"]), (0, None, None))
+
     def test_settings_roundtrip_and_shortcut_listed(self):
         from vto.ui import shortcuts
 

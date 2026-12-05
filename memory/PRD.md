@@ -206,3 +206,17 @@ app, **VTO — Video Take-Off**, to judge the take-off in long jump / triple jum
   timestamps). Fix: device sources clamp measured clip fps to negotiated rate (cannot exceed it); tests
   test_burst_after_stall_does_not_speed_up_device_clip (197 fps without fix) + test_device_delivering_less_keeps_measured_rate.
   Not yet saved/validated/released. v0.3.4 not published.
+- 2026-12-05 v0.3.4 RELEASED from branch release-0.3.4 (c421aa4 = 89d0612 + fps clamp), validate 47500636309 + release 47501486617 green.
+
+## 2026-12-05 — 0.3.5 features built (NOT yet on GitHub / not released)
+- Opname tab: pre 0–5 s / post 1–5 s (0.5 steps), record button "● Opnemen (−x s / +y s)", red REC badge + countdown,
+  missing-frames banner (>5 % short, device sources only), App Nap off (vto/system/appnap.py + NSAppSleepDisabled).
+- Frame Interpolation: vto/video/interp.py (Timeline, flow_interpolate = Farneback bidirectional, Interpolator with
+  background queue/LRU/cancel, RIFE adapter + fallback). Player combo UIT/2×/4×/8× + method, info bar, I/O keys
+  (O = nearest original on in-between, else overlay), "Fragment voorbereiden" + progress, elapsed-time playback.
+- Estimated measurements: results columns frame_index/estimated/between_frames (migration), Excel columns,
+  readout "(geschat)", verdict confirm dialog with "Naar origineel beeld".
+- Settings tab Frame Interpolation (default OFF). RIFE bundled by CI: tools/fetch_rife.sh (nihui 20221029, rife-v4.6)
+  + vto.spec; smoke test reports rife CPU test (informational). RIFE NOT measured on real hardware yet.
+- Tests: tests/test_v12.py; suite 269 OK. testing_agent iteration_9: 5 defects found -> fixed.
+- Next: user Save to GitHub -> validate (checks RIFE packaging on 3 OS) -> release 0.3.5.

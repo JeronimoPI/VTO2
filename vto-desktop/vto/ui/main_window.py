@@ -907,6 +907,8 @@ class MainWindow(QMainWindow):
         fi = self.settings.interp()
         self.review.blockSignals(True)
         self.review.set_factor(fi["factor"] if fi["enabled"] else 1)
+        if fi["enabled"]:
+            self._interp_last = int(fi["factor"])
         self.review.set_method(fi["method"])
         self.review.blockSignals(False)
         self._setup_interp()
@@ -958,9 +960,16 @@ class MainWindow(QMainWindow):
             self._show_virtual(self._virt)
 
     def _on_interp_settings(self) -> None:
-        self.config.set("interpolation", self.settings.interp())
+        fi = self.settings.interp()
+        self.config.set("interpolation", fi)
         self.config.save()
+        if self._interp is not None:            # live: cache size, radius, acceleration
+            self._interp.cache_bytes = int(fi["cache_mb"]) * 1024 * 1024
+            self._interp.radius = int(fi["radius"])
+            self._interp.gpu = fi["accel"]
         self._apply_interp_enabled()
+        if self._review_mode and self._clip_frames:
+            self._show_virtual(self._virt)      # info bar on/off right away
 
     def _apply_interp_enabled(self) -> None:
         on = bool(self.settings.interp()["enabled"])
@@ -1043,8 +1052,8 @@ class MainWindow(QMainWindow):
             self.video.set_frame_info(lines, estimated=sub != 0)
         else:
             self.video.set_frame_info(None)
-        if request and self._interp is not None:
-            self._interp.request(v)
+        if request and self._interp is not None and not getattr(self, "_fragment", None):
+            self._interp.request(v)             # (a fragment being prepared keeps its queue)
             # cannot keep up (playback or long jumps): offer to prepare the take-off fragment
             self.review.prepare_btn.setVisible(self._interp.pending() > 4 * tl.factor
                                                and not getattr(self, "_fragment", None))
@@ -1081,8 +1090,9 @@ class MainWindow(QMainWindow):
     def _start_playback(self) -> None:
         speed = max(0.1, self.review.speed_value())
         vfps = self._timeline.virtual_fps if self._timeline else self._clip_fps
-        interval = int(1000.0 / (vfps * speed))
-        self._play_timer.start(max(10, interval))
+        self._play_rate = vfps * speed                  # virtual frames per second of wall time
+        self._play_origin = (time.monotonic(), self._virt)
+        self._play_timer.start(max(10, int(1000.0 / self._play_rate)))
 
     def _stop_playback(self) -> None:
         self._play_timer.stop()
@@ -1100,7 +1110,11 @@ class MainWindow(QMainWindow):
         if self._timeline is None or self._virt >= self._timeline.count - 1:
             self._stop_playback()
             return
-        self._show_virtual(self._virt + 1)
+        # from elapsed time, so high virtual rates (e.g. 960 fps) keep the chosen speed
+        t0, v0 = getattr(self, "_play_origin", (time.monotonic(), self._virt))
+        target = v0 + int((time.monotonic() - t0) * getattr(self, "_play_rate", self._clip_fps))
+        if target > self._virt:
+            self._show_virtual(min(self._timeline.count - 1, target))
 
     # ============================================================= reference
     def _build_reference_popup(self) -> None:
@@ -1621,10 +1635,10 @@ class MainWindow(QMainWindow):
             return
         if self._review_mode and self._timeline and not self._timeline.is_original(self._virt):
             choice = self._confirm_on_estimated()
-            if choice == "original":
-                self._go_nearest_original()
-                return
             if choice != "yes":
+                if choice == "original":
+                    self._go_nearest_original()
+                self._refresh_verdict_panel()        # buttons back to the stored verdict
                 return
         reason = self.reason_combo.currentText() if verdict == FOUL else ""
         row = self.results.set_verdict(self._current_jump_id, verdict, reason)

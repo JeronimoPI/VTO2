@@ -91,7 +91,8 @@ class ResultsStore:
         self._db.execute(
             """UPDATE jumps SET distance_cm = NULL, auto_verdict = NULL,
                verdict = CASE WHEN overridden = 1 THEN verdict ELSE NULL END,
-               reason = CASE WHEN overridden = 1 THEN reason ELSE '' END
+               reason = CASE WHEN overridden = 1 THEN reason ELSE '' END,
+               frame_index = NULL, estimated = 0, between_frames = NULL
                WHERE id = ?""",
             (jump_id,),
         )
