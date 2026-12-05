@@ -2,6 +2,7 @@
 import os
 import tempfile
 import unittest
+import unittest.mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -150,3 +151,59 @@ class TestAthleteInExport(unittest.TestCase):
         self.assertFalse(d2.athlete.isEnabled())
         d.deleteLater()
         d2.deleteLater()
+
+
+class TestQAFixes(unittest.TestCase):
+    def test_same_pixel_click_rejected(self):
+        from vto.ui.video_view import MODE_SET_REF, VideoView
+        from PySide6.QtCore import QPointF, Qt
+        from PySide6.QtGui import QMouseEvent
+        import numpy as np
+
+        v = VideoView()
+        v.resize(640, 360)
+        v.set_frame(np.zeros((360, 640, 3), np.uint8))
+        v.set_mode(MODE_SET_REF)
+        v.grab()                                                   # computes the view mapping
+        msgs = []
+        v.status.connect(msgs.append)
+        for _ in range(2):
+            v.mousePressEvent(QMouseEvent(QMouseEvent.MouseButtonPress, QPointF(200, 100), Qt.LeftButton,
+                                          Qt.LeftButton, Qt.NoModifier))
+        self.assertEqual(list(v._reference.points), [1])
+        self.assertTrue(any("ligt op punt 1" in m for m in msgs))
+        v.grab()                                                   # painting never raises
+        v.deleteLater()
+
+    def test_long_caption_keeps_distance_and_verdict(self):
+        import numpy as np
+
+        import vto.video.slowmo as sm
+
+        seen = []
+        real = sm.cv2_put = None
+        import cv2
+
+        orig = cv2.putText
+        with unittest.mock.patch.object(cv2, "putText", side_effect=lambda img, t, *a, **k: (seen.append(t), orig(img, t, *a, **k))):
+            sm.label_frame(np.zeros((180, 320, 3), np.uint8), sm.Timeline(3, 120.0, 2), 1,
+                           "Wilhelmina-Johanna van Oldenbarnevelt (1234)  |  AV Zuid  |  Poging 3  |  -3.1 cm  |  OVERTREDING",
+                           tag=False)
+        self.assertTrue(any("-3.1 cm" in t and "OVERTREDING" in t and "Poging 3" in t for t in seen), seen)
+        del real
+
+    def test_foul_distance_negative_in_results_and_excel(self):
+        from vto.core.results import FOUL, VALID, signed_distance
+
+        self.assertEqual(signed_distance({"distance_cm": 3.1, "auto_verdict": FOUL}), -3.1)
+        self.assertEqual(signed_distance({"distance_cm": 3.1, "auto_verdict": VALID}), 3.1)
+        self.assertIsNone(signed_distance({"distance_cm": None}))
+        src = open(os.path.join(os.path.dirname(__file__), "..", "vto", "core", "export.py"), encoding="utf-8").read()
+        self.assertIn("signed_distance(r)", src)
+
+    def test_indicators_and_summary_styled(self):
+        qss = style.build_qss("dark")
+        self.assertIn("QCheckBox::indicator", qss)
+        self.assertIn("QRadioButton::indicator:checked", qss)
+        self.assertIn("QLabel#Summary", qss)
+        self.assertGreaterEqual(style.contrast(style.THEMES["dark"]["muted"], style.THEMES["dark"]["panel2"]), 4.5)

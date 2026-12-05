@@ -71,7 +71,8 @@ class TestPerspectiveMeasure(unittest.TestCase):
         r = Reference()
         for i, p in {1: (100, 100), 2: (100, 500), 3: (180, 300), 4: (180, 300.0001)}.items():
             r.set_point(i, p)
-        self.assertIsNotNone(r.signed_cm((140, 300)))
+        self.assertIsNone(r.signed_cm((140, 300)))           # no nonsense value ...
+        self.assertIn("Referentie ongeldig", r.problem())    # ... but a clear message
 
     def test_cache_follows_point_changes(self):
         r = ref_from_world()

@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..core.export import export_xlsx
-from ..core.results import FOUL, ResultsStore, athlete_label, summarise
+from ..core.results import FOUL, ResultsStore, athlete_label, signed_distance, summarise
 from . import style
 
 COLUMNS = ["Tijd", "Atleet", "Onderdeel", "Afstand (cm)", "Oordeel", "Reden", "Clip"]
@@ -52,7 +52,8 @@ class ResultsDialog(QDialog):
         lay.addLayout(top)
 
         self.summary = QLabel("")
-        self.summary.setObjectName("Readout")
+        self.summary.setObjectName("Summary")
+        self.summary.setWordWrap(True)
         lay.addWidget(self.summary)
 
         self.table = QTableWidget(0, len(COLUMNS))
@@ -99,7 +100,7 @@ class ResultsDialog(QDialog):
         rows = self._rows()
         self.table.setRowCount(len(rows))
         for r, row in enumerate(rows):
-            dist = row.get("distance_cm")
+            dist = signed_distance(row)
             verdict = row.get("verdict") or "—"
             if row.get("overridden"):
                 verdict += "  (overruled)"

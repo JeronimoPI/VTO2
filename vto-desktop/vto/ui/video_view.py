@@ -10,6 +10,8 @@ the widget is resized or the clip is reviewed at a different display size.
 """
 from __future__ import annotations
 
+import math
+
 from typing import Optional
 
 import numpy as np
@@ -451,6 +453,10 @@ class VideoView(QWidget):
             idx = self._reference.next_unset_index()
             if idx is None:
                 return
+            partner = {2: 1, 4: 3}.get(idx)
+            if partner in self._reference.points and math.dist(self._reference.points[partner], src) < 4:
+                self.status.emit(f"Punt {idx} ligt op punt {partner}: klik verder weg op de lijn.")
+                return
             self._reference.set_point(idx, src)
             self.reference_point_added.emit(idx)
             nxt = self._reference.next_unset_index()
@@ -571,7 +577,11 @@ class VideoView(QWidget):
         if line is None or scale is None:
             self.status.emit("Set the full 4-point reference before measuring.")
             return
-        cm = abs(self._reference.signed_cm(src))     # perspective-correct; sign via foul flag
+        signed = self._reference.signed_cm(src)
+        if signed is None:
+            self.status.emit(self._reference.problem() or "Dit punt ligt buiten het meetbare vlak.")
+            return
+        cm = abs(signed)                             # perspective-correct; sign via foul flag
         self._measure_point = src
         self._measure_cm = cm
         self._measure_foul = self._reference.is_foul(src)

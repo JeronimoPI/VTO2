@@ -286,6 +286,7 @@ class SettingsDialog(QDialog):
         return int(self.max_fps_combo.currentData())
 
     def set_max_fps(self, fps: int) -> None:
+        self.set_fps_ceiling(fps)
         i = self.max_fps_combo.findData(int(fps))
         self.max_fps_combo.blockSignals(True)
         self.max_fps_combo.setCurrentIndex(i if i >= 0 else self.max_fps_combo.count() - 1)
@@ -441,8 +442,13 @@ class SettingsDialog(QDialog):
         self._update_memory()
         self.source_changed.emit()
 
+    def set_fps_ceiling(self, fps: int) -> None:
+        self._fps_ceiling = int(fps)
+        self._update_memory()
+
     def _update_memory(self) -> None:
-        m = self.capture_mode()
+        m = dict(self.capture_mode())
+        m["fps"] = min(int(m["fps"]), getattr(self, "_fps_ceiling", 120))
         gb = clip_memory_gb(m["width"], m["height"], m["fps"], self._clip_seconds)
         pre = clip_memory_gb(m["width"], m["height"], m["fps"], self._pre_seconds)
         warn = "  Let op: veel geheugen, gebruik bij voorkeur een computer met 16 GB of meer." if gb + pre > 4 else ""

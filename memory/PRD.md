@@ -254,3 +254,21 @@ app, **VTO — Video Take-Off**, to judge the take-off in long jump / triple jum
   burst 3) for non-device sources; FRAME_RATES max 120 (240 removed, saved 240 clamped). Real NDI measured:
   50 fps source -> 51/s, 120 fps -> 121/s. tests/test_v14.py.
 - 2026-12-05 13:37: v0.3.6 PUBLISHED (release run 47524772898, release-0.3.6 @ 2f20431, validation 47523530585 green).
+
+## 2026-12-05 — 0.3.7 (branch release-0.3.7 on GitHub via API; local /app equals it)
+- MEASURING (user bug 11.1..28.2 cm on the 20 cm line): reference.py plane_map() = 4-point homography
+  (1-2 -> v=0, 3-4 -> v=ref_cm, 3 opposite 1 / 4 opposite 2, auto-swap if crossed), signed_cm(p) = real
+  perpendicular distance, + board side / - other side; is_foul = round(signed,1) < 0. Validation: 3/4 same side,
+  convex quad, not too close; horizon check (w sign); problem() Dutch message; coincident ref clicks rejected.
+  Autodetect uses the same map. Readout/overlay always show minus on the other side; results table + Excel
+  show negative (results.signed_distance). Lens (fisheye) distortion NOT corrected (straight-line model).
+- Max fps choice: Instellingen > Opname "Maximale beeldsnelheid" 60/100/120 (config max_fps), live
+  (CaptureThread.set_max_fps), devices asked for <= max, missing-frames nominal = min(reported, max).
+- Athlete in slow-motion export: results.export_caption/attempt_number (same athlete+competition+event),
+  slowmo._caption bottom-left, ascii_text strips accents, long names shortened (distance/verdict kept).
+- Theme: vto/ui/style.py THEMES dark/light, full QSS (tabs, menus, tooltips, tables, scrollbars, indicators,
+  arrows as generated PNGs), Fusion + palette, app-wide; Settings > "Weergave" Donker/Licht/Volg systeem
+  (config theme; follows OS change live). Volgorde-scherm + results dialog follow. WCAG contrast test >= 4.5.
+- Tests: test_v15 (perspective), test_v16 (+QA test_v16_qa); suite 352 OK. testing_agent iteration_11: 2 high
+  + 9 minor + UI issues -> all fixed.
+- 2026-12-05 15:21: release-0.3.7 @ 94b2a8f validated green on 3 OS (run 47534389155). NOT released yet (user did not ask). test_v9_qa user-case rate check now average + per-second 70..180 (Intel CI stall/burst).

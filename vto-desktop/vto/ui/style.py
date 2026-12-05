@@ -201,6 +201,17 @@ QProgressBar {{
 QProgressBar::chunk {{ background-color: {c['accent']}; border-radius: 5px; }}
 QRadioButton, QCheckBox {{ color: {c['text2']}; spacing: 6px; }}
 QRadioButton:disabled, QCheckBox:disabled {{ color: {c['muted']}; }}
+QCheckBox::indicator, QRadioButton::indicator {{
+    width: 16px; height: 16px; border: 2px solid {c['muted']}; background-color: {c['panel2']};
+}}
+QCheckBox::indicator {{ border-radius: 4px; }}
+QRadioButton::indicator {{ border-radius: 9px; }}
+QCheckBox::indicator:hover, QRadioButton::indicator:hover {{ border-color: {c['accent']}; }}
+QCheckBox::indicator:checked, QRadioButton::indicator:checked {{
+    background-color: {c['accent']}; border-color: {c['accent']};
+}}
+QCheckBox::indicator:disabled, QRadioButton::indicator:disabled {{ border-color: {c['border']}; }}
+QLabel#Summary {{ color: {c['text2']}; font-size: 13px; font-weight: 600; }}
 QGroupBox {{
     border: 1px solid {c['border']}; border-radius: 10px; margin-top: 14px;
     color: {c['text2']}; font-weight: 600;

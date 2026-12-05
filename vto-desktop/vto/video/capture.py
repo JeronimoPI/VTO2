@@ -142,6 +142,8 @@ class CaptureThread(QThread):
         self._capture_cap = RateCap(self.max_fps)
         if self._source_fps:
             self.fps = min(self._source_fps, self.max_fps)
+        if getattr(self, "_rate_cap", None):
+            self._rate_cap = min(self._source_fps or self._rate_cap, self.max_fps)   # expected frames per clip
 
     def stop(self) -> None:
         self._running = False
@@ -149,6 +151,7 @@ class CaptureThread(QThread):
     def run(self) -> None:
         try:
             spec = dict(self.source_spec)
+            self.max_fps_at_open = self.max_fps
             if spec.get("type") == "device" and spec.get("fps"):
                 spec["fps"] = min(int(spec["fps"]), int(self.max_fps))   # ask the camera for <= max
             source = create_source(spec)
@@ -163,8 +166,8 @@ class CaptureThread(QThread):
         # only means frames were picked up in a burst after a stall (busy computer). Network
         # sources often report nonsense rates, so they keep the measured value.
         reported = float(getattr(source, "fps", 0) or 0)
-        self._rate_cap = (sane_fps(reported) if self.source_spec.get("type") == "device" and 1 < reported <= 1000
-                          else None)
+        self._rate_cap = (min(sane_fps(reported), self.max_fps)
+                          if self.source_spec.get("type") == "device" and 1 < reported <= 1000 else None)
         self.info.emit(f"Bron geopend: {getattr(source, 'mode_text', '') or f'~{self.fps:.0f} fps'}")
         import cv2
 

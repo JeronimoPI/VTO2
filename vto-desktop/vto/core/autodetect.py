@@ -35,6 +35,8 @@ def _fields(shape, ref: Reference, back_cm: float, ahead_cm: float, margin: floa
         from .geometry import apply_homography
 
         fwd = (-apply_homography(H, xs.astype(np.float64), ys.astype(np.float64))[1]).astype(np.float32)
+        w = H[2, 0] * xs + H[2, 1] * ys + H[2, 2]
+        fwd[w * ref._w_sign <= 0] = np.inf       # beyond the horizon: never in the plank region
     else:
         fwd = forward_sign(ref) * (a * xs + b * ys + c) * cmpp
     t = -b * xs + a * ys  # position along the null line

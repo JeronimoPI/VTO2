@@ -1,0 +1,65 @@
+{
+  "summary": "Iteration 11 QA of VTO 0.3.7 (PySide6 desktop, headless). Regression: tools/run_tests.py 341 tests OK (1 skip) and --smoke-test exit 0 (before adding my QA file). Perspective measurement verified on the customer case: every point on line 3-4 = 20.0 cm (6 samples), points 1/2 = 0.0, other side negative (-8.6), 3/4 swapped and all-swapped give identical results, head-on camera OK, cache invalidates on ref_cm/point change; overlay + main readout show the minus sign with foul alert on AND off, 'OVERTREDING' only with alert on. Pinhole-camera simulation: exact clicks = 0.00 cm error; point 3 placed 5 cm off 'opposite' = max 0.2 cm error within -3..+10 cm (0.6 cm at -10/+30); 2 px click noise up to 2.7 cm at 60 cm. Max fps: 60/100/120 combo, live change, network capping, slower source keeps all frames all OK, but a thinned device triggers a false 'missing frames' warning. Export caption burned in with and without tag and present in exported mp4, but attempt number counts all history and accents become '?'. Themes: rendered MainWindow, all 5 Settings tabs, Meetinstellingen, Wedstrijd, Uitslagen (empty + rows), live panel (rows), Volgorde-scherm (+result), Slow-motion dialog (with/without caption), QMessageBox, both menus, tooltip, review controls in dark and light (PNGs in /app/test_reports/shots_iter11/). Mostly readable; defects: checkbox/radio indicators almost invisible in dark, the open results dialog does not re-colour on theme switch. 7 new QA tests written (tests/test_v16_qa.py), all 7 FAIL = confirmed defects.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "vto/ui/video_view.py:340 paintEvent -> Reference.null_line (geometry.py:25)", "issue": "If points 1 and 2 are clicked on the same pixel (a double-click is enough), null_line() raises ValueError inside paintEvent on every repaint. Offscreen grab() dumped core. Nothing validates the points (main_window.py:244-245 only saves them). Reject or undo a point that is closer than a few px to its partner, or catch the error in paint.", "priority": "HIGH"},
+      {"endpoint": "vto/video/capture.py:166-167 + 240-244 (_rate_cap); set_max_fps 139-144", "issue": "For a device that sends more than the chosen maximum, _rate_cap/'nominal' stays at the device's reported fps (120). This happens when the camera ignores the lower fps request or when the maximum is lowered during capture. Every clip then shows the false warning 'Deze clip heeft 92 van de verwachte 183 beelden (50 %)... haalt 120 fps niet' (missing_frames_warning, main_window.py:905). Fix: _rate_cap = min(reported, max_fps), and update it in set_max_fps.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "vto/core/reference.py:108-123 / video_view.py:569-577", "issue": "When points 3/4 lie on the null line, scale_cm_per_px() raises ValueError, so _do_measure throws an unhandled exception in the slot and no message is shown. Points 1==2 raise the same way in signed_cm/is_foul."},
+      {"endpoint": "vto/core/reference.py:111-114 signed_cm", "issue": "There is no horizon check. A point beyond the vanishing line (the homography w has the opposite sign to the reference points) returns a mirrored but plausible value, e.g. 7.6 cm 'valid' with extreme perspective. Return None or 'buiten bereik' when sign(w) differs from sign(w) at points 1-4."},
+      {"endpoint": "vto/core/reference.py plane_map", "issue": "Collinear triples are not rejected (e.g. point 3 on the extension of line 1-2). np.linalg.solve still returns a matrix, so the result is nonsense instead of the fallback. The same applies when 3 and 4 are on opposite sides of the null line (gives -80 cm). Check that 3 and 4 are on the same side and that the quad is convex, else fall back or warn."},
+      {"endpoint": "vto/core/results.py:131-137 attempt_number; main_window.py:1119", "issue": "The attempt number counts every jump in the whole database with the same name+bib (all competitions and days): 2 jumps in competition A + 1 in B gives 'Poging 3' in B. Pass context_rows(self.results.jumps(), self._competition_context()) like the live panel does."},
+      {"endpoint": "vto/video/slowmo.py:42 and 66", "issue": "caption.encode('ascii','replace') turns Dutch/Belgian names into 'Dani?lle', 'M?ller', 'Jos?'. Strip accents first, e.g. unicodedata.normalize('NFKD') and drop the combining marks, so 'Danielle'."},
+      {"endpoint": "vto/video/slowmo.py:25-26 _caption", "issue": "Long captions on small frames: the font shrinks only down to 0.3 and the rest is cut off on the right, so the distance and OVERTREDING (the important part) disappear. See caption_long_small.png. Shorten the name part instead."},
+      {"endpoint": "vto/ui/results_dialog.py:108, vto/core/export.py:36", "issue": "The Uitslagen table and the Excel export show a foul distance as positive (3.1), while the overlay, readout and video caption show -3.1. This conflicts with the user's rule that the other side of the null line is negative."},
+      {"endpoint": "vto/ui/settings_dialog.py:446-447; main_window.py:375", "issue": "The memory estimate and the 'SOURCE ... @ 120 fps' label use the device mode fps and ignore the chosen maximum (60), so a user who lowers the maximum still sees 120 fps / 6.0 GB."},
+      {"endpoint": "vto/ui/main_window.py:880 _max_fps", "issue": "int(config.get('max_fps')) raises on a corrupt value (e.g. a string) at startup. Use try/except and fall back to 120."},
+      {"endpoint": "vto/ui/main_window.py:883-888", "issue": "Raising the maximum live (60 -> 120) on a device that was opened at 60 only takes effect after Stop/Start, but the status says 'Maximale beeldsnelheid: 120 fps'. Restart the capture or say that a restart is needed."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Uitslagen dialog after a theme switch", "issue": "_on_theme_changed (main_window.py:871-877) does not call results_dialog.refresh_table(). An open (modeless) results dialog keeps the foul row in the dark-theme red #ff5a5a on the light background (contrast 2.64:1, below 4.5).", "selector": "ResultsDialog.table foul rows", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Dark theme: all QCheckBox/QRadioButton", "issues": ["Unchecked indicators ('Behind' radio, 'Beeld spiegelen', 'Overtreding melden') are a dark box/circle on a dark panel with almost no border, nearly invisible (zoom_dark_radio.png). The checked tick is also faint. Add QCheckBox::indicator / QRadioButton::indicator rules with a border in a muted colour."]},
+      {"screen": "Uitslagen dialog", "issues": ["The per-athlete summary is large orange bold text and grows with every athlete, which squeezes the table (only 1 row visible at 400 px height). The header area right of the last column has a different background in light mode."]},
+      {"screen": "Volg systeem", "issues": ["The theme is resolved only once. A runtime OS dark/light change is ignored (no styleHints().colorSchemeChanged hookup)."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/vto-desktop/tests/test_v16_qa.py",
+    "/app/test_reports/shots_iter11/edge_measure.py",
+    "/app/test_reports/shots_iter11/view_measure.py",
+    "/app/test_reports/shots_iter11/fps_record.py",
+    "/app/test_reports/shots_iter11/caption_test.py",
+    "/app/test_reports/shots_iter11/render_themes.py",
+    "/app/test_reports/shots_iter11/render_rows.py"
+  ],
+  "action_items": [
+    "Validate reference points (1 != 2, 3/4 not on the null line, 3 and 4 on the same side, convex quad) and never let null_line()/scale_cm_per_px() raise from paintEvent/_do_measure (crash on double-click).",
+    "capture.py: nominal _rate_cap = min(device fps, max_fps), updated in set_max_fps, so there is no false 'missing frames' warning when frames are thinned.",
+    "attempt_number: count only the current competition/today rows (context_rows).",
+    "Caption: transliterate accents instead of '?'. Keep distance + verdict visible when the text is too long.",
+    "Show foul distances as negative in the Uitslagen table and the Excel export too (or document why not).",
+    "Refresh the results dialog (and any other cached item colours) in _on_theme_changed.",
+    "Style checkbox/radio indicators so they are visible in the dark theme.",
+    "signed_cm: return None for points beyond the horizon (sign of w).",
+    "Minor: memory estimate/source label should respect max fps; harden _max_fps parsing; handle a live raise of the max for devices."
+  ],
+  "critical_code_review_comments": [
+    "main_window.py is 1963 lines; split it (theme/settings io, review/export, results/live).",
+    "Reference.plane_map stores the cache via getattr on undeclared attributes; declare _plane_key/_plane in __init__.",
+    "homography() uses np.linalg.solve with no conditioning check; near-degenerate quads give huge values instead of the fallback. Check the condition number or the sign of w at the 4 points.",
+    "Perspective model sensitivity (info): it relies on 3/4 being exactly opposite 1/2. 5 cm sloppiness gives <=0.2 cm error near the line, so acceptable. Lens distortion is not corrected (not a bug, per brief)."
+  ],
+  "updated_files": ["/app/vto-desktop/tests/test_v16_qa.py (new, 7 tests, all currently FAIL by design = defects)"],
+  "success_rate": {"backend": "~80% (core features work; 7 confirmed defects, 2 high)", "frontend": "N/A (desktop UI rendered offscreen: ~90% readable)"},
+  "seed_data_creation": "None. All results/config in temp dirs; TEST_ names used.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run tests/test_v16_qa.py first: all 7 should pass after the fixes, and the full suite (now 348 tests) should be green. Re-render the themes with /app/test_reports/shots_iter11/render_themes.py and render_rows.py and check the dark checkbox/radio indicators. NDI (cyndilib) is not installed, so the NDI timestamp de-dup was only code-reviewed. Note: if get_timestamp_posix() returns 0, the dedup is skipped and duplicates are capped only by RateCap.",
+  "rca of the issue": "False missing-frames warning: CaptureThread.run sets _rate_cap from the device's reported fps before thinning by max_fps, and _finish_recording computes expected = span*_rate_cap. Thinning to 60 of a 120 fps device always gives about 50% -> warning. Paint crash: no validation on reference clicks, and Reference.null_line() raises ValueError for coincident points inside paintEvent."
+}

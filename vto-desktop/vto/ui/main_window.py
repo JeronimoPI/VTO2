@@ -11,7 +11,7 @@ from typing import List, Optional
 
 import numpy as np
 from PySide6.QtCore import QPoint, QProcess, QRect, Qt, QThread, QTimer, Signal
-from PySide6.QtGui import QAction, QColor, QKeySequence, QShortcut
+from PySide6.QtGui import QAction, QColor, QGuiApplication, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -171,6 +171,11 @@ class MainWindow(QMainWindow):
 
         self.config = config or Config()
         style.apply_theme(self.config.get("theme", style.DEFAULT_THEME))
+        try:                                    # 'Volg systeem': follow a live OS dark/light switch
+            QGuiApplication.styleHints().colorSchemeChanged.connect(
+                lambda _s: self.config.get("theme") == "system" and self._on_theme_changed("system"))
+        except (AttributeError, RuntimeError):
+            pass
         self.capture: Optional[CaptureThread] = None
         self.jog = None
         self._ndi_scan: Optional[_NdiScanThread] = None
@@ -372,7 +377,8 @@ class MainWindow(QMainWindow):
         idx = self.source_type.currentIndex()
         if idx == 0:
             m = self.settings.capture_mode()
-            txt = f"Capture #{self.device_index.value()} \u00b7 {m['width']}\u00d7{m['height']} @ {m['fps']} fps"
+            txt = (f"Capture #{self.device_index.value()} \u00b7 {m['width']}\u00d7{m['height']} @ "
+                   f"{min(int(m['fps']), self._max_fps())} fps")
             if self.capture is not None and getattr(self, "_live_stats", ""):
                 txt = f"Capture #{self.device_index.value()} \u00b7 {self._live_stats}"
         elif idx == 1:
@@ -873,19 +879,32 @@ class MainWindow(QMainWindow):
         self.config.save()
         style.apply_theme(name)
         self.up_next.apply_theme()
+        rd = getattr(self, "results_dialog", None)
+        if rd is not None and hasattr(rd, "refresh_table"):
+            rd.refresh_table()                  # foul rows use the theme colour
         self._refresh_live()                    # foul rows use the theme colour
         self._set_status("Uitstraling: " + {"dark": "donker", "light": "licht"}[style.current()])
 
     def _max_fps(self) -> int:
-        v = int(self.config.get("max_fps", 120))
+        try:
+            v = int(self.config.get("max_fps", 120))
+        except (TypeError, ValueError):
+            return 120
         return v if v in MAX_FPS_CHOICES else 120
 
     def _on_max_fps_changed(self, fps: int) -> None:
         self.config.set("max_fps", int(fps))
         self.config.save()
+        self.settings.set_fps_ceiling(fps)
+        self._update_active_source_label()
         if self.capture is not None:
             self.capture.set_max_fps(fps)
-            self._set_status(f"Maximale beeldsnelheid: {fps} fps")
+            spec = self.capture.source_spec if isinstance(self.capture.source_spec, dict) else {}
+            asked = min(int(spec.get("fps") or 0), int(getattr(self.capture, "max_fps_at_open", 0) or 120))
+            msg = f"Maximale beeldsnelheid: {fps} fps"
+            if spec.get("type") == "device" and asked and fps > asked:
+                msg += " — druk Stop en Start om de camera op deze hogere snelheid te openen."
+            self._set_status(msg)
 
     def _on_clip_changed(self, pre: float, post: float) -> None:
         self.config.set("pre_seconds", pre)
@@ -1116,7 +1135,8 @@ class MainWindow(QMainWindow):
         from ..core.results import attempt_number, export_caption
 
         row = self.results.get(self._current_jump_id) if self._current_jump_id is not None else None
-        caption = export_caption(row, attempt_number(self.results.jumps(), self._current_jump_id) if row else 0)
+        rows = context_rows(self.results.jumps(), self._competition_context())
+        caption = export_caption(row, attempt_number(rows, self._current_jump_id) if row else 0)
         dlg = SlowmoDialog(self, self._clip_frames, self._clip_fps, self._clip_path, self._clip_index,
                            self.review.factor(), self.review.method(), self.settings.interp(), caption)
         if dlg.exec() and dlg.written:

@@ -79,7 +79,10 @@ class Reference:
     def null_line(self) -> Optional[Line]:
         if not self.has_null_line():
             return None
-        return line_through(self.points[1], self.points[2])
+        try:
+            return line_through(self.points[1], self.points[2])
+        except ValueError:                       # 1 and 2 on the same pixel
+            return None
 
     def plane_map(self):
         """Image -> ground-plane homography (cm), or None when the 4 points are degenerate."""
@@ -91,6 +94,8 @@ class Reference:
             p1, p2, p3, p4 = (self.points[i] for i in (1, 2, 3, 4))
             if segments_cross(p1, p3, p2, p4):           # 3 was placed opposite 2: swap pairing
                 p3, p4 = p4, p3
+            if not self._valid_quad(p1, p2, p3, p4):
+                return None
             try:
                 gap = perpendicular_gap(self.null_line(), p3, p4)
                 length = point_distance(p1, p2) * self.ref_cm / gap   # any length works; keeps it well scaled
@@ -100,27 +105,55 @@ class Reference:
                 self._plane = None
             except Exception:  # numpy.linalg.LinAlgError (singular)
                 self._plane = None
+            if self._plane is not None:              # side of the horizon the reference is on
+                self._w_sign = 1.0 if (self._plane[2] @ [p1[0], p1[1], 1.0]) > 0 else -1.0
         return self._plane
+
+    def _valid_quad(self, p1, p2, p3, p4) -> bool:
+        """3 and 4 on the same side of the null line, at a real distance, convex 1-2-4-3."""
+        line = self.null_line()
+        if line is None:
+            return False
+        d3, d4 = signed_distance(line, p3), signed_distance(line, p4)
+        if d3 * d4 <= 0 or min(abs(d3), abs(d4)) < 2.0 or point_distance(p3, p4) < 2.0:
+            return False
+        quad = (p1, p2, p4, p3)
+        cross = [(quad[(i + 1) % 4][0] - quad[i][0]) * (quad[(i + 2) % 4][1] - quad[i][1])
+                 - (quad[(i + 1) % 4][1] - quad[i][1]) * (quad[(i + 2) % 4][0] - quad[i][0]) for i in range(4)]
+        return all(c > 0 for c in cross) or all(c < 0 for c in cross)
+
+    def problem(self) -> Optional[str]:
+        """Dutch explanation when the 4 points cannot give a measurement, else None."""
+        if not self.is_complete():
+            return "Zet eerst de volledige referentie (4 punten)."
+        if self.null_line() is None:
+            return "Punt 1 en 2 liggen op dezelfde plek: zet de nullijn opnieuw."
+        if self.plane_map() is None:
+            return ("Referentie ongeldig: zet punt 3 en 4 aan dezelfde kant van de nullijn, op de "
+                    "referentielijn, recht tegenover punt 1 en 2.")
+        return None
 
     def signed_cm(self, p: Point) -> Optional[float]:
         """Distance (cm) from the null line along its real-world perpendicular through p:
         + on the board/reference side, - on the other side. None without a full reference."""
-        line = self.null_line()
-        if line is None or not self.has_scale():
+        if self.null_line() is None or not self.has_scale():
             return None
         H = self.plane_map()
-        if H is not None:
-            _u, v = apply_homography(H, float(p[0]), float(p[1]))
-            return float(v)
-        board = ((self.points[3][0] + self.points[4][0]) / 2.0, (self.points[3][1] + self.points[4][1]) / 2.0)
-        side = 1.0 if signed_distance(line, board) > 0 else -1.0
-        return side * signed_distance(line, p) * self.scale_cm_per_px()
+        if H is None:
+            return None                          # invalid reference: see problem()
+        if (H[2] @ [float(p[0]), float(p[1]), 1.0]) * self._w_sign <= 0:
+            return None                          # beyond the horizon: not on the ground plane
+        _u, v = apply_homography(H, float(p[0]), float(p[1]))
+        return float(v)
 
     def scale_cm_per_px(self) -> Optional[float]:
         line = self.null_line()
         if line is None or not self.has_scale():
             return None
-        return cm_per_pixel_from_gap(line, self.points[3], self.points[4], self.ref_cm)
+        try:
+            return cm_per_pixel_from_gap(line, self.points[3], self.points[4], self.ref_cm)
+        except ValueError:
+            return None
 
     def is_foul(self, p: Point) -> bool:
         """True when p is past the null line on the sand side AND the shown value (0.1 cm)

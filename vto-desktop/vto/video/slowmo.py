@@ -16,14 +16,35 @@ class ExportCancelled(Exception):
     pass
 
 
+def ascii_text(text: str) -> str:
+    """OpenCV fonts are ASCII only: 'Daniëlle Müller' -> 'Danielle Muller' (no '?')."""
+    import unicodedata
+
+    plain = "".join(ch for ch in unicodedata.normalize("NFKD", text) if not unicodedata.combining(ch))
+    return plain.replace("\u2212", "-").encode("ascii", "replace").decode()
+
+
 def _caption(out: np.ndarray, text: str, s: float) -> None:
-    """Athlete / attempt / measurement bar at the bottom-left (ASCII only: OpenCV fonts)."""
+    """Athlete / attempt / measurement bar at the bottom-left. Too long: the NAME is shortened,
+    the attempt, distance and verdict (the important part) always stay visible."""
     import cv2
 
     h, w = out.shape[:2]
+    text = ascii_text(text)
     font, fs, th = cv2.FONT_HERSHEY_SIMPLEX, 0.9 * s, max(1, int(2 * s))
-    while fs > 0.3 and cv2.getTextSize(text, font, fs, th)[0][0] > w - 40 * s:
-        fs *= 0.9                                    # shrink long names to fit
+    room = w - 40 * s
+    while fs > 0.3 and cv2.getTextSize(text, font, fs, th)[0][0] > room:
+        fs *= 0.9                                    # shrink first
+    parts = text.split("  |  ")
+    while cv2.getTextSize(text, font, fs, th)[0][0] > room and len(parts) > 1:
+        head = parts[0]
+        if len(parts) > 4:                           # drop the club before cutting the name
+            parts.pop(1)
+        elif len(head) > 6:
+            parts[0] = head[:max(3, len(head) - 4)].rstrip(".") + "..."
+        else:
+            break
+        text = "  |  ".join(parts)
     (tw, tht), _ = cv2.getTextSize(text, font, fs, th)
     pad = max(2, int(12 * s))
     y1 = h - pad
@@ -39,7 +60,7 @@ def label_frame(img: np.ndarray, tl: Timeline, v: int, caption: str = "", tag: b
     out = img.copy()
     if not tag:
         if caption:
-            _caption(out, caption.encode("ascii", "replace").decode(), max(0.35, min(out.shape[0] / 1080.0,
+            _caption(out, caption, max(0.35, min(out.shape[0] / 1080.0,
                                                                                   out.shape[1] / 1920.0)))
         return out
     i, sub = tl.split(v)
@@ -63,7 +84,7 @@ def label_frame(img: np.ndarray, tl: Timeline, v: int, caption: str = "", tag: b
     cv2.putText(out, tag, (x0 + pad, y0 + off), font, fs, (255, 255, 255), th, cv2.LINE_AA)
     cv2.putText(out, info, (ix + pad, iy + off), font, fs, (255, 255, 255), th, cv2.LINE_AA)
     if caption:
-        _caption(out, caption.encode("ascii", "replace").decode(), s)
+        _caption(out, caption, s)
     return out
 
 
