@@ -85,6 +85,17 @@ class VideoView(QWidget):
         self._frame_info = (lines, estimated) if lines else None
         self.update()
 
+    def set_compare(self, mode: Optional[str], other: Optional[np.ndarray] = None,
+                    split: float = 0.5, label: str = "") -> None:
+        """Viewing aid: 'side' = original next to the in-between frame, 'slider' = original left
+        of a divider over the same image. Never in snapshots; measuring uses the main frame."""
+        self._compare = (mode, other, max(0.0, min(1.0, split)), label) if mode and other is not None else None
+        self.update()
+
+    def compare_mode(self) -> Optional[str]:
+        c = getattr(self, "_compare", None)
+        return c[0] if c else None
+
     def set_frame(self, frame: np.ndarray) -> None:
         self._frame = frame
         self.update()
@@ -143,10 +154,12 @@ class VideoView(QWidget):
     def snapshot_view(self) -> QImage:
         """Exactly what is on screen (zoom, lines, measurement, overlay), without HUD hints."""
         self._hide_hud = True
+        saved, self._compare = getattr(self, "_compare", None), None
         try:
             return self.grab().toImage()
         finally:
             self._hide_hud = False
+            self._compare = saved
             self.update()
 
     def snapshot_full(self) -> Optional[QImage]:
@@ -154,6 +167,7 @@ class VideoView(QWidget):
         if self._frame is None:
             return None
         saved = (self._zoom, self._view_cx, self._view_cy)
+        cmp_saved, self._compare = getattr(self, "_compare", None), None
         h, w = self._frame.shape[:2]
         self._zoom, self._view_cx, self._view_cy = 1.0, None, None
         img = QImage(w, h, QImage.Format_RGB888)
@@ -161,6 +175,7 @@ class VideoView(QWidget):
         self._paint_content(painter, w, h)
         painter.end()
         self._zoom, self._view_cx, self._view_cy = saved
+        self._compare = cmp_saved
         self.update()
         return img
 
@@ -231,13 +246,65 @@ class VideoView(QWidget):
             painter.end()
             return
 
-        self._paint_content(painter, self.width(), self.height())
+        cmp = getattr(self, "_compare", None)
+        if cmp and cmp[0] == "side":
+            self._paint_side(painter, cmp)
+        else:
+            self._paint_content(painter, self.width(), self.height())
         if not self._hide_hud:
             self._draw_zoom_badge(painter)
             self._draw_rubber_band(painter)
         if getattr(self, "_rec_badge", None):
             self._draw_rec_badge(painter)
         painter.end()
+
+    def _to_pixmap(self, frame: np.ndarray) -> QPixmap:
+        null_line = self._reference.null_line()
+        if self._overlay_side and null_line is not None:
+            frame = overlay_core.apply_overlay(frame, null_line, self._overlay_side, self._overlay_color,
+                                               self._overlay_alpha, self._reference.front_positive)
+        rgb = np.ascontiguousarray(frame[:, :, ::-1])
+        h, w = rgb.shape[:2]
+        return QPixmap.fromImage(QImage(rgb.data, w, h, 3 * w, QImage.Format_RGB888).copy())
+
+    def _compare_label(self, painter: QPainter, x: float, text: str, color: QColor) -> None:
+        painter.setFont(QFont("Barlow", 11, QFont.Bold))
+        w = painter.fontMetrics().horizontalAdvance(text) + 16
+        rect = QRectF(x, self.height() - 34, w, 24)
+        painter.fillRect(rect, color)
+        painter.setPen(QColor("#ffffff"))
+        painter.drawText(rect, Qt.AlignCenter, text)
+
+    def _paint_side(self, painter: QPainter, cmp) -> None:
+        """Left: the shown (estimated) frame, interactive. Right: the original, same zoom/pan."""
+        half = self.width() // 2
+        self._paint_content(painter, half, self.height())   # info bar stays in the left half
+        painter.save()
+        painter.setClipRect(QRectF(half, 0, self.width() - half, self.height()))
+        painter.translate(half, 0)
+        tl = self._src_to_widget((0, 0))
+        other = cmp[1]
+        painter.drawPixmap(QRectF(tl.x(), tl.y(), other.shape[1] * self._scale, other.shape[0] * self._scale),
+                           self._to_pixmap(other), QRectF(0, 0, other.shape[1], other.shape[0]))
+        self._draw_reference(painter, self._reference.null_line())
+        painter.restore()
+        painter.setPen(QPen(QColor("#ffffff"), 2))
+        painter.drawLine(QPointF(half, 0), QPointF(half, self.height()))
+        self._compare_label(painter, 10, "TUSSENBEELD (geschat)", QColor(255, 140, 0, 235))
+        self._compare_label(painter, half + 10, cmp[3] or "ORIGINEEL", QColor(30, 160, 70, 235))
+
+    def _paint_slider(self, painter: QPainter, target: QRectF) -> None:
+        _mode, other, split, label = self._compare
+        x = target.x() + split * target.width()
+        painter.save()
+        painter.setClipRect(QRectF(0, 0, max(0.0, x), self.height()))
+        painter.drawPixmap(target, self._to_pixmap(other), QRectF(0, 0, other.shape[1], other.shape[0]))
+        painter.restore()
+        painter.setPen(QPen(QColor("#ffffff"), 2))
+        painter.drawLine(QPointF(x, 0), QPointF(x, self.height()))
+        if not self._hide_hud:
+            self._compare_label(painter, max(10.0, x - 190), label or "ORIGINEEL", QColor(30, 160, 70, 235))
+            self._compare_label(painter, x + 10, "TUSSENBEELD", QColor(255, 140, 0, 235))
 
     def _draw_rec_badge(self, painter: QPainter) -> None:
         painter.setFont(QFont("Barlow", 16, QFont.Bold))
@@ -252,10 +319,13 @@ class VideoView(QWidget):
         lines, estimated = self._frame_info
         tag = "TUSSENBEELD (geschat)" if estimated else "ORIGINEEL"
         color = QColor(255, 140, 0, 235) if estimated else QColor(30, 160, 70, 235)
-        painter.setFont(QFont("Barlow", 12, QFont.Bold))
-        fm = painter.fontMetrics()
-        tag_w = fm.horizontalAdvance(tag) + 20
         info = "   ".join(lines)
+        for size in (12, 11, 10, 9, 8):         # shrink to fit (e.g. half width when comparing)
+            painter.setFont(QFont("Barlow", size, QFont.Bold))
+            fm = painter.fontMetrics()
+            tag_w = fm.horizontalAdvance(tag) + 20
+            if tag_w + fm.horizontalAdvance(info) + 30 <= width - 20:
+                break
         bar = QRectF(10, 10, min(width - 20, tag_w + fm.horizontalAdvance(info) + 30), 28)
         painter.fillRect(bar, QColor(0, 0, 0, 170))
         painter.fillRect(QRectF(bar.x(), bar.y(), tag_w, bar.height()), color)
@@ -283,6 +353,9 @@ class VideoView(QWidget):
         tl = self._src_to_widget((0, 0))
         target = QRectF(tl.x(), tl.y(), w * self._scale, h * self._scale)
         painter.drawPixmap(target, pix, QRectF(0, 0, w, h))
+        cmp = getattr(self, "_compare", None)
+        if cmp and cmp[0] == "slider" and cmp[1].shape[:2] == (h, w):
+            self._paint_slider(painter, target)
 
         painter.setRenderHint(QPainter.Antialiasing, True)
         self._draw_reference(painter, null_line)
@@ -360,6 +433,8 @@ class VideoView(QWidget):
     def mousePressEvent(self, event) -> None:
         if self._frame is None:
             return
+        if self.compare_mode() == "side" and event.position().x() > self._w:
+            return                              # right half = original, view only
         # Ctrl + drag = rubber-band zoom (works in any mode).
         if event.button() == Qt.LeftButton and self._ctrl(event):
             self._rubber_start = event.position()
@@ -463,7 +538,10 @@ class VideoView(QWidget):
             return
         if self._ctrl(event):
             factor = 1.2 if delta > 0 else (1.0 / 1.2)
-            self._zoom_at(event.position(), factor)
+            pos = event.position()
+            if self.compare_mode() == "side" and pos.x() > self._w:
+                pos = QPointF(pos.x() - self._w, pos.y())    # same point on the original half
+            self._zoom_at(pos, factor)
         else:
             # No modifier: step one frame (review mode reacts; live ignores).
             self.step_requested.emit(1 if delta < 0 else -1)

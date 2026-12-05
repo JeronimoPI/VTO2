@@ -166,5 +166,13 @@ class TestJumpOrderInWindow(unittest.TestCase):
         self.assertEqual(self.win.round_label.text(), "")
 
 
+def tearDownModule():
+    try:
+        from tests.qtclean import dispose_all
+    except ImportError:
+        from qtclean import dispose_all
+    dispose_all()
+
+
 if __name__ == "__main__":
     unittest.main()

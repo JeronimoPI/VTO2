@@ -87,6 +87,7 @@ class SettingsDialog(QDialog):
     source_changed = Signal()
     clip_changed = Signal(float, float)     # pre, post seconds
     interp_changed = Signal()
+    _bench_done = Signal(dict)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -305,8 +306,55 @@ class SettingsDialog(QDialog):
         form.addRow("Fragment rond afzet", self.fi_fragment)
         form.addRow("", self.fi_info)
         form.addRow("", self.fi_clear)
+        self.fi_bench = QPushButton("Snelheidstest")
+        self.fi_bench.setToolTip("Meet hoe snel deze computer tussenbeelden maakt (1080p) en geeft advies")
+        self.fi_bench.clicked.connect(self._run_bench)
+        self.fi_bench_apply = QPushButton("Advies toepassen")
+        self.fi_bench_apply.setVisible(False)
+        self.fi_bench_apply.clicked.connect(self._apply_bench)
+        row = QHBoxLayout()
+        row.addWidget(self.fi_bench)
+        row.addWidget(self.fi_bench_apply)
+        row.addStretch(1)
+        form.addRow("Deze computer", row)
+        self.fi_bench_result = QLabel("")
+        self.fi_bench_result.setWordWrap(True)
+        form.addRow("", self.fi_bench_result)
+        self._bench_done.connect(self._on_bench_done)
+        self._bench_advice = None
         self.set_interp(INTERP_DEFAULTS)
         return page
+
+    def _run_bench(self) -> None:
+        import threading
+
+        from ..video.interp import benchmark
+
+        self.fi_bench.setEnabled(False)
+        self.fi_bench_apply.setVisible(False)
+        self.fi_bench_result.setText("Bezig met meten… (enkele seconden; met AI langer)")
+        accel, mode = self.fi_accel.currentData(), self.capture_mode()
+        size = (int(mode["width"]), int(mode["height"]))          # measure at the camera resolution
+        threading.Thread(target=lambda: self._bench_done.emit(benchmark(size=size, gpu=accel)), daemon=True).start()
+
+    def _on_bench_done(self, results: dict) -> None:
+        from ..video.interp import recommend
+
+        advice = recommend(results, float(self.capture_mode()["fps"]), self.fi_fragment.value())
+        self._bench_advice = advice
+        self.fi_bench.setEnabled(True)
+        self.fi_bench_result.setText("\n".join(advice["rows"] + [advice["text"]]))
+        self.fi_bench_apply.setVisible(advice["method"] is not None)
+        lab = self.fi_bench_result
+        lab.setMinimumHeight(lab.heightForWidth(max(300, lab.width())))
+        self.resize(self.width(), max(self.height(), self.sizeHint().height()))
+
+    def _apply_bench(self) -> None:
+        a = self._bench_advice
+        if not a or a["method"] is None:
+            return
+        self.set_interp({**self.interp(), "enabled": True, "method": a["method"], "factor": a["factor"]})
+        self.interp_changed.emit()
 
     def set_interp(self, v: dict) -> None:
         v = {**INTERP_DEFAULTS, **(v or {})}

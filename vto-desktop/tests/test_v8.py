@@ -78,5 +78,13 @@ class TestAppIcon(unittest.TestCase):
         self.assertTrue(os.path.isfile(mod.icon_path()))
 
 
+def tearDownModule():
+    try:
+        from tests.qtclean import dispose_all
+    except ImportError:
+        from qtclean import dispose_all
+    dispose_all()
+
+
 if __name__ == "__main__":
     unittest.main()

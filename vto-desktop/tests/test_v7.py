@@ -269,5 +269,13 @@ class TestShortcutsTab(unittest.TestCase):
         self.assertTrue(all(keys.item(r, 0).text() for r in range(keys.rowCount())))
 
 
+def tearDownModule():
+    try:
+        from tests.qtclean import dispose_all
+    except ImportError:
+        from qtclean import dispose_all
+    dispose_all()
+
+
 if __name__ == "__main__":
     unittest.main()

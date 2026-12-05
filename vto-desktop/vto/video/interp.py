@@ -246,8 +246,11 @@ class Interpolator:
             except Exception as exc:  # noqa: BLE001
                 self._notice(f"Tussenbeeld berekenen mislukt: {exc}")
                 continue
-            if self.on_ready:
-                self.on_ready(v)
+            if self.on_ready and not self._stop:
+                try:
+                    self.on_ready(v)
+                except RuntimeError:            # receiver (window) already deleted
+                    return
 
 
 def frame_info(timeline: Timeline, v: int) -> Dict:
@@ -256,3 +259,79 @@ def frame_info(timeline: Timeline, v: int) -> Dict:
             "time_ms": timeline.time_ms(v), "source_fps": timeline.fps,
             "virtual_fps": timeline.virtual_fps, "factor": timeline.factor,
             "between": (i, min(i + 1, timeline.n - 1))}
+
+
+# ---- speed test -------------------------------------------------------------------------
+def _bench_pair(size: Tuple[int, int]) -> Tuple[np.ndarray, np.ndarray]:
+    """Two textured frames with a moving disk (deterministic)."""
+    import cv2
+
+    w, h = size
+    rng = np.random.default_rng(7)
+    base = cv2.GaussianBlur(rng.integers(0, 255, (h, w, 3), dtype=np.uint8), (0, 0), 3)
+    a, b = base.copy(), base.copy()
+    cv2.circle(a, (w // 3, h // 2), h // 8, (40, 200, 240), -1)
+    cv2.circle(b, (w // 3 + w // 40, h // 2), h // 8, (40, 200, 240), -1)
+    return a, b
+
+
+def benchmark(size: Tuple[int, int] = (1920, 1080), runs: int = 3, gpu: str = "auto",
+              methods=("flow", "rife")) -> Dict[str, Optional[float]]:
+    """Seconds per in-between frame for each method on this computer (None = not available)."""
+    import time
+
+    a, b = _bench_pair(size)
+    out: Dict[str, Optional[float]] = {}
+    for m in methods:
+        exe = rife_executable() if m == "rife" else None
+        if m == "rife" and not exe:
+            out[m] = None
+            continue
+        fn = (lambda: rife_interpolate(a, b, 0.5, exe, gpu)) if m == "rife" else (lambda: flow_interpolate(a, b, 0.5))
+        try:
+            fn()                                    # warm-up (library / model load)
+            t0 = time.perf_counter()
+            for _ in range(runs):
+                fn()
+            out[m] = (time.perf_counter() - t0) / runs
+        except Exception:  # noqa: BLE001
+            out[m] = None
+    return out
+
+
+PREP_LIMIT_S = 30.0       # preparing the take-off fragment should not take longer than this
+STEP_LIMIT_S = 0.25       # stepping feels immediate below this
+
+
+def recommend(results: Dict[str, Optional[float]], source_fps: float, fragment_s: float = 0.5,
+              speed: float = 0.5) -> Dict:
+    """Best method + multiplier for this computer, with a Dutch explanation per method."""
+    names = {"flow": "Ingebouwd", "rife": "AI (RIFE)"}
+    fps = source_fps if source_fps and source_fps > 0 else 30.0
+    originals = max(1, round(2 * fragment_s * fps))         # +- fragment around the take-off
+    rows, choice = [], None
+    for m in ("rife", "flow"):                              # RIFE first: better quality
+        t = results.get(m)
+        if t is None:
+            rows.append(f"{names[m]}: niet beschikbaar")
+            continue
+        prep = {f: originals * (f - 1) * t for f in (2, 4, 8)}
+        live = [f for f in (2, 4, 8) if fps * speed * (f - 1) * t <= 1.0]
+        rows.append(f"{names[m]}: {t * 1000:.0f} ms per tussenbeeld \u00b7 voorbereiden "
+                    + " / ".join(f"{f}\u00d7 {prep[f]:.0f} s" for f in (2, 4, 8))
+                    + (f" \u00b7 vloeiend afspelen tot {max(live)}\u00d7" if live else ""))
+        ok = [f for f in (8, 4, 2) if prep[f] <= PREP_LIMIT_S]
+        if choice is None and ok:
+            choice = (m, ok[0], prep[ok[0]], t, bool(live and max(live) >= ok[0]))
+    if choice is None:
+        avail = [(results[m], m) for m in ("flow", "rife") if results.get(m) is not None]
+        if not avail:
+            return {"method": None, "factor": None, "rows": rows,
+                    "text": "Geen methode werkte op deze computer; tussenbeelden worden afgeraden."}
+        t, m = min(avail)
+        choice = (m, 2, originals * t, t, False)
+    m, f, prep, t, live = choice
+    text = (f"Advies: {names[m]} {f}\u00d7. Fragment rond de afzet voorbereiden duurt ongeveer {prep:.0f} s"
+            + ("; stappen gaat direct." if t <= STEP_LIMIT_S else "; stappen per tussenbeeld kost even tijd.")
+            + (" Afspelen is vloeiend zonder voorbereiden." if live else " Gebruik 'Fragment voorbereiden' voor vloeiend afspelen."))
+    return {"method": m, "factor": f, "rows": rows, "text": text}

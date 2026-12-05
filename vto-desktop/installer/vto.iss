@@ -29,6 +29,9 @@ WizardStyle=modern
 SetupIconFile=..\assets\vto.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 ArchitecturesInstallIn64BitMode=x64compatible
+; 64-bit Windows 10 1809+ and Windows 11 (all editions; ARM64 PCs run it via x64 emulation)
+ArchitecturesAllowed=x64compatible
+MinVersion=10.0.17763
 PrivilegesRequired=admin
 
 [Languages]
