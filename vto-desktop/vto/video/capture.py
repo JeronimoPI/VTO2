@@ -103,6 +103,7 @@ class CaptureThread(QThread):
         self._output_path: Optional[str] = None
         self._burn = None
 
+        self._rate_cap: Optional[float] = None
         self._throttle = DisplayThrottle()
         self._latest = LatestFrame()
         self._stats_start: Optional[int] = None
@@ -123,6 +124,12 @@ class CaptureThread(QThread):
             return
 
         self.fps = sane_fps(source.fps)
+        # A capture device cannot deliver more than its negotiated rate: a higher measured rate
+        # only means frames were picked up in a burst after a stall (busy computer). Network
+        # sources often report nonsense rates, so they keep the measured value.
+        reported = float(getattr(source, "fps", 0) or 0)
+        self._rate_cap = (sane_fps(reported) if self.source_spec.get("type") == "device" and 1 < reported <= 1000
+                          else None)
         self.info.emit(f"Bron geopend: {getattr(source, 'mode_text', '') or f'~{self.fps:.0f} fps'}")
         import cv2
 
@@ -191,6 +198,8 @@ class CaptureThread(QThread):
         self._record_frames = []
         self._output_path = None
         fps = measured_fps([t / NS for t, _ in frames], self.fps)
+        if self._rate_cap and fps > self._rate_cap * 1.02:
+            fps = self._rate_cap
         frames = [f for _, f in frames]
         burn, self._burn = self._burn, None
 
