@@ -90,7 +90,7 @@ jobs:
         run: |
           python3 vto-desktop/tools/release_notes.py "$V" > notes.md
           cat notes.md
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dl
       - name: Collect installers
