@@ -38,7 +38,11 @@ def read(path: str) -> dict:
         raise ValueError(f"Het bestand kan niet gelezen worden ({exc.__class__.__name__}).") from exc
     if not isinstance(data, dict) or data.get("format") != FORMAT:
         raise ValueError("Dit is geen VTO-instellingenbestand.")
-    if int(data.get("version", 0)) > VERSION:
+    try:
+        version = int(data.get("version", 0))
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Het bestand is beschadigd.") from exc
+    if version > VERSION:
         raise ValueError("Dit bestand komt van een nieuwere VTO. Werk VTO eerst bij.")
     profiles = data.get("shortcut_profiles") or {}
     look = data.get("look") or {}
@@ -48,7 +52,18 @@ def read(path: str) -> dict:
     for name, keys in profiles.items():
         if isinstance(name, str) and name.strip() and isinstance(keys, dict):
             clean[name.strip()] = {a: k for a, k in keys.items() if isinstance(a, str) and isinstance(k, str)}
-    return {"shortcut_profiles": clean, "look": {k: v for k, v in look.items() if k in LOOK_KEYS and isinstance(v, dict)}}
+    kinds = {v: k for k, v in lines.CONFIG_KEYS.items()}
+    checked = {}
+    for key, value in look.items():                      # every value made valid BEFORE anything is saved
+        if not isinstance(value, dict):
+            continue
+        if key in kinds:
+            checked[key] = lines.line_style(kinds[key], value)
+        elif key == "line_render":
+            checked[key] = lines.render_opts(value)
+        elif key == "magnifier":
+            checked[key] = lines.magnifier_opts(value)
+    return {"shortcut_profiles": clean, "look": checked}
 
 
 def apply(config, data: dict, standard: str) -> str:
@@ -56,7 +71,7 @@ def apply(config, data: dict, standard: str) -> str:
     (hardware acceleration stays as it is on this computer). Returns a short summary."""
     profiles = dict(config.get("shortcut_profiles") or {})
     added = [n for n in data["shortcut_profiles"] if n not in profiles and n != standard]
-    replaced = [n for n in data["shortcut_profiles"] if n in profiles]
+    replaced = [n for n in data["shortcut_profiles"] if n in profiles and n != standard]
     for name, keys in data["shortcut_profiles"].items():
         if name != standard:
             profiles[name] = keys

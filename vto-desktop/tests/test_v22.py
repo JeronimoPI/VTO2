@@ -208,6 +208,31 @@ class TestSettingsFile(_Win):
             self.assertTrue(w.settings.io_label.property("warn"))
         self.assertEqual(self.cfg.get("shortcut_profiles"), {})
 
+    def test_damaged_values_never_break_the_next_start(self):
+        w = self.win()
+        p = os.path.join(self.tmp.name, "kapot.vto-settings")
+        json.dump({"format": "vto-settings", "version": 1, "shortcut_profiles": {"A": {"foul": 5}},
+                   "look": {"magnifier": {"factor": "abc"}, "null_line": {"width": "dik", "opacity": None,
+                                                                          "color": 123},
+                            "reference_line": "x", "line_render": {"antialias": 0}}}, open(p, "w"))
+        w._import_settings(p)
+        self.assertEqual(self.cfg.get("magnifier"), {"enabled": True, "factor": 4})
+        self.assertEqual(self.cfg.get("null_line")["width"], 1.0)
+        self.assertEqual(self.cfg.get("null_line")["color"], "#ff2d2d")
+        self.assertEqual(self.cfg.get("shortcut_profiles"), {"A": {}})
+        self.assertFalse(self.cfg.get("line_render")["antialias"])
+        cfg = Config(self.path)                                           # even a broken config.json
+        cfg.set("magnifier", {"factor": "abc"})
+        cfg.set("measure_line", {"width": [1], "color": None})
+        cfg.save()
+        w2 = self.win(Config(self.path))                                  # starts fine
+        self.assertEqual(w2.video._mag["factor"], 4)
+        self.assertEqual(w2.video.line_style("measure")["color"], "#00e0a4")
+        for bad in ([1], {"x": 1}, "v2"):
+            open(p, "w").write(json.dumps({"format": "vto-settings", "version": bad}))
+            w._import_settings(p)
+            self.assertIn("beschadigd", w.settings.io_label.text())
+
     def test_standard_never_overwritten(self):
         data = {"shortcut_profiles": {"Standaard": {"foul": "Q"}, "B": {}}, "look": {}}
         cfg = Config(os.path.join(self.tmp.name, "c.json"))

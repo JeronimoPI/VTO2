@@ -990,7 +990,7 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         render = lines.render_opts(self.config.get("line_render"))
         self.settings.look.set_render(render, self._hw_active, gl_supported())
         self.video.set_line_styles({k: self.settings.line_style(k) for k in lines.KINDS}, render)
-        self.settings.look.set_magnifier(self.config.get("magnifier") or {})
+        self.settings.look.set_magnifier(self.config.get("magnifier"))
         self.video.set_magnifier(**self.settings.look.magnifier())
 
     def _export_settings(self, path: str) -> None:
@@ -1013,7 +1013,11 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         except ValueError as exc:
             self.settings.show_io_result(f"Importeren mislukt: {exc}", False)
             return
-        summary = settings_io.apply(self.config, data, shortcuts.STANDARD)
+        try:
+            summary = settings_io.apply(self.config, data, shortcuts.STANDARD)
+        except OSError as exc:
+            self.settings.show_io_result(f"Importeren mislukt: {exc}", False)
+            return
         self.settings.set_profiles(self.config.get("shortcut_profiles") or {},
                                    self.config.get("shortcut_profile") or shortcuts.STANDARD)
         self._install_shortcuts()

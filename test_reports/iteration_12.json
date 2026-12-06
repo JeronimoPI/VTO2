@@ -1,0 +1,34 @@
+{
+  "summary": "VTO v22 desktop (PySide6 offscreen), backend/unit-level only. Full suite: 414 tests OK, 1 skipped (82 s). Smoke test: exit 0, errors []. New QA file tests/test_v22_qa.py has 24 tests: 22 pass, 2 fail. Both failures are in the robustness of settings import. (1) BUG 'NoneType has no attribute flush' on close is FIXED. Checks: subprocess with sys.stdout/stderr=None runs main.flush_streams() and exits 0 with no traceback. A control subprocess running the old sys.stdout.flush() reproduces the exact customer error, so the simulation is valid. Real streams are still flushed. A closed stream is tolerated. The full main() path (QApplication.exec patched to return 0, NDI scan off, temp config) with stdout/stderr None exits 0. main.py no longer calls sys.stdout.flush()/sys.stderr.flush(). The real Windows PyInstaller build could not be tested here. (2) Overlay anti-aliasing WORKS: soft 1 px edge. Away from the edge (distance > 1 px) the result matches the hard edge within 1 rounding step. Front and behind are complementary. Input frame untouched, dtype uint8. side=None, alpha 0 and line None return an unchanged copy. antialias=False keeps the hard edge. Default render option antialias is True. (3) Reference fine-tune WORKS: real QTest Alt+Right/Alt+Down key events move the last placed point 4 by 1 px each. The new position is saved to config and to the file on disk, and a restarted window reloads it. The point stops at the frame edge (799, 599) and is not moved onto its partner. With nothing selected the measuring point moves instead, and Esc (_remove_measurement) clears the selection. (4) Export/import WORKS for valid files: Exporteren button (QFileDialog mocked) adds the .vto-settings extension and writes format/version and profiles without hw_accel. Importeren button merges profiles, never writes 'Standaard', keeps this computer's hw_accel and applies antialias/null_line to config and view. An imported active profile updates the QShortcut keys at once. A round trip to a second config works, including the magnifier. Bad JSON, a wrong format, version 2, a non-dict top level, a missing file and a non-numeric version string are refused with a warning and change nothing. FAILURES: (a) a file whose 'version' is a list/dict raises an uncaught TypeError in settings_io.read. (b) Invalid values inside 'look' are not checked. Example: magnifier.factor 'abc' or a line width 'abc'. These are saved to config first, then _apply_look_settings raises ValueError. The bad config stays on disk, so the next VTO start crashes in MainWindow.__init__ (verified) until the user removes settings.json.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "vto/core/settings_io.py read()/apply() + MainWindow._import_settings", "issue": "Values inside 'look' are not validated. Importing a file with magnifier.factor='abc' or a line width/opacity that is not a number saves to config.json, then raises ValueError in _apply_look_settings (LineSettings.set_magnifier int(), lines.line_style float()). Because the bad config is already saved, every later MainWindow start crashes (verified with a restart). A hand-edited or corrupted .vto-settings file can stop VTO from starting.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "vto/core/settings_io.py read()", "issue": "int(data.get('version')) raises TypeError when version is a list or dict. It is not caught (only ValueError is caught), so the slot raises and the user gets no message. A non-numeric string gives a ValueError with a raw 'invalid literal' text instead of a readable reason."},
+      {"endpoint": "vto/core/lines.line_style", "issue": "A colour such as 123 (not a string) is passed through without checking. It could fail later in paint_color_btn or QColor."},
+      {"endpoint": "MainWindow._import_settings", "issue": "An OSError from config.save() during apply is not caught. Export catches OSError but import does not."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/vto-desktop/tests/test_v22_qa.py", "/app/vto-desktop/tests/test_v22.py"],
+  "action_items": [
+    "Check every value in settings_io.read: run each look entry through lines.line_style / render_opts / a magnifier sanitizer (factor int in allowed set, enabled bool). Refuse the file, or drop bad keys, BEFORE config.set/save, so a bad file can never break the next start.",
+    "In settings_io.read, wrap the version check: catch (TypeError, ValueError) and raise ValueError('Het bestand is beschadigd.').",
+    "Optional hardening: make LineSettings.set_magnifier and lines.line_style tolerate bad stored values (fall back to defaults), so a corrupted settings.json cannot stop VTO from starting.",
+    "Catch OSError from config.save in _import_settings and show it with show_io_result(..., False)."
+  ],
+  "critical_code_review_comments": [
+    "flush_streams is correct. It also catches OSError/ValueError (e.g. a closed stream). No other product code touches sys.stdout/stderr (tools/run_tests.py does, but it is a console tool, so that is fine).",
+    "coverage() uses the line's normal form. That is correct because geometry.line_through normalizes. If a non-normalized line is ever passed, the edge width will be wrong.",
+    "In set-reference mode, Alt+click places a point rather than selecting one, because the set-ref branch runs first. This is acceptable, but worth knowing.",
+    "apply(): 'replaced' can count the 'Standaard' profile if it is present in the existing config. This only affects the summary text."
+  ],
+  "updated_files": ["/app/vto-desktop/tests/test_v22_qa.py"],
+  "success_rate": {"backend": "22/24 new QA tests (92%); full suite 414/414 OK (1 skipped); smoke test OK", "frontend": "N/A (desktop app)"},
+  "seed_data_creation": "None. All tests use temp config directories.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run from /app/vto-desktop with QT_QPA_PLATFORM=offscreen. Full suite: python3 -m unittest discover -s tests (~82 s, expect 414 + 24 QA = 438). test_v22_qa: test_corrupt_magnifier_value_does_not_crash and test_list_version_does_not_crash fail until import validation is added. Set win._ndi_started=True on MainWindow in tests.",
+  "rca of the issue": "Customer close crash: in the windowed PyInstaller build there is no console, so sys.stdout and sys.stderr are None. main() called sys.stdout.flush() before os._exit, which raised AttributeError, and PyInstaller's bootloader showed the 'Failed to execute script main' dialog. Reproduced with a subprocess setting sys.stdout=None (same message). Fixed by flush_streams(), which skips None streams. Verified with a subprocess and with the full main() exit path."
+}
