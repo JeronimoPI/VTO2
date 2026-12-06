@@ -33,8 +33,11 @@ class TestBurnIn(unittest.TestCase):
         self.assertEqual(frame.max(), 0)
         self.assertTrue(_close(out[300, 300], RED))       # null line between 1 and 2
         self.assertTrue(_close(out[300, 590], RED))       # ... drawn across the full image
-        dashed = [_close(out[200, x], ORANGE) for x in range(120, 480)]
-        self.assertTrue(any(dashed) and not all(dashed))  # 20 cm line is dashed
+        solid = [_close(out[200, x], ORANGE) for x in range(120, 480)]
+        self.assertTrue(all(solid))                       # 20 cm line: solid by default
+        dashed = burn_reference(frame, PTS, ref_style={"style": "dash"})
+        dashed = [_close(dashed[200, x], ORANGE) for x in range(120, 480)]
+        self.assertTrue(any(dashed) and not all(dashed))  # ... dashed when chosen
         self.assertTrue(out[300, 100].any() and out[200, 500].any())  # point markers
         self.assertTrue(out[290:300, 106:120].max() > 200)            # number label
 

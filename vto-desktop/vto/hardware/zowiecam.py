@@ -65,6 +65,30 @@ class ZowieCamController:
             raise RuntimeError("No HTTP base URL configured for this control.")
         requests.get(self.http_base, params={param: value}, timeout=1.5)
 
+    def ping(self, timeout: float = 1.0) -> bool:
+        """True when the camera answers: VISCA power inquiry (81 09 04 00 FF) or the HTTP address.
+        Uses its own socket, so it never delays a control command."""
+        inquiry = bytes([0x81, 0x09, 0x04, 0x00, 0xFF])
+        try:
+            if self.protocol == "http":
+                import requests  # lazy
+
+                requests.get(self.http_base or f"http://{self.host}/", timeout=timeout)
+                return True
+            if self.protocol == "visca-tcp":
+                with socket.create_connection((self.host, self.port), timeout=timeout) as sock:
+                    sock.settimeout(timeout)
+                    sock.sendall(inquiry)
+                    return len(sock.recv(32)) > 0
+            packet = bytes([0x01, 0x10, 0x00, len(inquiry)]) + (0xFFFFFFF0).to_bytes(4, "big") + inquiry
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+                sock.settimeout(timeout)
+                sock.sendto(packet, (self.host, self.port))
+                data, _addr = sock.recvfrom(64)
+                return len(data) > 0
+        except Exception:  # noqa: BLE001 - any network trouble = no answer
+            return False
+
     # ---- controls ------------------------------------------------------------
     def set_shutter(self, value: int) -> None:
         # CAM_Shutter direct: 81 01 04 4A 00 00 0p 0q FF

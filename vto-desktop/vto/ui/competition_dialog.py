@@ -145,6 +145,7 @@ class CompetitionDialog(QDialog):
         btn_row = QHBoxLayout()
         btn_row.addStretch(1)
         close_btn = QPushButton("Sluiten")
+        close_btn.setObjectName("dialog-close")
         close_btn.clicked.connect(self.accept)
         btn_row.addWidget(close_btn)
         outer.addLayout(btn_row)

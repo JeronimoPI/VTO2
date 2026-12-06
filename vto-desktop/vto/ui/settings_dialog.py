@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QDialog,
     QFormLayout,
+    QFrame,
     QGroupBox,
     QHBoxLayout,
     QHeaderView,
@@ -26,6 +27,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPushButton,
+    QScrollArea,
     QSlider,
     QSpinBox,
     QTableWidget,
@@ -38,23 +40,13 @@ from PySide6.QtWidgets import (
 from ..system.network import list_network_adapters
 from ..video.sources import DEFAULT_MODE, FORMATS, FRAME_RATES, MAX_FPS_CHOICES, RESOLUTIONS, clip_memory_gb
 from . import shortcuts
+from .line_settings import LookSettings
 
-MEASURE_LINE = {"color": "#00e0a4", "opacity": 1.0}
-
-
-def measure_style(style) -> dict:
-    s = {**MEASURE_LINE, **(style or {})}
-    s["opacity"] = min(1.0, max(0.0, float(s["opacity"])))
-    return s
-
-
-def _paint_color_btn(btn, color: str) -> None:
-    from PySide6.QtGui import QColor
-
-    c = QColor(color)
-    text = "#000000" if 0.299 * c.red() + 0.587 * c.green() + 0.114 * c.blue() > 150 else "#ffffff"
-    btn.setText(color.upper())
-    btn.setStyleSheet(f"background:{color}; color:{text}; font-weight:700;")
+def _plain_hint(text: str) -> QLabel:
+    lab = QLabel(text)
+    lab.setWordWrap(True)
+    lab.setObjectName("Hint")
+    return lab
 
 
 INTERP_DEFAULTS = {"enabled": False, "factor": 2, "method": "flow", "accel": "auto", "cache_mb": 1024,
@@ -89,9 +81,8 @@ class SettingsDialog(QDialog):
     clip_changed = Signal(float, float)     # pre, post seconds
     max_fps_changed = Signal(int)
     theme_changed = Signal(str)
-    null_line_changed = Signal(dict)
-    measure_line_changed = Signal(dict)
-    shortcuts_changed = Signal(dict)       # {action: key} that differ from the defaults
+    shortcuts_changed = Signal(dict)
+    profiles_changed = Signal(dict, str)   # all own profiles, active name       # {action: key} that differ from the defaults
     interp_changed = Signal()
     _bench_done = Signal(dict)
 
@@ -256,6 +247,7 @@ class SettingsDialog(QDialog):
         fps_hint.setWordWrap(True)
         fps_hint.setObjectName("Hint")
         form.addRow("", fps_hint)
+        self._save_rows(form)
         return page
 
     # ---- Weergave -----------------------------------------------------------------
@@ -275,84 +267,87 @@ class SettingsDialog(QDialog):
         hint.setWordWrap(True)
         hint.setObjectName("Hint")
         form.addRow("", hint)
-        title = QLabel("NULLIJN")
-        title.setObjectName("SectionTitle")
-        form.addRow(title)
-        self.nl_visible = QCheckBox("Nullijn tonen (beeld en opgeslagen clip)")
-        self.nl_visible.setChecked(True)
-        self.nl_color_btn = QPushButton()
-        self.nl_color_btn.setToolTip("Kleur van de nullijn")
-        self.nl_color_btn.clicked.connect(self._pick_null_color)
-        self.nl_opacity = QSlider(Qt.Horizontal)
-        self.nl_opacity.setRange(0, 100)
-        self.nl_opacity.setValue(100)
-        self.nl_opacity_label = QLabel("100 %")
-        op_row = QHBoxLayout()
-        op_row.addWidget(self.nl_opacity, 1)
-        op_row.addWidget(self.nl_opacity_label)
-        self._nl_color = "#ff2d2d"
-        self._paint_null_color()
-        self.nl_visible.toggled.connect(lambda _v: self._emit_null_line())
-        self.nl_opacity.valueChanged.connect(lambda v: (self.nl_opacity_label.setText(f"{v} %"), self._emit_null_line()))
-        form.addRow("", self.nl_visible)
-        form.addRow("Kleur", self.nl_color_btn)
-        form.addRow("Zichtbaarheid", op_row)
-        nl_hint = QLabel("De nullijn is altijd 1 pixel dik. Meten en afkeuren werken ook als de lijn uit staat.")
-        nl_hint.setWordWrap(True)
-        nl_hint.setObjectName("Hint")
-        form.addRow("", nl_hint)
-        title = QLabel("MEETLIJN")
-        title.setObjectName("SectionTitle")
-        form.addRow(title)
-        self.ml_color_btn = QPushButton()
-        self.ml_color_btn.setToolTip("Kleur van de meetlijn (een overtreding blijft rood)")
-        self.ml_color_btn.clicked.connect(self._pick_measure_color)
-        self.ml_opacity = QSlider(Qt.Horizontal)
-        self.ml_opacity.setRange(0, 100)
-        self.ml_opacity.setValue(100)
-        self.ml_opacity_label = QLabel("100 %")
-        ml_row = QHBoxLayout()
-        ml_row.addWidget(self.ml_opacity, 1)
-        ml_row.addWidget(self.ml_opacity_label)
-        self._ml_color = MEASURE_LINE["color"]
-        _paint_color_btn(self.ml_color_btn, self._ml_color)
-        self.ml_opacity.valueChanged.connect(
-            lambda v: (self.ml_opacity_label.setText(f"{v} %"), self.measure_line_changed.emit(self.measure_line())))
-        form.addRow("Kleur", self.ml_color_btn)
-        form.addRow("Zichtbaarheid", ml_row)
-        ml_hint = QLabel("De meetlijn loopt door het meetpunt, evenwijdig aan de nullijn, en is altijd 1 pixel dik. "
-                         "Bij een overtreding is de lijn rood.")
-        ml_hint.setWordWrap(True)
-        ml_hint.setObjectName("Hint")
-        form.addRow("", ml_hint)
-        return page
+        self.look = LookSettings(form, page)
+        self.line_style_changed = self.look.line_style_changed
+        self.render_changed = self.look.render_changed
+        self.magnifier_changed = self.look.magnifier_changed
+        b = self.look.boxes
+        self.nl_visible, self.nl_opacity, self.nl_color_btn = b["null"].visible, b["null"].opacity, b["null"].color_btn
+        self.ml_opacity, self.ml_color_btn = b["measure"].opacity, b["measure"].color_btn
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setWidget(page)
+        return scroll
 
-    def _pick_measure_color(self) -> None:
-        from PySide6.QtGui import QColor
-        from PySide6.QtWidgets import QColorDialog
+    def line_style(self, kind: str) -> dict:
+        return self.look.boxes[kind].get()
 
-        c = QColorDialog.getColor(QColor(self._ml_color), self, "Kleur meetlijn")
-        if c.isValid():
-            self.set_measure_line({**self.measure_line(), "color": c.name()})
-            self.measure_line_changed.emit(self.measure_line())
+    def set_line_style(self, kind: str, style: dict) -> None:
+        self.look.boxes[kind].set(style)
+
+    def null_line(self) -> dict:
+        return self.line_style("null")
 
     def measure_line(self) -> dict:
-        return {"color": self._ml_color, "opacity": self.ml_opacity.value() / 100.0}
+        return self.line_style("measure")
 
-    def set_measure_line(self, style: dict) -> None:
-        st = measure_style(style)
-        self.ml_opacity.blockSignals(True)
-        self.ml_opacity.setValue(int(round(st["opacity"] * 100)))
-        self.ml_opacity.blockSignals(False)
-        self.ml_opacity_label.setText(f"{self.ml_opacity.value()} %")
-        self._ml_color = st["color"]
-        _paint_color_btn(self.ml_color_btn, self._ml_color)
+    # ---- Opslaan (in the Opname tab) ---------------------------------------------------
+    def _save_rows(self, form: QFormLayout) -> None:
+        title = QLabel("OPSLAAN")
+        title.setObjectName("SectionTitle")
+        form.addRow(title)
+        self.folder_btn = QPushButton("Map kiezen\u2026")
+        self.folder_btn.setObjectName("save-folder")
+        self.folder_label = QLabel("\u2014")
+        self.folder_label.setObjectName("Hint")
+        self.folder_label.setWordWrap(True)
+        self.prefix_edit = QLineEdit()
+        self.prefix_edit.setObjectName("save-prefix")
+        self.prefix_edit.setMaximumWidth(220)
+        form.addRow("Opslagmap", self.folder_btn)
+        form.addRow("", self.folder_label)
+        form.addRow("Bestandsnaam", self.prefix_edit)
+        form.addRow("", _plain_hint("Clips heten <naam>_001.mp4, <naam>_002.mp4, \u2026 in de gekozen map."))
+
+    def set_save_folder(self, folder: str) -> None:
+        self.folder_label.setText(folder or "Nog geen map gekozen")
+        self.folder_label.setToolTip(folder or "")
+
+    def add_page(self, widget: QWidget, title: str) -> None:
+        """Former separate windows (Meetinstellingen, Wedstrijd) as tabs, before Shortcuts."""
+        widget.setWindowFlags(Qt.Widget)
+        for btn in widget.findChildren(QPushButton, "dialog-close"):
+            btn.setVisible(False)
+        self.tabs.insertTab(self.tabs.count() - 1, widget, title)
 
     # ---- Shortcuts (every key can be changed by the operator) -------------------------
     def _shortcuts_page(self) -> QWidget:
         page = QWidget()
         lay = QVBoxLayout(page)
         lay.setContentsMargins(12, 12, 12, 12)
+        prof = QHBoxLayout()
+        prof_title = QLabel("PROFIEL")
+        prof_title.setObjectName("SectionTitle")
+        self.profile_combo = QComboBox()
+        self.profile_combo.setObjectName("shortcut-profile")
+        self.profile_combo.setMinimumWidth(200)
+        self.profile_combo.activated.connect(lambda _i: self.select_profile(self.profile_combo.currentText()))
+        self.profile_save_btn = QPushButton("Opslaan als\u2026")
+        self.profile_rename_btn = QPushButton("Hernoemen")
+        self.profile_delete_btn = QPushButton("Verwijderen")
+        self.pdf_btn = QPushButton("Overzicht als PDF\u2026")
+        self.pdf_btn.setObjectName("shortcuts-pdf")
+        self.profile_save_btn.clicked.connect(lambda: self._ask_profile_name("Profiel opslaan als", self.save_profile_as))
+        self.profile_rename_btn.clicked.connect(lambda: self._ask_profile_name("Profiel hernoemen", self.rename_profile))
+        self.profile_delete_btn.clicked.connect(self.delete_profile)
+        self.pdf_btn.clicked.connect(self._save_pdf)
+        for w in (prof_title, self.profile_combo, self.profile_save_btn, self.profile_rename_btn,
+                  self.profile_delete_btn):
+            prof.addWidget(w)
+        prof.addStretch(1)
+        prof.addWidget(self.pdf_btn)
+        lay.addLayout(prof)
         lab = QLabel("TOETSENBORD  \u00b7  klik op een toets en druk de nieuwe toets(combinatie)")
         lab.setObjectName("SectionTitle")
         lay.addWidget(lab)
@@ -396,8 +391,114 @@ class SettingsDialog(QDialog):
         note.setWordWrap(True)
         lay.addWidget(note)
         self._keys = dict(shortcuts.DEFAULTS)
-        self.set_shortcuts({})
+        self.set_profiles({}, shortcuts.STANDARD)
         return page
+
+    # ---- profiles ('Standaard' always exists and cannot be changed) ----------------------
+    def set_profiles(self, profiles: dict, active: str) -> None:
+        self._profiles = {n: dict(k) for n, k in (profiles or {}).items() if n != shortcuts.STANDARD}
+        self._active = active if active in self._profiles else shortcuts.STANDARD
+        self._fill_profiles()
+        self.set_shortcuts(self._profiles.get(self._active, {}))
+
+    def profiles(self) -> dict:
+        return {n: dict(k) for n, k in self._profiles.items()}
+
+    def active_profile(self) -> str:
+        return self._active
+
+    def _fill_profiles(self) -> None:
+        self.profile_combo.blockSignals(True)
+        self.profile_combo.clear()
+        self.profile_combo.addItems([shortcuts.STANDARD] + sorted(self._profiles, key=str.lower))
+        self.profile_combo.setCurrentText(self._active)
+        self.profile_combo.blockSignals(False)
+        standard = self._active == shortcuts.STANDARD
+        self.profile_rename_btn.setEnabled(not standard)
+        self.profile_delete_btn.setEnabled(not standard)
+        self.keys_reset_btn.setEnabled(not standard)
+        for ed in self._key_edits.values():
+            ed.setEnabled(not standard)
+
+    def _profiles_changed(self) -> None:
+        self._fill_profiles()
+        self.profiles_changed.emit(self.profiles(), self._active)
+        self.shortcuts_changed.emit(self.custom_shortcuts())
+
+    def select_profile(self, name: str) -> None:
+        if name != shortcuts.STANDARD and name not in self._profiles:
+            return
+        self._active = name
+        self.set_shortcuts(self._profiles.get(name, {}))
+        self._profiles_changed()
+        self._key_hint(f"Profiel \u2018{name}\u2019 is actief." + (
+            "  Standaard kun je niet aanpassen: kies \u2018Opslaan als\u2026\u2019 voor een eigen profiel."
+            if name == shortcuts.STANDARD else ""))
+
+    def _name_problem(self, name: str) -> str:
+        if not name:
+            return "Geef het profiel een naam."
+        if name.lower() == shortcuts.STANDARD.lower() or name.lower() in (n.lower() for n in self._profiles):
+            return f"Er is al een profiel \u2018{name}\u2019."
+        return ""
+
+    def save_profile_as(self, name: str) -> bool:
+        name = (name or "").strip()
+        problem = self._name_problem(name)
+        if problem:
+            self._key_hint(problem, True)
+            return False
+        self._profiles[name] = self.custom_shortcuts()
+        self._active = name
+        self._profiles_changed()
+        self._key_hint(f"Profiel \u2018{name}\u2019 opgeslagen en actief. Wijzig nu de toetsen.")
+        return True
+
+    def rename_profile(self, name: str) -> bool:
+        name = (name or "").strip()
+        if self._active == shortcuts.STANDARD:
+            return False
+        problem = "" if name == self._active else self._name_problem(name)
+        if problem:
+            self._key_hint(problem, True)
+            return False
+        self._profiles[name] = self._profiles.pop(self._active)
+        self._active = name
+        self._profiles_changed()
+        return True
+
+    def delete_profile(self) -> None:
+        if self._active == shortcuts.STANDARD:
+            return
+        gone = self._active
+        del self._profiles[gone]
+        self._active = shortcuts.STANDARD
+        self.set_shortcuts({})
+        self._profiles_changed()
+        self._key_hint(f"Profiel \u2018{gone}\u2019 verwijderd; Standaard is actief.")
+
+    def _ask_profile_name(self, title: str, apply) -> None:
+        from PySide6.QtWidgets import QInputDialog
+
+        start = "" if apply == self.save_profile_as else self._active
+        name, ok = QInputDialog.getText(self, title, "Naam van het profiel:", text=start)
+        if ok:
+            apply(name)
+
+    def _save_pdf(self) -> None:
+        import os
+
+        from PySide6.QtWidgets import QFileDialog
+
+        from .shortcut_pdf import write_pdf
+
+        default = os.path.join(os.path.expanduser("~"), f"VTO sneltoetsen - {self._active}.pdf")
+        path, _f = QFileDialog.getSaveFileName(self, "Sneltoetsen als PDF opslaan", default, "PDF (*.pdf)")
+        if path:
+            if not path.lower().endswith(".pdf"):
+                path += ".pdf"
+            write_pdf(path, self.shortcut_keys(), self._active)
+            self._key_hint(f"PDF opgeslagen: {path}")
 
     def _show_key(self, action: str) -> None:
         key = self._keys.get(action, "")
@@ -436,6 +537,8 @@ class SettingsDialog(QDialog):
             self._key_hint(f"{native} wordt al gebruikt voor \u2018{desc[taken[0]]}\u2019. Kies een andere toets.", True)
             return
         self._keys[action] = new
+        self._profiles[self._active] = self.custom_shortcuts()
+        self.profiles_changed.emit(self.profiles(), self._active)
         self._show_key(action)
         self._key_hint(f"\u2018{desc[action]}\u2019: " + (QKeySequence(new).toString(QKeySequence.NativeText)
                                                        if new else "geen toets") + " (opgeslagen)")
@@ -443,41 +546,11 @@ class SettingsDialog(QDialog):
 
     def _reset_keys(self) -> None:
         self.set_shortcuts({})
-        self._key_hint("Alle toetsen terug naar de standaard.")
+        if self._active != shortcuts.STANDARD:
+            self._profiles[self._active] = {}
+            self.profiles_changed.emit(self.profiles(), self._active)
+        self._key_hint("Alle toetsen van dit profiel terug naar de standaard.")
         self.shortcuts_changed.emit({})
-
-    def _paint_null_color(self) -> None:
-        _paint_color_btn(self.nl_color_btn, self._nl_color)
-
-    def _pick_null_color(self) -> None:
-        from PySide6.QtGui import QColor
-        from PySide6.QtWidgets import QColorDialog
-
-        c = QColorDialog.getColor(QColor(self._nl_color), self, "Kleur nullijn")
-        if c.isValid():
-            self.set_null_line({**self.null_line(), "color": c.name()})
-            self._emit_null_line()
-
-    def null_line(self) -> dict:
-        return {"visible": self.nl_visible.isChecked(), "color": self._nl_color,
-                "opacity": self.nl_opacity.value() / 100.0}
-
-    def set_null_line(self, style: dict) -> None:
-        from ..core.burn import null_style
-
-        st = null_style(style)
-        for wdg in (self.nl_visible, self.nl_opacity):
-            wdg.blockSignals(True)
-        self.nl_visible.setChecked(bool(st["visible"]))
-        self.nl_opacity.setValue(int(round(st["opacity"] * 100)))
-        self.nl_opacity_label.setText(f"{self.nl_opacity.value()} %")
-        for wdg in (self.nl_visible, self.nl_opacity):
-            wdg.blockSignals(False)
-        self._nl_color = st["color"]
-        self._paint_null_color()
-
-    def _emit_null_line(self) -> None:
-        self.null_line_changed.emit(self.null_line())
 
     def theme(self) -> str:
         return self.theme_combo.currentData()

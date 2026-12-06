@@ -10,7 +10,7 @@ import time
 from typing import List, Optional
 
 import numpy as np
-from PySide6.QtCore import QPoint, QProcess, QRect, Qt, QThread, QTimer, Signal
+from PySide6.QtCore import QPoint, QProcess, QRect, QRectF, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QGuiApplication, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
@@ -50,11 +50,13 @@ from .live_panel import LivePanel
 from .roi_controls import RoiWindowMixin
 from .up_next_window import UpNextWindow
 from . import shortcuts
+from ..core import lines
 from ..core.burn import make_burner
 from .results_dialog import ResultsDialog
 from .settings_dialog import SettingsDialog
 from . import style
-from .video_view import MODE_IDLE, MODE_MEASURE, VideoView
+from .slide_stack import SlideStack
+from .video_view import MODE_IDLE, MODE_MEASURE, gl_supported, make_video_view
 
 
 class _NdiScanThread(QThread):
@@ -213,6 +215,7 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         self._play_timer = QTimer(self)
         self._play_timer.timeout.connect(self._advance_clip)
 
+        self._migrate_shortcut_profiles()
         self._build_ui()
         self.review.interp_changed.connect(self._on_interp_factor)
         self.review.method_changed.connect(lambda _m: self._setup_interp())
@@ -220,6 +223,7 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         self.review.compare_changed.connect(self._update_compare)
         self.review.export_requested.connect(self._export_slowmo)
         self._restore_settings()
+        self._ask_keys_on_show = self.settings.active_profile() != shortcuts.STANDARD
         self._build_menu()
         self._install_shortcuts()
 
@@ -244,9 +248,13 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         self.camera_bar.gamma_changed.connect(lambda v: self._cam_call("set_gamma", v))
         self.camera_bar.noise_reduction_changed.connect(lambda v: self._cam_call("set_noise_reduction", v))
         self.camera = None
+        from .cam_status import LinkState
+
+        self._cam_link = LinkState()
+        self.camera_bar.set_link_state("idle")
         layout.addWidget(self.camera_bar)
 
-        self.video = VideoView()
+        self.video, self._hw_active = make_video_view(lines.render_opts(self.config.get("line_render"))["hw_accel"])
         self.video.reference_point_added.connect(self._on_reference_point_added)
         self.video.reference_complete.connect(self._persist_reference)
         self.video.measured.connect(self._on_measured)
@@ -267,16 +275,27 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         middle.addWidget(self.live_panel)
         layout.addLayout(middle, 1)
 
-        layout.addWidget(self._build_controls())
+        self._build_overlay_menu()
+        live_block = self._build_controls()
 
         self.review = ReviewControls()
-        self.review.setVisible(False)
         self.review.play_toggled.connect(self._on_play_toggled)
         self.review.step.connect(self._step_clip)
         self.review.speed_changed.connect(self._on_speed_changed)
         self.review.seek.connect(self._seek_clip)
-        layout.addWidget(self.review)
-        layout.addWidget(self._build_verdict_panel())
+        review_block = QWidget()
+        review_block.setObjectName("review-block")
+        rb = QVBoxLayout(review_block)
+        rb.setContentsMargins(0, 0, 0, 0)
+        rb.setSpacing(6)
+        rb.addWidget(self.review)
+        rb.addWidget(self._build_verdict_panel())
+        rb.addStretch(1)
+        self.bottom = SlideStack(live_block, review_block)
+        self.verdict_panel.setVisible(True)          # fixed height includes the Uitslag row
+        self.bottom.fit()
+        self.verdict_panel.setVisible(False)
+        layout.addWidget(self.bottom)
 
         self.status_label = QLabel("Ready. Select a video source and press Start.")
         self.status_label.setObjectName("StatusBar")
@@ -289,13 +308,17 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         lay.setContentsMargins(14, 10, 14, 10)
         lay.setSpacing(10)
 
+        from .branding import logo_badge
+
+        self.logo = logo_badge(52)
+        lay.addWidget(self.logo)
         title = QLabel("SOURCE")
         title.setObjectName("SectionTitle")
         lay.addWidget(title)
 
         self.active_source_label = QLabel("—")
         self.active_source_label.setObjectName("Readout")
-        self.active_source_label.setMinimumWidth(240)
+        self.active_source_label.setFixedWidth(self.SOURCE_LABEL_W)
         lay.addWidget(self.active_source_label)
 
         # The source + network controls now live in the settings window.
@@ -311,9 +334,11 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         self.settings.clip_changed.connect(self._on_clip_changed)
         self.settings.max_fps_changed.connect(self._on_max_fps_changed)
         self.settings.theme_changed.connect(self._on_theme_changed)
-        self.settings.null_line_changed.connect(self._on_null_line_changed)
-        self.settings.measure_line_changed.connect(self._on_measure_line_changed)
+        self.settings.line_style_changed.connect(self._on_line_style_changed)
+        self.settings.render_changed.connect(self._on_render_changed)
+        self.settings.magnifier_changed.connect(self._on_magnifier_changed)
         self.settings.shortcuts_changed.connect(self._on_shortcuts_changed)
+        self.settings.profiles_changed.connect(self._on_profiles_changed)
         self.settings.interp_changed.connect(self._on_interp_settings)
         self.settings.fi_clear.clicked.connect(self._clear_interp_cache)
         self._interp_ready.connect(self._on_interp_ready)
@@ -331,18 +356,18 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         self.foul_check.toggled.connect(self._on_foul_toggle)
         self.analysis.accepted.connect(self._persist_analysis)
         self.analysis.rejected.connect(self._persist_analysis)
-        self.analysis_btn = QPushButton("Meetinstellingen")
-        self.analysis_btn.setToolTip("Overtreding melden en de methode voor automatisch meten.")
-        self.analysis_btn.clicked.connect(self._open_analysis)
-        lay.addWidget(self.analysis_btn)
+        self.settings.add_page(self.analysis, "Meten")
+        self.settings.finished.connect(lambda _r: self._persist_analysis())
 
         self.competition = CompetitionDialog(self)
         self.competition.athletes_loaded.connect(self._on_athletes_loaded)
         self.competition.link_toggled.connect(self._on_link_toggled)
-        self.competition_btn = QPushButton("Wedstrijd")
-        self.competition_btn.setToolTip("Koppeling met Atletiek.nu: land, wedstrijd, onderdeel en groep.")
-        self.competition_btn.clicked.connect(lambda: self._show_dialog(self.competition))
-        lay.addWidget(self.competition_btn)
+        self.settings.add_page(self.competition, "Wedstrijd")
+        self.folder_btn = self.settings.folder_btn
+        self.folder_btn.clicked.connect(self._choose_folder)
+        self.prefix_edit = self.settings.prefix_edit
+        self.prefix_edit.setText(self.config.get("name_prefix", "VTO_sprong"))
+        self.prefix_edit.editingFinished.connect(self._persist_save_settings)
 
         self.results_dialog = ResultsDialog(self.results, lambda: self.config.get("save_folder", ""), self)
         self.results_dialog.open_clip.connect(self._open_clip_from_results)
@@ -363,14 +388,97 @@ class MainWindow(QMainWindow, RoiWindowMixin):
                                     "(volledig scherm op een tweede monitor).")
         self.up_next_btn.clicked.connect(self._open_up_next)
         lay.addWidget(self.up_next_btn)
-
-        lay.addStretch(1)
         self.start_btn = QPushButton("Start")
         self.start_btn.clicked.connect(self._toggle_capture)
         lay.addWidget(self.start_btn)
+        lay.addStretch(1)
+        lay.addWidget(self._build_measure_box())
+        self.mode_btn = QPushButton("Go to Review")
+        self.mode_btn.setCheckable(True)
+        self.mode_btn.setEnabled(False)
+        self.mode_btn.toggled.connect(self._on_mode_toggle)
+        lay.addWidget(self.mode_btn)
 
         self._on_source_type_changed(0)
         return bar
+
+    SOURCE_LABEL_W = 230
+
+    def _build_measure_box(self) -> QWidget:
+        """'Measure to null line' in the top bar: works in Live and Review."""
+        box = QWidget()
+        box.setObjectName("measure-box")
+        row = QHBoxLayout(box)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(8)
+        meas_title = QLabel("MEASURE TO NULL LINE")
+        meas_title.setObjectName("SectionTitle")
+        self.measure_btn = QPushButton("Measure")
+        self.measure_btn.setCheckable(True)
+        self.measure_btn.toggled.connect(self._on_measure_toggle)
+        self.readout = QLabel("— cm")
+        self.readout.setObjectName("Readout")
+        self.readout.setMinimumWidth(90)
+        self.auto_btn = QPushButton("Auto-meten")
+        self.auto_btn.setToolTip("VTO zoekt zelf het voorste punt van de schoen in dit frame.")
+        self.auto_btn.clicked.connect(self._auto_measure)
+        self.empty_btn = QPushButton("Leeg beeld")
+        self.empty_btn.setToolTip("Gebruik het huidige frame (niemand op de plank) als vergelijkingsbeeld.")
+        self.empty_btn.clicked.connect(self._set_empty_frame)
+        for w in (meas_title, self.measure_btn, self.readout, self.auto_btn, self.empty_btn):
+            row.addWidget(w)
+        return box
+
+    def _build_overlay_menu(self) -> None:
+        """Review only: vertical, semi-transparent column over the left of the picture."""
+        self.overlay_menu = QFrame(self.video)
+        self.overlay_menu.setObjectName("OverlayMenu")
+        col = QVBoxLayout(self.overlay_menu)
+        col.setContentsMargins(10, 10, 10, 10)
+        col.setSpacing(8)
+        self.ov_toggle = QPushButton("OVERLAY")
+        self.ov_toggle.setObjectName("OverlayToggle")
+        self.ov_toggle.setCheckable(True)
+        self.ov_toggle.setToolTip("Overlay aan of uit.")
+        self.ov_toggle.setStyleSheet("QPushButton#OverlayToggle:checked{background:#00e0a4;color:#0b0d10;"
+                                     "font-weight:700;}")
+        self.ov_toggle.toggled.connect(self._on_overlay_toggled)
+        col.addWidget(self.ov_toggle)
+        self.ov_group = QButtonGroup(self)
+        self.ov_front = QRadioButton("In front")
+        self.ov_behind = QRadioButton("Behind")
+        self.ov_front.setChecked(True)
+        for i, rb in enumerate((self.ov_front, self.ov_behind)):
+            self.ov_group.addButton(rb, i)
+            col.addWidget(rb)
+        self.ov_group.idToggled.connect(lambda _id, on: self._apply_overlay() if on else None)
+        self.color_btn = QPushButton("Colour")
+        self.color_btn.clicked.connect(self._pick_overlay_color)
+        col.addWidget(self.color_btn)
+        col.addWidget(QLabel("Opacity"))
+        self.alpha_slider = QSlider(Qt.Horizontal)
+        self.alpha_slider.setFixedWidth(130)
+        self.alpha_slider.setRange(0, 100)
+        self.alpha_slider.setValue(int(self.config.get("overlay", {}).get("alpha", 0.35) * 100))
+        self.alpha_slider.valueChanged.connect(self._apply_overlay)
+        col.addWidget(self.alpha_slider)
+        self.flip_btn = QPushButton("Flip side")
+        self.flip_btn.setToolTip("Swap which side counts as 'in front' if the overlay lands on the wrong side.")
+        self.flip_btn.clicked.connect(self._flip_overlay_side)
+        col.addWidget(self.flip_btn)
+        self.overlay_menu.adjustSize()
+        self.overlay_menu.move(12, 48)
+        self.overlay_menu.setVisible(False)
+
+    def _show_overlay_menu(self, on: bool) -> None:
+        self.overlay_menu.setVisible(on)
+        if on:
+            self.overlay_menu.raise_()
+        self.video.set_mag_keepout(QRectF(self.overlay_menu.geometry()) if on else None)
+
+    def _open_settings_page(self, page) -> None:
+        self.settings.tabs.setCurrentWidget(page)
+        self._open_settings()
 
     def _open_settings(self) -> None:
         self.settings.show()
@@ -391,7 +499,9 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         else:
             name = self._selected_ndi_name()
             txt = f"NDI: {name}" if name else "NDI: (geen bron gekozen)"
-        self.active_source_label.setText(txt)
+        fm = self.active_source_label.fontMetrics()
+        self.active_source_label.setText(fm.elidedText(txt, Qt.ElideRight, self.SOURCE_LABEL_W - 8))
+        self.active_source_label.setToolTip(txt)
 
     def _build_controls(self) -> QFrame:
         panel = QFrame()
@@ -442,106 +552,26 @@ class MainWindow(QMainWindow, RoiWindowMixin):
 
         row_a.addWidget(self._vsep())
 
-        meas_box = QVBoxLayout()
-        meas_title = QLabel("MEASURE TO NULL LINE")
-        meas_title.setObjectName("SectionTitle")
-        meas_row = QHBoxLayout()
-        self.measure_btn = QPushButton("Measure")
-        self.measure_btn.setCheckable(True)
-        self.measure_btn.toggled.connect(self._on_measure_toggle)
-        self.readout = QLabel("— cm")
-        self.readout.setObjectName("Readout")
-        meas_row.addWidget(self.measure_btn)
-        meas_row.addWidget(self.readout)
-        self.auto_btn = QPushButton("Auto-meten")
-        self.auto_btn.setToolTip("VTO zoekt zelf het voorste punt van de schoen in dit frame.")
-        self.auto_btn.clicked.connect(self._auto_measure)
-        meas_row.addWidget(self.auto_btn)
-        self.empty_btn = QPushButton("Leeg beeld")
-        self.empty_btn.setToolTip("Gebruik het huidige frame (niemand op de plank) als vergelijkingsbeeld.")
-        self.empty_btn.clicked.connect(self._set_empty_frame)
-        meas_row.addWidget(self.empty_btn)
-        meas_box.addWidget(meas_title)
-        meas_box.addLayout(meas_row)
-        row_a.addLayout(meas_box)
-
-        row_a.addStretch(1)
-
-        self.mode_btn = QPushButton("Go to Review")
-        self.mode_btn.setCheckable(True)
-        self.mode_btn.setEnabled(False)
-        self.mode_btn.toggled.connect(self._on_mode_toggle)
-        row_a.addWidget(self.mode_btn)
-        outer.addLayout(row_a)
-        outer.addWidget(self._build_roi_bar())
-
-        # ---- row B: overlay + save -----------------------------------------
-        row_b = QHBoxLayout()
-        row_b.setSpacing(18)
-
-        self.ov_toggle = QPushButton("OVERLAY")
-        self.ov_toggle.setObjectName("OverlayToggle")
-        self.ov_toggle.setCheckable(True)
-        self.ov_toggle.setToolTip("Overlay aan of uit.")
-        self.ov_toggle.setStyleSheet("QPushButton#OverlayToggle:checked{background:#00e0a4;color:#0b0d10;"
-                                     "font-weight:700;}")
-        self.ov_toggle.toggled.connect(self._on_overlay_toggled)
-        row_b.addWidget(self.ov_toggle)
-
-        self.ov_group = QButtonGroup(self)
-        self.ov_front = QRadioButton("In front")
-        self.ov_behind = QRadioButton("Behind")
-        self.ov_front.setChecked(True)
-        for i, rb in enumerate((self.ov_front, self.ov_behind)):
-            self.ov_group.addButton(rb, i)
-            row_b.addWidget(rb)
-        self.ov_group.idToggled.connect(lambda _id, on: self._apply_overlay() if on else None)
-
-        self.color_btn = QPushButton("Colour")
-        self.color_btn.clicked.connect(self._pick_overlay_color)
-        row_b.addWidget(self.color_btn)
-
-        row_b.addWidget(QLabel("Opacity"))
-        self.alpha_slider = QSlider(Qt.Horizontal)
-        self.alpha_slider.setFixedWidth(120)
-        self.alpha_slider.setRange(0, 100)
-        self.alpha_slider.setValue(int(self.config.get("overlay", {}).get("alpha", 0.35) * 100))
-        self.alpha_slider.valueChanged.connect(self._apply_overlay)
-        row_b.addWidget(self.alpha_slider)
-
-        self.flip_btn = QPushButton("Flip side")
-        self.flip_btn.setToolTip("Swap which side counts as 'in front' if the overlay lands on the wrong side.")
-        self.flip_btn.clicked.connect(self._flip_overlay_side)
-        row_b.addWidget(self.flip_btn)
-
-        row_b.addWidget(self._vsep())
-
-        save_title = QLabel("SAVE")
-        save_title.setObjectName("SectionTitle")
-        row_b.addWidget(save_title)
-        self.folder_btn = QPushButton("Choose folder…")
-        self.folder_btn.clicked.connect(self._choose_folder)
-        row_b.addWidget(self.folder_btn)
-        self.prefix_edit = QLineEdit(self.config.get("name_prefix", "VTO_sprong"))
-        self.prefix_edit.setFixedWidth(150)
-        self.prefix_edit.editingFinished.connect(self._persist_save_settings)
-        row_b.addWidget(self.prefix_edit)
-
-        row_b.addWidget(self._vsep())
+        photo_box = QVBoxLayout()
         photo_title = QLabel("FOTO")
         photo_title.setObjectName("SectionTitle")
-        row_b.addWidget(photo_title)
+        photo_row = QHBoxLayout()
         self.photo_view_btn = QPushButton("Zoals getoond")
         self.photo_view_btn.setToolTip("Bewaar precies wat je ziet (met zoom, nullijn en meting).")
         self.photo_view_btn.clicked.connect(lambda: self._save_photo(full=False))
-        row_b.addWidget(self.photo_view_btn)
         self.photo_full_btn = QPushButton("Volledig beeld")
         self.photo_full_btn.setToolTip("Bewaar het hele beeld met nullijn en meting, ook als je bent ingezoomd.")
         self.photo_full_btn.clicked.connect(lambda: self._save_photo(full=True))
-        row_b.addWidget(self.photo_full_btn)
-        row_b.addStretch(1)
-        outer.addLayout(row_b)
+        photo_row.addWidget(self.photo_view_btn)
+        photo_row.addWidget(self.photo_full_btn)
+        photo_box.addWidget(photo_title)
+        photo_box.addLayout(photo_row)
+        row_a.addLayout(photo_box)
+        row_a.addStretch(1)
+        outer.addLayout(row_a)
+        outer.addWidget(self._build_roi_bar())
 
+        outer.addStretch(1)
         self._update_color_swatch()
         return panel
 
@@ -577,11 +607,15 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         self.settings.set_capture_mode(src)
         self.settings.set_max_fps(self._max_fps())
         self.settings.set_theme(self.config.get("theme", style.DEFAULT_THEME))
-        self.settings.set_null_line(self.config.get("null_line") or {})
-        self.video.set_null_line_style(self.settings.null_line())
-        self.settings.set_measure_line(self.config.get("measure_line") or {})
-        self.video.set_measure_line_style(self.settings.measure_line())
-        self.settings.set_shortcuts(self.config.get("shortcuts") or {})
+        for kind, key in lines.CONFIG_KEYS.items():
+            self.settings.set_line_style(kind, self.config.get(key) or {})
+        render = lines.render_opts(self.config.get("line_render"))
+        self.settings.look.set_render(render, self._hw_active, gl_supported())
+        self.video.set_line_styles({k: self.settings.line_style(k) for k in lines.KINDS}, render)
+        self.settings.look.set_magnifier(self.config.get("magnifier") or {})
+        self.video.set_magnifier(**self.settings.look.magnifier())
+        self.settings.set_profiles(self.config.get("shortcut_profiles") or {},
+                                   self.config.get("shortcut_profile") or shortcuts.STANDARD)
         self.settings.set_clip_durations(float(self.config.get("pre_seconds", 3.0)),
                                          float(self.config.get("post_seconds", 5.0)))
         self._update_record_label()
@@ -609,7 +643,7 @@ class MainWindow(QMainWindow, RoiWindowMixin):
 
         folder = self.config.get("save_folder", "")
         if folder:
-            self.folder_btn.setText(self._short_path(folder))
+            self.settings.set_save_folder(folder)
 
         ov = self.config.get("overlay", {})
         side = ov.get("side")
@@ -855,7 +889,9 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         # Null line, 20 cm line and points 1-4 are burned into every saved clip.
         # ROI: the clip is cropped, so the burned lines use clip coordinates.
         self._warn_reference_outside()
-        self.capture.start_recording(path, burn=make_burner(self._recording_burner_points(), self.settings.null_line()))
+        self.capture.start_recording(path, burn=make_burner(
+            self._recording_burner_points(), self.settings.line_style("null"), self.settings.line_style("reference"),
+            self.settings.look.render()))
 
     def _on_recording_started(self) -> None:
         self._set_status(f"Opname… ({self.capture.pre_seconds:g} s voor + {self.capture.post_seconds:g} s na)")
@@ -904,20 +940,66 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         self._refresh_live()                    # foul rows use the theme colour
         self._set_status("Uitstraling: " + {"dark": "donker", "light": "licht"}[style.current()])
 
-    def _on_measure_line_changed(self, st: dict) -> None:
-        self.config.set("measure_line", st)
+    def _on_line_style_changed(self, kind: str, st: dict) -> None:
+        self.config.set(lines.CONFIG_KEYS[kind], st)
         self.config.save()
-        self.video.set_measure_line_style(st)
+        self.video.set_line_styles({kind: st})
+
+    def _on_render_changed(self, opts: dict) -> None:
+        self.config.set("line_render", opts)
+        self.config.save()
+        self.video.set_line_styles({}, opts)
+        self.settings.look.set_hw_status(opts["hw_accel"], self._hw_active, gl_supported())
+
+    def _on_magnifier_changed(self, mag: dict) -> None:
+        self.config.set("magnifier", mag)
+        self.config.save()
+        self.video.set_magnifier(**mag)
+
+    def _migrate_shortcut_profiles(self) -> None:
+        """Keys changed in 0.3.9 become the profile 'Mijn toetsen' (once)."""
+        profiles = self.config.get("shortcut_profiles")
+        if profiles is None:
+            custom = self.config.get("shortcuts") or {}
+            profiles = {shortcuts.MIGRATED: dict(custom)} if custom else {}
+            self.config.set("shortcut_profiles", profiles)
+            self.config.set("shortcut_profile", shortcuts.MIGRATED if custom else shortcuts.STANDARD)
+        active = self.config.get("shortcut_profile") or shortcuts.STANDARD
+        if active not in profiles:
+            active = shortcuts.STANDARD
+            self.config.set("shortcut_profile", active)
+        self.config.set("shortcuts", dict(profiles.get(active, {})))
+        self.config.save()
+
+    def _on_profiles_changed(self, profiles: dict, active: str) -> None:
+        self.config.set("shortcut_profiles", profiles)
+        self.config.set("shortcut_profile", active)
+        self.config.save()
+
+    def _ask_standard_keys(self) -> None:
+        """At start, with an own profile active: 'Terug naar de standaard sneltoetsen?' (Enter = Nee)."""
+        name = self.settings.active_profile()
+        box = QMessageBox(QMessageBox.Question, "Sneltoetsen", "Terug naar de standaard sneltoetsen?",
+                          QMessageBox.Yes | QMessageBox.No, self)
+        box.setInformativeText(f"Nu actief: profiel \u2018{name}\u2019. Kies Ja voor Standaard; je eigen profiel "
+                               "blijft bewaard in Instellingen \u2192 Shortcuts.")
+        box.button(QMessageBox.Yes).setText("Ja")
+        box.button(QMessageBox.No).setText("Nee")
+        box.setDefaultButton(QMessageBox.No)
+        box.setEscapeButton(QMessageBox.No)
+        box.finished.connect(lambda _r: self._on_keys_answer(box.clickedButton() is box.button(QMessageBox.Yes)))
+        self._keys_box = box
+        box.open()
+
+    def _on_keys_answer(self, standard: bool) -> None:
+        if standard:
+            self.settings.select_profile(shortcuts.STANDARD)
+            self._set_status("Standaard sneltoetsen actief.")
 
     def _on_shortcuts_changed(self, custom: dict) -> None:
         self.config.set("shortcuts", custom)
         self.config.save()
         self._install_shortcuts()
-
-    def _on_null_line_changed(self, st: dict) -> None:
-        self.config.set("null_line", st)
-        self.config.save()
-        self.video.set_null_line_style(st)
 
     def _max_fps(self) -> int:
         try:
@@ -1011,7 +1093,8 @@ class MainWindow(QMainWindow, RoiWindowMixin):
 
     def _on_mode_toggle(self, review_on: bool) -> None:
         self._review_mode = review_on
-        self.review.setVisible(review_on)
+        self.bottom.show_review(review_on)
+        self._show_overlay_menu(review_on)
         self.mode_btn.setText("Back to Live" if review_on else "Go to Review")
         self._refresh_verdict_panel()
         if review_on and self._clip_frames:
@@ -1486,7 +1569,35 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         )
         self.config.update("camera", host=host, port=port, protocol=protocol)
         self.config.save()
-        self._set_status(f"Camera verbonden: {host} ({protocol}).")
+        self._set_status(f"Verbinden met camera {host} ({protocol})\u2026")
+        self._start_cam_monitor(self.camera.ping)
+
+    def _start_cam_monitor(self, ping) -> None:
+        """Background check about every 2 s; the Connect button shows grey / green / red."""
+        from .cam_status import CamMonitor
+
+        self._stop_cam_monitor()
+        self.camera_bar.set_link_state(self._cam_link.connecting())
+        self._cam_monitor = CamMonitor(ping, parent=self)
+        self._cam_monitor.answered.connect(self._on_cam_answer)
+        self._cam_monitor.start()
+
+    def _stop_cam_monitor(self) -> None:
+        mon = getattr(self, "_cam_monitor", None)
+        if mon is not None:
+            mon.answered.disconnect(self._on_cam_answer)
+            mon.stop()
+            self._cam_monitor = None
+
+    def _on_cam_answer(self, ok: bool) -> None:
+        before = self._cam_link.state
+        state = self._cam_link.result(ok)
+        self.camera_bar.set_link_state(state)
+        if state == "lost" and before != "lost":
+            self._set_status("Camerabediening weggevallen: de camera antwoordt niet meer. VTO blijft het proberen.")
+        elif state == "ok" and before != "ok":
+            self._set_status("Camera verbonden: de camera antwoordt." if before == "wait" else
+                             "Camera antwoordt weer: de camerabediening werkt.")
 
     def _cam_call(self, method: str, value: int) -> None:
         if self.camera is None:
@@ -1864,9 +1975,7 @@ class MainWindow(QMainWindow, RoiWindowMixin):
 
     # ========================================================== auto measure
     def _open_analysis(self) -> None:
-        self.analysis.show()
-        self.analysis.raise_()
-        self.analysis.activateWindow()
+        self._open_settings_page(self.analysis)
 
     def _persist_analysis(self) -> None:
         self.config.set("auto_measure", self.analysis.values())
@@ -1997,13 +2106,9 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         if folder:
             self.config.set("save_folder", folder)
             self.config.save()
-            self.folder_btn.setText(self._short_path(folder))
+            self.settings.set_save_folder(folder)
 
     # ================================================================= misc
-    def _short_path(self, path: str) -> str:
-        base = os.path.basename(path.rstrip("/\\")) or path
-        return f"📁 {base}"
-
     def _set_status(self, msg: str) -> None:
         self.status_label.setText(msg)
 
@@ -2011,6 +2116,9 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         super().showEvent(event)
         # Run the NDI discovery shortly after the window is first shown. This both
         # fills the NDI list and triggers the macOS 'Local Network' permission prompt.
+        if self._ask_keys_on_show:          # decided at start-up (own profile active then)
+            self._ask_keys_on_show = False
+            QTimer.singleShot(0, self._ask_standard_keys)
         if not self._ndi_started:
             self._ndi_started = True
             QTimer.singleShot(300, self._start_ndi_scan)
@@ -2019,6 +2127,7 @@ class MainWindow(QMainWindow, RoiWindowMixin):
 
     def closeEvent(self, event) -> None:
         self._closing = True
+        self._stop_cam_monitor()
         self._stop_playback()
         if self._interp is not None:            # stop computing in-between frames
             self._interp.close()

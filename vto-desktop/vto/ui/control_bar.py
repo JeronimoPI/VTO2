@@ -141,7 +141,32 @@ class ZowieCamBar(QFrame):
         self.toggle_btn.blockSignals(True)
         self.toggle_btn.setChecked(on)
         self.toggle_btn.blockSignals(False)
-        self.toggle_btn.setText(("\u25b2" if on else "\u25bc") + "   CAM CONTROL")
+        self._paint_header()
+
+    LINK = {  # state: (button text, tooltip, header suffix)
+        "idle": ("Connect", "Niet verbonden. Klik om met de camera te verbinden.", ""),
+        "wait": ("Verbinden\u2026", "Wacht op antwoord van de camera\u2026", "  \u00b7  verbinden\u2026"),
+        "ok": ("Verbonden", "Verbonden: de camera antwoordt. Klik om opnieuw te verbinden.", "  \u00b7  verbonden"),
+        "lost": ("Geen antwoord", "De verbinding is weggevallen: de camera antwoordt niet meer. "
+                 "VTO blijft het proberen; klik om opnieuw te verbinden.", "  \u00b7  weggevallen"),
+    }
+
+    def set_link_state(self, state: str) -> None:
+        self._link = state
+        text, tip, _suffix = self.LINK[state]
+        self.connect_btn.setText(text)
+        self.connect_btn.setToolTip(tip)
+        self.connect_btn.setProperty("camstate", state)
+        self.connect_btn.style().unpolish(self.connect_btn)
+        self.connect_btn.style().polish(self.connect_btn)
+        self._paint_header()
+
+    def link_state(self) -> str:
+        return getattr(self, "_link", "idle")
+
+    def _paint_header(self) -> None:
+        arrow = "\u25b2" if self.toggle_btn.isChecked() else "\u25bc"
+        self.toggle_btn.setText(arrow + "   CAM CONTROL" + self.LINK[self.link_state()][2].upper())
 
     def is_expanded(self) -> bool:
         return self.toggle_btn.isChecked()

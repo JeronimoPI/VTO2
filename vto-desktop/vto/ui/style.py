@@ -131,6 +131,13 @@ QPushButton:checked, QToolButton:checked {{
     background-color: {c['accent']}; border-color: {c['accent']}; color: {c['on_accent']};
 }}
 QPushButton[ok="true"] {{ color: {c['good']}; }}
+QPushButton[camstate="ok"] {{ background-color: #1f8a5b; border-color: #1f8a5b; color: #ffffff; font-weight: 700; }}
+QPushButton[camstate="lost"] {{ background-color: #c62828; border-color: #c62828; color: #ffffff; font-weight: 700; }}
+QFrame#OverlayMenu {{
+    background-color: rgba({int(c['panel'][1:3], 16)}, {int(c['panel'][3:5], 16)}, {int(c['panel'][5:7], 16)}, 215);
+    border: 1px solid {c['border']}; border-radius: 8px;
+}}
+QFrame#OverlayMenu QRadioButton, QFrame#OverlayMenu QLabel {{ background: transparent; }}
 QToolButton#CollapseHeader {{
     border: none; background: transparent; color: {c['muted']};
     font-weight: 700; letter-spacing: 1px; padding: 2px 0;

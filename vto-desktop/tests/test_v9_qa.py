@@ -353,7 +353,7 @@ class TestMainWindowQA(unittest.TestCase):
             win = self._win(d, {"type": "device", "index": 0})
             win.settings.set_capture_mode({"width": 1280, "height": 720, "fps": 120, "fourcc": "YUY2"})
             win._update_active_source_label()
-            self.assertIn("1280\u00d7720 @ 120 fps", win.active_source_label.text())
+            self.assertIn("1280\u00d7720 @ 120 fps", win.active_source_label.toolTip())
             cam = FakeCamera(120, size=(72, 128))
             with mock.patch.object(capture_mod, "create_source", return_value=cam):
                 win._toggle_capture()
@@ -361,12 +361,12 @@ class TestMainWindowQA(unittest.TestCase):
                 while time.time() - t0 < 2.6:
                     self.app.processEvents()
                     time.sleep(0.02)
-                running = win.active_source_label.text()
+                running = win.active_source_label.toolTip()      # full text (label is shortened)
                 win._toggle_capture()
             self.assertIsNone(win.capture)
             print(f"\n[main window] running label: {running!r} -> stopped: {win.active_source_label.text()!r}")
             self.assertRegex(running, r"128\u00d772 \u00b7 1[0-3]\d fps")
-            self.assertIn("1280\u00d7720 @ 120 fps", win.active_source_label.text())
+            self.assertIn("1280\u00d7720 @ 120 fps", win.active_source_label.toolTip())
             from vto.config import Config
 
             saved = Config(win.config.path).get("source")
