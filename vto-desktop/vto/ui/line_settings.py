@@ -193,7 +193,7 @@ class LookSettings(QObject):
         return {"enabled": self.mag_on.isChecked(), "factor": int(self.mag_factor.currentData())}
 
     def set_magnifier(self, mag: dict) -> None:
-        m = {"enabled": True, "factor": 4, **(mag or {})}
+        m = lines.magnifier_opts(mag)
         for w in (self.mag_on, self.mag_factor):
             w.blockSignals(True)
         self.mag_on.setChecked(bool(m["enabled"]))

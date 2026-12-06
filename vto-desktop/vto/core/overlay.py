@@ -27,6 +27,15 @@ def half_plane_mask(shape: Sequence[int], line: Line, positive: bool) -> np.ndar
     return d >= 0 if positive else d < 0
 
 
+def coverage(shape: Sequence[int], line: Line, positive: bool) -> np.ndarray:
+    """Float mask (H, W) 0..1: like half_plane_mask but with a 1-pixel soft (anti-aliased) edge,
+    from each pixel's distance to the line (the line is in normal form: distance in pixels)."""
+    h, w = int(shape[0]), int(shape[1])
+    a, b, c = (np.float32(v) for v in line)
+    d = a * np.arange(w, dtype=np.float32)[None, :] + b * np.arange(h, dtype=np.float32)[:, None] + c
+    return np.clip(d + 0.5 if positive else 0.5 - d, 0.0, 1.0)
+
+
 def apply_overlay(
     frame: np.ndarray,
     line: Optional[Line],
@@ -34,6 +43,7 @@ def apply_overlay(
     color_bgr: Sequence[int],
     alpha: float,
     front_positive: bool = True,
+    antialias: bool = False,
 ) -> np.ndarray:
     """Return a copy of frame with the chosen half-plane tinted.
 
@@ -47,6 +57,10 @@ def apply_overlay(
     if alpha == 0.0:
         return out
     positive = front_positive if side == SIDE_FRONT else (not front_positive)
+    if antialias:
+        weight = (coverage(frame.shape, line, positive) * np.float32(alpha))[:, :, None]
+        color = np.array(color_bgr[:3], dtype=np.float32)
+        return (out.astype(np.float32) * (1.0 - weight) + color * weight + 0.5).astype(out.dtype)
     mask = half_plane_mask(frame.shape, line, positive)
     color = np.array(color_bgr[:3], dtype=np.float32)
     region = out[mask].astype(np.float32)

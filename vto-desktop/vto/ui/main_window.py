@@ -256,6 +256,7 @@ class MainWindow(QMainWindow, RoiWindowMixin):
 
         self.video, self._hw_active = make_video_view(lines.render_opts(self.config.get("line_render"))["hw_accel"])
         self.video.reference_point_added.connect(self._on_reference_point_added)
+        self.video.reference_point_moved.connect(lambda _i: self._persist_reference())
         self.video.reference_complete.connect(self._persist_reference)
         self.video.measured.connect(self._on_measured)
         self.video.status.connect(self._set_status)
@@ -339,6 +340,8 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         self.settings.magnifier_changed.connect(self._on_magnifier_changed)
         self.settings.shortcuts_changed.connect(self._on_shortcuts_changed)
         self.settings.profiles_changed.connect(self._on_profiles_changed)
+        self.settings.export_requested.connect(self._export_settings)
+        self.settings.import_requested.connect(self._import_settings)
         self.settings.interp_changed.connect(self._on_interp_settings)
         self.settings.fi_clear.clicked.connect(self._clear_interp_cache)
         self._interp_ready.connect(self._on_interp_ready)
@@ -443,7 +446,16 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         self.ov_toggle.setStyleSheet("QPushButton#OverlayToggle:checked{background:#00e0a4;color:#0b0d10;"
                                      "font-weight:700;}")
         self.ov_toggle.toggled.connect(self._on_overlay_toggled)
-        col.addWidget(self.ov_toggle)
+        self.ov_fold_btn = QPushButton("\u25c0")
+        self.ov_fold_btn.setObjectName("overlay-fold")
+        self.ov_fold_btn.setFixedWidth(30)
+        self.ov_fold_btn.setToolTip("Overlay-menu opzij schuiven (het lipje links brengt het terug).")
+        self.ov_fold_btn.clicked.connect(lambda: self._fold_overlay_menu(True))
+        top = QHBoxLayout()
+        top.setSpacing(6)
+        top.addWidget(self.ov_toggle, 1)
+        top.addWidget(self.ov_fold_btn)
+        col.addLayout(top)
         self.ov_group = QButtonGroup(self)
         self.ov_front = QRadioButton("In front")
         self.ov_behind = QRadioButton("Behind")
@@ -469,12 +481,33 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         self.overlay_menu.adjustSize()
         self.overlay_menu.move(12, 48)
         self.overlay_menu.setVisible(False)
+        # Folded away: only a small tab at the left edge of the picture.
+        self.overlay_tab = QPushButton("\u25b6\nO\nV\nE\nR\nL\nA\nY", self.video)
+        self.overlay_tab.setObjectName("OverlayTab")
+        self.overlay_tab.setToolTip("Overlay-menu terughalen.")
+        self.overlay_tab.setStyleSheet("QPushButton#OverlayTab { padding: 6px 4px; font-size: 10px; font-weight: 700; "
+                                       "border-top-left-radius: 0; border-bottom-left-radius: 0; }")
+        self.overlay_tab.setFixedWidth(24)
+        self.overlay_tab.adjustSize()
+        self.overlay_tab.move(0, 48)
+        self.overlay_tab.clicked.connect(lambda: self._fold_overlay_menu(False))
+        self.overlay_tab.setVisible(False)
+        self._overlay_folded = bool(self.config.get("overlay_menu_folded", False))
+
+    def _fold_overlay_menu(self, folded: bool) -> None:
+        self._overlay_folded = folded
+        self.config.set("overlay_menu_folded", folded)
+        self.config.save()
+        self._show_overlay_menu(self._review_mode)
 
     def _show_overlay_menu(self, on: bool) -> None:
-        self.overlay_menu.setVisible(on)
+        folded = self._overlay_folded
+        self.overlay_menu.setVisible(on and not folded)
+        self.overlay_tab.setVisible(on and folded)
+        shown = self.overlay_tab if folded else self.overlay_menu
         if on:
-            self.overlay_menu.raise_()
-        self.video.set_mag_keepout(QRectF(self.overlay_menu.geometry()) if on else None)
+            shown.raise_()
+        self.video.set_mag_keepout(QRectF(shown.geometry()) if on else None)
 
     def _open_settings_page(self, page) -> None:
         self.settings.tabs.setCurrentWidget(page)
@@ -607,13 +640,7 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         self.settings.set_capture_mode(src)
         self.settings.set_max_fps(self._max_fps())
         self.settings.set_theme(self.config.get("theme", style.DEFAULT_THEME))
-        for kind, key in lines.CONFIG_KEYS.items():
-            self.settings.set_line_style(kind, self.config.get(key) or {})
-        render = lines.render_opts(self.config.get("line_render"))
-        self.settings.look.set_render(render, self._hw_active, gl_supported())
-        self.video.set_line_styles({k: self.settings.line_style(k) for k in lines.KINDS}, render)
-        self.settings.look.set_magnifier(self.config.get("magnifier") or {})
-        self.video.set_magnifier(**self.settings.look.magnifier())
+        self._apply_look_settings()
         self.settings.set_profiles(self.config.get("shortcut_profiles") or {},
                                    self.config.get("shortcut_profile") or shortcuts.STANDARD)
         self.settings.set_clip_durations(float(self.config.get("pre_seconds", 3.0)),
@@ -955,6 +982,47 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         self.config.set("magnifier", mag)
         self.config.save()
         self.video.set_magnifier(**mag)
+
+    def _apply_look_settings(self) -> None:
+        """Lines, drawing options and magnifier from config -> Instellingen + view."""
+        for kind, key in lines.CONFIG_KEYS.items():
+            self.settings.set_line_style(kind, self.config.get(key) or {})
+        render = lines.render_opts(self.config.get("line_render"))
+        self.settings.look.set_render(render, self._hw_active, gl_supported())
+        self.video.set_line_styles({k: self.settings.line_style(k) for k in lines.KINDS}, render)
+        self.settings.look.set_magnifier(self.config.get("magnifier"))
+        self.video.set_magnifier(**self.settings.look.magnifier())
+
+    def _export_settings(self, path: str) -> None:
+        from ..core import settings_io
+        from ..version import get_version
+
+        try:
+            settings_io.write(path, self.config, get_version())
+        except OSError as exc:
+            self.settings.show_io_result(f"Exporteren mislukt: {exc}", False)
+            return
+        n = len(self.config.get("shortcut_profiles") or {})
+        self.settings.show_io_result(f"Ge\u00ebxporteerd: {n} profiel(en) + lijninstellingen \u2192 {os.path.basename(path)}")
+
+    def _import_settings(self, path: str) -> None:
+        from ..core import settings_io
+
+        try:
+            data = settings_io.read(path)
+        except ValueError as exc:
+            self.settings.show_io_result(f"Importeren mislukt: {exc}", False)
+            return
+        try:
+            summary = settings_io.apply(self.config, data, shortcuts.STANDARD)
+        except OSError as exc:
+            self.settings.show_io_result(f"Importeren mislukt: {exc}", False)
+            return
+        self.settings.set_profiles(self.config.get("shortcut_profiles") or {},
+                                   self.config.get("shortcut_profile") or shortcuts.STANDARD)
+        self._install_shortcuts()
+        self._apply_look_settings()
+        self.settings.show_io_result(f"Ge\u00efmporteerd: {summary}.")
 
     def _migrate_shortcut_profiles(self) -> None:
         """Keys changed in 0.3.9 become the profile 'Mijn toetsen' (once)."""
@@ -1473,6 +1541,8 @@ class MainWindow(QMainWindow, RoiWindowMixin):
     def _nudge_measure(self, dx: int, dy: int) -> None:
         """Move the measuring point one source pixel (not while typing in a text field)."""
         if isinstance(QApplication.focusWidget(), QLineEdit):
+            return
+        if not self._review_mode and self.video.nudge_reference(dx, dy):   # live: selected reference point
             return
         self.video.nudge_measure(dx, dy)
 
