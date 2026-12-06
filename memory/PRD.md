@@ -339,3 +339,11 @@ Approved plan "VTO 0.4.0" (phase 1) + user extra: Atletiek Events logo top-left 
 - Branding: assets/atletiek_events.png (in vto.spec datas), ui/branding.py logo_badge + Splash (5 s, version,
   newest version only if GitHub answers within 2.5 s; click skips). main.py shows splash then window.
 - tests/test_v20.py (23). Full suite 398 OK. Validation 47593900258 green on 3 OS (first run: Windows test read the shortened source label; now tooltip). Release 47594869070: v0.4.0 PUBLISHED (VTO2 + VTO-releases).
+
+## 2026-12-06 — after 0.4.0 (local only, NOT on GitHub / not released; next = 0.4.1)
+- Magnifier: _mag_follow -> _mag_src (source point the lens follows after keyboard moves). Alt+arrows =
+  measuring point; ROI arrow nudge = middle of the moved edge (roi_overlay.nudge_roi). Lens label shows
+  "4× · punt N" while setting references and "4× · kader" while editing the recording frame.
+- Overlay menu fold: ◀ button (ov_fold_btn) -> small vertical tab "▶ OVERLAY" (overlay_tab) at the left edge;
+  config overlay_menu_folded remembered; magnifier keep-out = whichever is visible.
+- tests/test_v21.py (5). Full suite 403 OK.

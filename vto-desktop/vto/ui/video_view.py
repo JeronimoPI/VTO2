@@ -85,7 +85,7 @@ class _ViewCore(RoiMixin):
         self._render = lines.render_opts()
         self._mag = {"enabled": True, "factor": 4}
         self._mag_pos: Optional[QPointF] = None      # mouse position (widget)
-        self._mag_follow = False                     # Alt+arrows: lens follows the measuring point
+        self._mag_src = None                         # keyboard: lens follows this source point
         self._mag_keepout: Optional[QRectF] = None   # e.g. the Overlay menu
         self._pix_cache = None
 
@@ -136,7 +136,7 @@ class _ViewCore(RoiMixin):
 
     def leaveEvent(self, event) -> None:
         self._mag_pos = None
-        self._mag_follow = False
+        self._mag_src = None
         self.update()
 
     def nudge_measure(self, dx: int, dy: int) -> bool:
@@ -147,7 +147,7 @@ class _ViewCore(RoiMixin):
         x = min(max(0.0, self._measure_point[0] + dx), w - 1.0)
         y = min(max(0.0, self._measure_point[1] + dy), h - 1.0)
         self._measure_auto = False
-        self._mag_follow = True
+        self._mag_src = (x, y)
         self._do_measure((x, y))
         return True
 
@@ -436,8 +436,8 @@ class _ViewCore(RoiMixin):
     MAG_RADIUS = 80
 
     def _mag_centre(self) -> Optional[QPointF]:
-        if self._mag_follow and self._measure_point is not None:
-            return self._src_to_widget(self._measure_point)
+        if self._mag_src is not None:
+            return self._src_to_widget(self._mag_src)
         return self._mag_pos
 
     def _mag_lens(self, c: QPointF) -> QRectF:
@@ -459,6 +459,15 @@ class _ViewCore(RoiMixin):
             x = k.right() + r + 4                                  # step aside for the menu
         x, y = min(max(x, r), W - r), min(max(y, r), H - r)
         return QRectF(x - r, y - r, 2 * r, 2 * r)
+
+    def _mag_label(self, f: float) -> str:
+        """Zoom factor, plus what is being placed: the next reference point or the recording frame."""
+        text = f"{int(f)}\u00d7"
+        if self._mode == MODE_SET_REF and self._reference.next_unset_index() is not None:
+            return text + f"  \u00b7  punt {self._reference.next_unset_index()}"
+        if getattr(self, "_roi_edit", False) and self._roi:
+            return text + "  \u00b7  kader"
+        return text
 
     def _draw_magnifier(self, painter: QPainter) -> None:
         c = self._mag_centre()
@@ -495,7 +504,7 @@ class _ViewCore(RoiMixin):
         painter.drawEllipse(lens)
         painter.setPen(QColor("#d7dbe2"))
         painter.setFont(QFont("Barlow", 9, QFont.Bold))
-        painter.drawText(QRectF(lens.left(), lens.bottom() - 22, lens.width(), 16), Qt.AlignCenter, f"{int(f)}\u00d7")
+        painter.drawText(QRectF(lens.left(), lens.bottom() - 22, lens.width(), 16), Qt.AlignCenter, self._mag_label(f))
         painter.restore()
 
     def _draw_zoom_badge(self, painter: QPainter) -> None:
@@ -654,7 +663,7 @@ class _ViewCore(RoiMixin):
 
     def mouseMoveEvent(self, event) -> None:
         self._mag_pos = event.position()
-        self._mag_follow = False
+        self._mag_src = None
         if self._mag["enabled"]:
             self.update()
         if self._roi_move(event.position()):

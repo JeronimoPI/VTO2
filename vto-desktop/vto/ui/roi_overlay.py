@@ -51,6 +51,10 @@ class RoiMixin:
             return True                   # e.g. Up on a side edge: swallow, do nothing
         h, w = self._frame.shape[:2]
         self._set_roi_value(roi_core.move_edge(self._roi, self._roi_sel, delta, w, h), final=True)
+        x, y, rw, rh = self._roi                       # magnifier follows the moved edge
+        self._mag_src = {"left": (x, y + rh / 2), "right": (x + rw, y + rh / 2),
+                         "top": (x + rw / 2, y), "bottom": (x + rw / 2, y + rh)}[self._roi_sel]
+        self.update()
         return True
 
     # ---- geometry -------------------------------------------------------------------

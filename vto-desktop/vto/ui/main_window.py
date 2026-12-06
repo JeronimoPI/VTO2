@@ -443,7 +443,16 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         self.ov_toggle.setStyleSheet("QPushButton#OverlayToggle:checked{background:#00e0a4;color:#0b0d10;"
                                      "font-weight:700;}")
         self.ov_toggle.toggled.connect(self._on_overlay_toggled)
-        col.addWidget(self.ov_toggle)
+        self.ov_fold_btn = QPushButton("\u25c0")
+        self.ov_fold_btn.setObjectName("overlay-fold")
+        self.ov_fold_btn.setFixedWidth(30)
+        self.ov_fold_btn.setToolTip("Overlay-menu opzij schuiven (het lipje links brengt het terug).")
+        self.ov_fold_btn.clicked.connect(lambda: self._fold_overlay_menu(True))
+        top = QHBoxLayout()
+        top.setSpacing(6)
+        top.addWidget(self.ov_toggle, 1)
+        top.addWidget(self.ov_fold_btn)
+        col.addLayout(top)
         self.ov_group = QButtonGroup(self)
         self.ov_front = QRadioButton("In front")
         self.ov_behind = QRadioButton("Behind")
@@ -469,12 +478,33 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         self.overlay_menu.adjustSize()
         self.overlay_menu.move(12, 48)
         self.overlay_menu.setVisible(False)
+        # Folded away: only a small tab at the left edge of the picture.
+        self.overlay_tab = QPushButton("\u25b6\nO\nV\nE\nR\nL\nA\nY", self.video)
+        self.overlay_tab.setObjectName("OverlayTab")
+        self.overlay_tab.setToolTip("Overlay-menu terughalen.")
+        self.overlay_tab.setStyleSheet("QPushButton#OverlayTab { padding: 6px 4px; font-size: 10px; font-weight: 700; "
+                                       "border-top-left-radius: 0; border-bottom-left-radius: 0; }")
+        self.overlay_tab.setFixedWidth(24)
+        self.overlay_tab.adjustSize()
+        self.overlay_tab.move(0, 48)
+        self.overlay_tab.clicked.connect(lambda: self._fold_overlay_menu(False))
+        self.overlay_tab.setVisible(False)
+        self._overlay_folded = bool(self.config.get("overlay_menu_folded", False))
+
+    def _fold_overlay_menu(self, folded: bool) -> None:
+        self._overlay_folded = folded
+        self.config.set("overlay_menu_folded", folded)
+        self.config.save()
+        self._show_overlay_menu(self._review_mode)
 
     def _show_overlay_menu(self, on: bool) -> None:
-        self.overlay_menu.setVisible(on)
+        folded = self._overlay_folded
+        self.overlay_menu.setVisible(on and not folded)
+        self.overlay_tab.setVisible(on and folded)
+        shown = self.overlay_tab if folded else self.overlay_menu
         if on:
-            self.overlay_menu.raise_()
-        self.video.set_mag_keepout(QRectF(self.overlay_menu.geometry()) if on else None)
+            shown.raise_()
+        self.video.set_mag_keepout(QRectF(shown.geometry()) if on else None)
 
     def _open_settings_page(self, page) -> None:
         self.settings.tabs.setCurrentWidget(page)
