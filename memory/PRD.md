@@ -347,3 +347,17 @@ Approved plan "VTO 0.4.0" (phase 1) + user extra: Atletiek Events logo top-left 
 - Overlay menu fold: ◀ button (ov_fold_btn) -> small vertical tab "▶ OVERLAY" (overlay_tab) at the left edge;
   config overlay_menu_folded remembered; magnifier keep-out = whichever is visible.
 - tests/test_v21.py (5). Full suite 403 OK.
+
+## 2026-12-06 — exit bug + 3 features (local only, NOT on GitHub / not released; next = 0.4.1)
+- BUG (since 0.3.6): installed windowed Windows app crashed on exit: sys.stdout/stderr are None ->
+  main.py now flush_streams() (skips None, tolerates closed streams) before os._exit. Verified by testing agent
+  (iteration_12: subprocess with stdout/stderr None; control reproduces customer error).
+- Overlay tint edge anti-aliased: core/overlay.coverage + apply_overlay(antialias=) (view passes render antialias).
+- Reference fine-tune: last placed point selected (cyan ring) / Alt+click selects; Alt+arrows in LIVE move it
+  1 px (video.nudge_reference, signal reference_point_moved -> _persist_reference), measuring point re-measured,
+  magnifier follows ("punt N"). Review / after measuring: Alt+arrows = measuring point.
+- Export/import: Settings bottom row Exporteren…/Importeren… (.vto-settings JSON, core/settings_io.py):
+  all shortcut profiles + line styles/render/magnifier (no hw_accel). Import merges profiles, never Standaard,
+  sanitizes every value (lines.line_style/render_opts/magnifier_opts tolerant -> damaged files/config never
+  stop start-up). Testing agent iteration_12 found HIGH crash-on-next-start; fixed; iteration_13 100%.
+- tests/test_v22.py (12) + testing agent tests/test_v22_qa.py, test_v22_qa2.py. Full suite 448 OK.

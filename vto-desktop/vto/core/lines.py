@@ -30,6 +30,16 @@ def _num(value, default: float) -> float:
     return v if math.isfinite(v) else default
 
 
+def _bool(value, default: bool = True) -> bool:
+    """Also reads 'false' / 'no' / 'uit' / '0' from a (hand-edited) file as off."""
+    if isinstance(value, str):
+        v = value.strip().lower()
+        if v in ("false", "no", "nee", "uit", "off", "0", ""):
+            return False
+        return v in ("true", "yes", "ja", "aan", "on", "1") or default
+    return bool(value)
+
+
 def _is_color(value) -> bool:
     return isinstance(value, str) and len(value) == 7 and value[0] == "#" and \
         all(c in "0123456789abcdefABCDEF" for c in value[1:])
@@ -39,7 +49,7 @@ def line_style(kind: str, style: Optional[dict] = None) -> dict:
     """Always a valid style: unknown or broken values (e.g. from a damaged file) fall back to defaults."""
     d = LINE_DEFAULTS[kind]
     s = {**d, **{k: v for k, v in (style if isinstance(style, dict) else {}).items() if k in d}}
-    s["visible"] = bool(s["visible"])
+    s["visible"] = _bool(s["visible"])
     s["opacity"] = min(1.0, max(0.0, _num(s["opacity"], d["opacity"])))
     s["width"] = min(MAX_WIDTH, max(MIN_WIDTH, _num(s["width"], d["width"])))
     if s["style"] not in STYLES:
@@ -58,12 +68,12 @@ def magnifier_opts(mag: Optional[dict] = None) -> dict:
         factor = int(m.get("factor", 4))
     except (TypeError, ValueError):
         factor = 4
-    return {"enabled": bool(m.get("enabled", True)), "factor": factor if factor in MAG_FACTORS else 4}
+    return {"enabled": _bool(m.get("enabled", True)), "factor": factor if factor in MAG_FACTORS else 4}
 
 
 def render_opts(opts: Optional[dict] = None) -> dict:
     o = opts if isinstance(opts, dict) else {}
-    return {k: bool(o.get(k, v)) for k, v in RENDER_DEFAULTS.items()}
+    return {k: _bool(o.get(k, v), v) for k, v in RENDER_DEFAULTS.items()}
 
 
 def dash_lengths(style: str, width: float) -> Optional[tuple]:
