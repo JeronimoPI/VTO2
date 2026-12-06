@@ -82,6 +82,8 @@ class SettingsDialog(QDialog):
     max_fps_changed = Signal(int)
     theme_changed = Signal(str)
     shortcuts_changed = Signal(dict)
+    export_requested = Signal(str)       # path
+    import_requested = Signal(str)       # path
     profiles_changed = Signal(dict, str)   # all own profiles, active name       # {action: key} that differ from the defaults
     interp_changed = Signal()
     _bench_done = Signal(dict)
@@ -194,7 +196,19 @@ class SettingsDialog(QDialog):
 
         # ---- Close -----------------------------------------------------------
         btn_row = QHBoxLayout()
-        btn_row.addStretch(1)
+        self.export_btn = QPushButton("Exporteren\u2026")
+        self.export_btn.setObjectName("settings-export")
+        self.export_btn.setToolTip("Sneltoetsprofielen en lijninstellingen opslaan als bestand, voor een andere laptop.")
+        self.import_btn = QPushButton("Importeren\u2026")
+        self.import_btn.setObjectName("settings-import")
+        self.import_btn.setToolTip("Sneltoetsprofielen en lijninstellingen van een andere laptop overnemen.")
+        self.export_btn.clicked.connect(self._ask_export)
+        self.import_btn.clicked.connect(self._ask_import)
+        self.io_label = QLabel("")
+        self.io_label.setObjectName("Hint")
+        btn_row.addWidget(self.export_btn)
+        btn_row.addWidget(self.import_btn)
+        btn_row.addWidget(self.io_label, 1)
         self.close_btn = QPushButton("Sluiten")
         self.close_btn.clicked.connect(self.accept)
         btn_row.addWidget(self.close_btn)
@@ -309,6 +323,33 @@ class SettingsDialog(QDialog):
         form.addRow("", self.folder_label)
         form.addRow("Bestandsnaam", self.prefix_edit)
         form.addRow("", _plain_hint("Clips heten <naam>_001.mp4, <naam>_002.mp4, \u2026 in de gekozen map."))
+
+    SETTINGS_FILTER = "VTO-instellingen (*.vto-settings);;JSON (*.json)"
+
+    def _ask_export(self) -> None:
+        import os
+
+        from PySide6.QtWidgets import QFileDialog
+
+        default = os.path.join(os.path.expanduser("~"), "VTO-instellingen.vto-settings")
+        path, _f = QFileDialog.getSaveFileName(self, "Instellingen exporteren", default, self.SETTINGS_FILTER)
+        if path:
+            if not os.path.splitext(path)[1]:
+                path += ".vto-settings"
+            self.export_requested.emit(path)
+
+    def _ask_import(self) -> None:
+        from PySide6.QtWidgets import QFileDialog
+
+        path, _f = QFileDialog.getOpenFileName(self, "Instellingen importeren", "", self.SETTINGS_FILTER)
+        if path:
+            self.import_requested.emit(path)
+
+    def show_io_result(self, text: str, ok: bool = True) -> None:
+        self.io_label.setText(text)
+        self.io_label.setProperty("warn", not ok)
+        self.io_label.style().unpolish(self.io_label)
+        self.io_label.style().polish(self.io_label)
 
     def set_save_folder(self, folder: str) -> None:
         self.folder_label.setText(folder or "Nog geen map gekozen")

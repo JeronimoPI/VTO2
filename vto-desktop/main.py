@@ -179,6 +179,16 @@ def icon_path() -> str:
     return os.path.join(base, "assets", "vto_icon.png")
 
 
+def flush_streams() -> None:
+    """Flush before the hard exit. In the installed windowed app (no console) stdout/stderr are None."""
+    for stream in (sys.stdout, sys.stderr):
+        if stream is not None:
+            try:
+                stream.flush()
+            except (OSError, ValueError):
+                pass
+
+
 def main() -> int:
     if "--self-test" in sys.argv:
         i = sys.argv.index("--self-test")
@@ -222,8 +232,7 @@ def main() -> int:
     code = app.exec()
     # Hard exit: native NDI/OpenCV threads must not keep an invisible VTO process alive
     # (that would lock its DLLs and break the next update/install).
-    sys.stdout.flush()
-    sys.stderr.flush()
+    flush_streams()
     os._exit(code)
 
 

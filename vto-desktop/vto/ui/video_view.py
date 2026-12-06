@@ -33,6 +33,7 @@ class _ViewCore(RoiMixin):
     how Qt gets the pixels on screen."""
 
     reference_point_added = Signal(int)   # index just captured
+    reference_point_moved = Signal(int)   # Alt + arrows fine-tune of a placed point
     reference_complete = Signal()
     measured = Signal(float, bool)        # distance in cm, foul (sand side)
     status = Signal(str)
@@ -86,6 +87,7 @@ class _ViewCore(RoiMixin):
         self._mag = {"enabled": True, "factor": 4}
         self._mag_pos: Optional[QPointF] = None      # mouse position (widget)
         self._mag_src = None                         # keyboard: lens follows this source point
+        self._ref_sel: Optional[int] = None          # reference point that Alt + arrows move
         self._mag_keepout: Optional[QRectF] = None   # e.g. the Overlay menu
         self._pix_cache = None
 
@@ -163,6 +165,7 @@ class _ViewCore(RoiMixin):
 
     def set_measure_point(self, src: tuple, auto: bool = False) -> None:
         """Place the measuring point (e.g. an automatic suggestion)."""
+        self._ref_sel = None
         self._measure_auto = auto
         self._do_measure(src)
 
@@ -172,7 +175,35 @@ class _ViewCore(RoiMixin):
 
     def set_reference(self, ref: Reference) -> None:
         self._reference = ref
+        self._ref_sel = None
         self.update()
+
+    def selected_reference_point(self) -> Optional[int]:
+        return self._ref_sel if self._ref_sel in self._reference.points else None
+
+    def select_reference_point(self, idx: Optional[int]) -> None:
+        self._ref_sel = idx if idx in self._reference.points else None
+        self.update()
+
+    def nudge_reference(self, dx: int, dy: int) -> bool:
+        """Move the selected reference point by whole source pixels (the measurement follows)."""
+        idx = self.selected_reference_point()
+        if idx is None or self._frame is None:
+            return False
+        h, w = self._frame.shape[:2]
+        x, y = self._reference.points[idx]
+        p = (min(max(0.0, x + dx), w - 1.0), min(max(0.0, y + dy), h - 1.0))
+        partner = {1: 2, 2: 1, 3: 4, 4: 3}[idx]
+        if partner in self._reference.points and math.dist(self._reference.points[partner], p) < 1:
+            return True                                    # would fall on its partner: keep it
+        self._reference.set_point(idx, p)
+        self._mag_src = p
+        if self._measure_point is not None:
+            self._do_measure(self._measure_point)          # same point, new null line / scale
+        self.reference_point_moved.emit(idx)
+        self.status.emit(f"Punt {idx}: x {p[0]:.0f}  y {p[1]:.0f}  (Alt + pijltjes = 1 pixel)")
+        self.update()
+        return True
 
     def reference(self) -> Reference:
         return self._reference
@@ -196,6 +227,7 @@ class _ViewCore(RoiMixin):
         self.update()
 
     def clear_measurement(self) -> None:
+        self._ref_sel = None
         self._measure_point = None
         self._measure_cm = None
         self._measure_foul = False
@@ -324,7 +356,8 @@ class _ViewCore(RoiMixin):
         null_line = self._reference.null_line()
         if self._overlay_side and null_line is not None:
             frame = overlay_core.apply_overlay(frame, null_line, self._overlay_side, self._overlay_color,
-                                               self._overlay_alpha, self._reference.front_positive)
+                                               self._overlay_alpha, self._reference.front_positive,
+                                               antialias=self._render["antialias"])
         rgb = np.ascontiguousarray(frame[:, :, ::-1])
         h, w = rgb.shape[:2]
         return QPixmap.fromImage(QImage(rgb.data, w, h, 3 * w, QImage.Format_RGB888).copy())
@@ -405,7 +438,7 @@ class _ViewCore(RoiMixin):
             display = overlay_core.apply_overlay(
                 self._frame, null_line, self._overlay_side,
                 self._overlay_color, self._overlay_alpha,
-                self._reference.front_positive,
+                self._reference.front_positive, antialias=self._render["antialias"],
             )
 
         rgb = np.ascontiguousarray(display[:, :, ::-1])  # BGR -> RGB
@@ -463,6 +496,9 @@ class _ViewCore(RoiMixin):
     def _mag_label(self, f: float) -> str:
         """Zoom factor, plus what is being placed: the next reference point or the recording frame."""
         text = f"{int(f)}\u00d7"
+        sel = self.selected_reference_point()
+        if sel is not None and self._mag_src == self._reference.points[sel]:
+            return text + f"  \u00b7  punt {sel}"
         if self._mode == MODE_SET_REF and self._reference.next_unset_index() is not None:
             return text + f"  \u00b7  punt {self._reference.next_unset_index()}"
         if getattr(self, "_roi_edit", False) and self._roi:
@@ -542,6 +578,12 @@ class _ViewCore(RoiMixin):
             painter.setBrush(c)
             painter.drawEllipse(wp, 6, 6)
             painter.drawText(QPointF(wp.x() + 9, wp.y() - 9), str(idx))
+            if idx == self._ref_sel:                       # selected for Alt + arrows
+                sel = QPen(QColor("#00c8ff"), 1.5)
+                sel.setCosmetic(True)
+                painter.setPen(sel)
+                painter.setBrush(Qt.NoBrush)
+                painter.drawEllipse(wp, 11, 11)
 
     def _stroke(self, painter: QPainter, kind: str, seg, color: Optional[str] = None) -> None:
         """One styled line (source coordinates). Fixed width = screen pixels at every zoom;
@@ -628,6 +670,7 @@ class _ViewCore(RoiMixin):
                 self.status.emit(f"Punt {idx} ligt op punt {partner}: klik verder weg op de lijn.")
                 return
             self._reference.set_point(idx, src)
+            self._ref_sel = idx                            # Alt + arrows fine-tune this point
             self.reference_point_added.emit(idx)
             nxt = self._reference.next_unset_index()
             if nxt is None:
@@ -638,6 +681,18 @@ class _ViewCore(RoiMixin):
                 self._emit_ref_prompt(nxt)
             self.update()
             return
+
+        # Alt + click on a reference point selects it for fine-tuning with Alt + arrows.
+        if event.button() == Qt.LeftButton and event.modifiers() & Qt.AltModifier:
+            near = [(math.dist((self._src_to_widget(p).x(), self._src_to_widget(p).y()),
+                               (event.position().x(), event.position().y())), i)
+                    for i, p in self._reference.points.items()]
+            near = [n for n in near if n[0] <= 12]
+            if near:
+                idx = min(near)[1]
+                self.select_reference_point(idx)
+                self.status.emit(f"Punt {idx} gekozen: verschuif met Alt + pijltjes (1 pixel).")
+                return
 
         # Shift + click moves the measuring point (guards against accidental clicks).
         if event.button() == Qt.LeftButton and event.modifiers() & Qt.ShiftModifier:
@@ -651,6 +706,7 @@ class _ViewCore(RoiMixin):
             # Every click is a new measurement; Esc removes it.
             src = self._widget_to_src(event.position())
             if src is not None:
+                self._ref_sel = None
                 self._measure_auto = False
                 self._do_measure(src)
             return
