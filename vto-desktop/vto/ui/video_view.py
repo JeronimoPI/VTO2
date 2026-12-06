@@ -15,11 +15,11 @@ import math
 from typing import Optional
 
 import numpy as np
-from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPen, QPixmap
+from PySide6.QtCore import QLineF, QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import QWidget
 
-from ..core import geometry, overlay as overlay_core
+from ..core import geometry, lines, overlay as overlay_core
 from ..core.reference import Reference
 from .roi_overlay import RoiMixin
 
@@ -28,7 +28,10 @@ MODE_SET_REF = "set_ref"
 MODE_MEASURE = "measure"
 
 
-class VideoView(QWidget, RoiMixin):
+class _ViewCore(RoiMixin):
+    """Everything of the video view; VideoView (normal) and GLVideoView (hardware) only differ in
+    how Qt gets the pixels on screen."""
+
     reference_point_added = Signal(int)   # index just captured
     reference_complete = Signal()
     measured = Signal(float, bool)        # distance in cm, foul (sand side)
@@ -78,6 +81,14 @@ class VideoView(QWidget, RoiMixin):
         self._rubber_start = None   # widget-space QPointF for Ctrl+drag zoom
         self._rubber_now = None
 
+        self._line_styles = {k: lines.line_style(k) for k in lines.KINDS}
+        self._render = lines.render_opts()
+        self._mag = {"enabled": True, "factor": 4}
+        self._mag_pos: Optional[QPointF] = None      # mouse position (widget)
+        self._mag_follow = False                     # Alt+arrows: lens follows the measuring point
+        self._mag_keepout: Optional[QRectF] = None   # e.g. the Overlay menu
+        self._pix_cache = None
+
     # ---- external API --------------------------------------------------------
     def set_rec_badge(self, text: Optional[str]) -> None:
         """Red 'REC' badge while recording (None hides it). Not part of snapshots."""
@@ -101,8 +112,31 @@ class VideoView(QWidget, RoiMixin):
         c = getattr(self, "_compare", None)
         return c[0] if c else None
 
+    def set_line_styles(self, styles: dict, opts: Optional[dict] = None) -> None:
+        """styles = {'null'|'reference'|'measure': {...}}; opts = anti-aliasing etc. (view only)."""
+        for k, st in (styles or {}).items():
+            self._line_styles[k] = lines.line_style(k, st)
+        if opts is not None:
+            self._render = lines.render_opts(opts)
+        self.update()
+
+    def line_style(self, kind: str) -> dict:
+        return dict(self._line_styles[kind])
+
     def set_measure_line_style(self, style: dict) -> None:
-        self._measure_style = dict(style)
+        self.set_line_styles({"measure": {**self._line_styles["measure"], **style}})
+
+    def set_magnifier(self, enabled: bool, factor: int) -> None:
+        self._mag = {"enabled": bool(enabled), "factor": int(factor)}
+        self.update()
+
+    def set_mag_keepout(self, rect: Optional[QRectF]) -> None:
+        self._mag_keepout = rect
+        self.update()
+
+    def leaveEvent(self, event) -> None:
+        self._mag_pos = None
+        self._mag_follow = False
         self.update()
 
     def nudge_measure(self, dx: int, dy: int) -> bool:
@@ -113,12 +147,12 @@ class VideoView(QWidget, RoiMixin):
         x = min(max(0.0, self._measure_point[0] + dx), w - 1.0)
         y = min(max(0.0, self._measure_point[1] + dy), h - 1.0)
         self._measure_auto = False
+        self._mag_follow = True
         self._do_measure((x, y))
         return True
 
     def set_null_line_style(self, style: dict) -> None:
-        self._null_style = dict(style)
-        self.update()
+        self.set_line_styles({"null": {**self._line_styles["null"], **style}})
 
     def set_frame(self, frame: np.ndarray) -> None:
         self._frame = frame
@@ -260,7 +294,9 @@ class VideoView(QWidget, RoiMixin):
 
     # ---- painting ------------------------------------------------------------
     def paintEvent(self, _event) -> None:
-        painter = QPainter(self)
+        self._render_view(QPainter(self))
+
+    def _render_view(self, painter: QPainter) -> None:
         painter.fillRect(self.rect(), QColor("#000000"))
         if self._frame is None:
             painter.setPen(QColor("#5a5f6a"))
@@ -276,6 +312,8 @@ class VideoView(QWidget, RoiMixin):
         else:
             self._paint_content(painter, self.width(), self.height())
         if not self._hide_hud:
+            if not (cmp and cmp[0] == "side"):
+                self._draw_magnifier(painter)
             self._draw_zoom_badge(painter)
             self._draw_rubber_band(painter)
         if getattr(self, "_rec_badge", None):
@@ -377,16 +415,88 @@ class VideoView(QWidget, RoiMixin):
         tl = self._src_to_widget((0, 0))
         target = QRectF(tl.x(), tl.y(), w * self._scale, h * self._scale)
         painter.drawPixmap(target, pix, QRectF(0, 0, w, h))
+        self._pix_cache = (pix, target, width, height)
         cmp = getattr(self, "_compare", None)
         if cmp and cmp[0] == "slider" and cmp[1].shape[:2] == (h, w):
             self._paint_slider(painter, target)
-
-        painter.setRenderHint(QPainter.Antialiasing, True)
-        self._paint_roi(painter, width, height)      # live: recording frame under the lines
-        self._draw_reference(painter, null_line)
-        self._draw_measurement(painter)
+        self._paint_lines(painter, width, height)
         if getattr(self, "_frame_info", None):
             self._draw_frame_info(painter, width)
+
+    def _paint_lines(self, painter: QPainter, width: int, height: int) -> None:
+        """Everything drawn over the picture; smooth unless anti-aliasing is switched off."""
+        aa = self._render["antialias"]
+        painter.setRenderHint(QPainter.Antialiasing, aa)
+        painter.setRenderHint(QPainter.TextAntialiasing, aa)
+        self._paint_roi(painter, width, height)      # live: recording frame under the lines
+        self._draw_reference(painter, self._reference.null_line())
+        self._draw_measurement(painter)
+
+    # ---- magnifier (screen only: never in snapshots, recordings or exports) ---------------
+    MAG_RADIUS = 80
+
+    def _mag_centre(self) -> Optional[QPointF]:
+        if self._mag_follow and self._measure_point is not None:
+            return self._src_to_widget(self._measure_point)
+        return self._mag_pos
+
+    def _mag_lens(self, c: QPointF) -> QRectF:
+        """Up-right of the point; flips at the image edge and away from the keep-out area."""
+        r, off = self.MAG_RADIUS, self.MAG_RADIUS + 24
+        W, H = self.width(), self.height()
+        cands = [(c.x() + off, c.y() - off), (c.x() - off, c.y() - off),
+                 (c.x() + off, c.y() + off), (c.x() - off, c.y() + off)]
+
+        def fits(x, y):
+            rect = QRectF(x - r, y - r, 2 * r, 2 * r)
+            inside = rect.left() >= 0 and rect.top() >= 0 and rect.right() <= W and rect.bottom() <= H
+            free = self._mag_keepout is None or not rect.intersects(self._mag_keepout)
+            return inside and free
+
+        x, y = next(((x, y) for x, y in cands if fits(x, y)), cands[0])
+        k = self._mag_keepout
+        if k is not None and QRectF(x - r, y - r, 2 * r, 2 * r).intersects(k):
+            x = k.right() + r + 4                                  # step aside for the menu
+        x, y = min(max(x, r), W - r), min(max(y, r), H - r)
+        return QRectF(x - r, y - r, 2 * r, 2 * r)
+
+    def _draw_magnifier(self, painter: QPainter) -> None:
+        c = self._mag_centre()
+        if not self._mag["enabled"] or c is None or self._frame is None or self._pix_cache is None:
+            return
+        pix, target, width, height = self._pix_cache
+        lens = self._mag_lens(c)
+        f = float(self._mag["factor"])
+        ring = QPainterPath()
+        ring.addEllipse(lens)
+        painter.save()
+        painter.setClipPath(ring)
+        painter.fillRect(lens, QColor("#000000"))
+        painter.translate(lens.center())
+        painter.scale(f, f)
+        painter.translate(-c.x(), -c.y())
+        painter.drawPixmap(target, pix, QRectF(0, 0, pix.width(), pix.height()))   # nearest: real pixels
+        self._paint_lines(painter, width, height)
+        painter.restore()
+        painter.save()
+        painter.setClipPath(ring)
+        painter.setRenderHint(QPainter.Antialiasing, self._render["antialias"])
+        cross = QPen(QColor(255, 255, 255, 220), 1)
+        cross.setCosmetic(True)
+        painter.setPen(cross)
+        m = lens.center()
+        painter.drawLine(QLineF(lens.left(), m.y(), lens.right(), m.y()))
+        painter.drawLine(QLineF(m.x(), lens.top(), m.x(), lens.bottom()))
+        painter.restore()
+        painter.save()
+        painter.setRenderHint(QPainter.Antialiasing, True)
+        painter.setPen(QPen(QColor("#d7dbe2"), 2))
+        painter.setBrush(Qt.NoBrush)
+        painter.drawEllipse(lens)
+        painter.setPen(QColor("#d7dbe2"))
+        painter.setFont(QFont("Barlow", 9, QFont.Bold))
+        painter.drawText(QRectF(lens.left(), lens.bottom() - 22, lens.width(), 16), Qt.AlignCenter, f"{int(f)}\u00d7")
+        painter.restore()
 
     def _draw_zoom_badge(self, painter: QPainter) -> None:
         if self._zoom <= 1.001:
@@ -405,21 +515,14 @@ class VideoView(QWidget, RoiMixin):
 
     def _draw_reference(self, painter: QPainter, null_line) -> None:
         pts = self._reference.points
-        # Null line (red), drawn fully across the image.
-        st = getattr(self, "_null_style", None) or {"visible": True, "color": "#ff2d2d", "opacity": 1.0}
-        if null_line is not None and st["visible"] and st["opacity"] > 0:
+        # Null line, drawn fully across the image.
+        if null_line is not None:
             seg = geometry.clip_segment_to_rect(null_line, self._src_w, self._src_h)
             if seg:
-                col = QColor(st["color"])
-                col.setAlphaF(float(st["opacity"]))
-                pen = QPen(col, 1)
-                pen.setCosmetic(True)            # exactly 1 pixel on screen, at every zoom
-                self._draw_hairline(painter, pen, seg)
-        # 20 cm scale line (dashed accent).
+                self._stroke(painter, "null", seg)
+        # 20 cm reference line between points 3 and 4.
         if 3 in pts and 4 in pts:
-            pen = QPen(QColor("#ff6b35"), 2, Qt.DashLine)
-            painter.setPen(pen)
-            painter.drawLine(self._src_to_widget(pts[3]), self._src_to_widget(pts[4]))
+            self._stroke(painter, "reference", (pts[3], pts[4]))
         # Point markers with numbers.
         for idx in (1, 2, 3, 4):
             if idx not in pts:
@@ -431,12 +534,27 @@ class VideoView(QWidget, RoiMixin):
             painter.drawEllipse(wp, 6, 6)
             painter.drawText(QPointF(wp.x() + 9, wp.y() - 9), str(idx))
 
-    def _draw_hairline(self, painter: QPainter, pen: QPen, seg) -> None:
-        """A sharp 1 px line (no anti-aliasing, which would smear it over 2 pixels)."""
+    def _stroke(self, painter: QPainter, kind: str, seg, color: Optional[str] = None) -> None:
+        """One styled line (source coordinates). Fixed width = screen pixels at every zoom;
+        sub-pixel off = ends snapped to pixel centres."""
+        st = self._line_styles[kind]
+        if not st["visible"] or st["opacity"] <= 0:
+            return
+        col = QColor(color or st["color"])
+        col.setAlphaF(float(st["opacity"]))
+        width = st["width"] * (self._zoom if self._render["scale_with_zoom"] else 1.0)
+        pen = QPen(col, width)
+        pen.setCosmetic(True)
+        pen.setCapStyle(Qt.FlatCap)
+        pen.setStyle({"dash": Qt.DashLine, "dot": Qt.DotLine}.get(st["style"], Qt.SolidLine))
+        a, b = self._src_to_widget(seg[0]), self._src_to_widget(seg[1])
+        if not self._render["subpixel"]:
+            a = QPointF(math.floor(a.x()) + 0.5, math.floor(a.y()) + 0.5)
+            b = QPointF(math.floor(b.x()) + 0.5, math.floor(b.y()) + 0.5)
         painter.save()
-        painter.setRenderHint(QPainter.Antialiasing, False)
+        painter.setRenderHint(QPainter.Antialiasing, self._render["antialias"])
         painter.setPen(pen)
-        painter.drawLine(self._src_to_widget(seg[0]), self._src_to_widget(seg[1]))
+        painter.drawLine(QLineF(a, b))
         painter.restore()
 
     def _draw_measurement(self, painter: QPainter) -> None:
@@ -444,25 +562,21 @@ class VideoView(QWidget, RoiMixin):
             return
         wp = self._src_to_widget(self._measure_point)
         foul = self._foul_alert and self._measure_foul
-        st = getattr(self, "_measure_style", None) or {"color": "#00e0a4", "opacity": 1.0}
-        color = QColor("#ff2d2d") if foul else QColor(st["color"])
+        st = self._line_styles["measure"]
+        color = QColor(lines.FOUL_COLOR) if foul else QColor(st["color"])
         # Other side of the null line = negative, also when the foul alert is off.
         neg = f"\u2212{self._measure_cm:.1f} cm" if self._measure_foul else f"{self._measure_cm:.1f} cm"
         text = f"OVERTREDING  {neg}" if foul else neg
         if self._measure_auto and not self._hide_hud:
             text += "  (voorstel)"
-        # 1 px line through the measured point, parallel to the null line, across the image.
+        # Line through the measured point, parallel to the null line, across the image.
         null_line = self._reference.null_line()
-        if null_line is not None and st["opacity"] > 0:
+        if null_line is not None:
             a, b, _ = null_line
             px, py = self._measure_point
             seg = geometry.clip_segment_to_rect((a, b, -(a * px + b * py)), self._src_w, self._src_h)
             if seg:
-                line_color = QColor(color)
-                line_color.setAlphaF(float(st["opacity"]))
-                pen = QPen(line_color, 1)
-                pen.setCosmetic(True)
-                self._draw_hairline(painter, pen, seg)
+                self._stroke(painter, "measure", seg, lines.FOUL_COLOR if foul else None)
         font = QFont("Barlow", 15 if foul else 13, QFont.Bold)
         painter.setFont(font)
         pos = QPointF(wp.x() + 10, wp.y() + 4)
@@ -539,6 +653,10 @@ class VideoView(QWidget, RoiMixin):
             self.setCursor(Qt.ClosedHandCursor)
 
     def mouseMoveEvent(self, event) -> None:
+        self._mag_pos = event.position()
+        self._mag_follow = False
+        if self._mag["enabled"]:
+            self.update()
         if self._roi_move(event.position()):
             return
         if self._rubber_start is not None:
@@ -648,3 +766,42 @@ class VideoView(QWidget, RoiMixin):
         }
         if idx in prompts:
             self.status.emit(prompts[idx])
+
+
+class VideoView(_ViewCore, QWidget):
+    """Normal (software) drawing."""
+
+
+_GL_SUPPORT = None
+
+
+def gl_supported() -> bool:
+    """True when this computer can draw the view with OpenGL (checked once)."""
+    global _GL_SUPPORT
+    if _GL_SUPPORT is None:
+        from PySide6.QtGui import QGuiApplication, QOpenGLContext
+
+        ok = QGuiApplication.platformName() not in ("offscreen", "minimal")
+        if ok:
+            ctx = QOpenGLContext()
+            ok = bool(ctx.create() and ctx.isValid())
+        _GL_SUPPORT = ok
+    return _GL_SUPPORT
+
+
+def make_video_view(hw_accel: bool, parent=None):
+    """(view, accelerated). Falls back to normal drawing when OpenGL is not available."""
+    if hw_accel and gl_supported():
+        try:
+            from PySide6.QtOpenGLWidgets import QOpenGLWidget
+
+            class GLVideoView(_ViewCore, QOpenGLWidget):
+                paintEvent = QOpenGLWidget.paintEvent
+
+                def paintGL(self) -> None:
+                    self._render_view(QPainter(self))
+
+            return GLVideoView(parent), True
+        except Exception:  # noqa: BLE001 - any OpenGL trouble: draw normally
+            pass
+    return VideoView(parent), False

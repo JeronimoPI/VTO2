@@ -1,134 +1,153 @@
-# VTO 0.3.4 en 0.3.5: tussenbeelden, instelbare clipduur, REC-teken en betrouwbaardere opnames
+# VTO 0.4.0 — Nieuwe schermindeling, gladde lijnen, lijninstellingen, sneltoetsenoverzicht, vergrootglas, sneltoetsprofielen en Cam Control-status
 
-VTO krijgt tussenbeelden voor beeld-per-beeldanalyse op 2×, 4× of 8× de opgenomen beeldsnelheid.
-Daarnaast komen een instelbare clipduur, een duidelijk REC-teken, een waarschuwing bij gemiste beelden en een Mac die VTO op de achtergrond niet meer afremt.
+VTO krijgt een rustigere indeling: het videobeeld blijft altijd even groot, de bediening die bij Live of Review hoort schuift op zijn plek, en minder vaak gebruikte instellingen verhuizen naar Instellingen.
+Daarnaast komen er gladde, instelbare lijnen, een PDF-overzicht van de sneltoetsen, een vergrootglas, sneltoetsprofielen en een duidelijke verbindingsstatus voor Cam Control.
 
 ## Voor wie
-- Juryleden en trainers die met VTO de afzet van verspringers en hink-stap-springers bekijken en meten. Vooral bij camera's die maar 50 of 60 beelden per seconde opnemen.
+- Jury-operators die tijdens een wedstrijd afzetten opnemen, beoordelen en meten, vaak met wisselende personen op dezelfde laptop.
+- Wedstrijdleiding die een papieren overzicht van de toetsen bij de jurytafel wil hebben.
 
 ## Kernfuncties en ervaring
 
-### A. Release 0.3.4 (al gebouwd, nog niet gepubliceerd)
-- Bevat de oplossingen voor NDI en RTSP, het spiegelen en de juiste beeldsnelheid na een drukke computer.
-- Eerst draait de pre-releasecontrole op Windows, Mac Intel en Mac Apple Silicon. Pas als die op alle drie slaagt, wordt 0.3.4 gepubliceerd.
+### 1. Nieuwe schermindeling
+**Bovenste balk (altijd zichtbaar)**
+- Het Source-deel wordt compacter: een korte bronnaam (die bij te lange tekst wordt afgekapt) met de knoppen Instellingen, Uitslagen, Live uitslagen en Volgorde-scherm.
+- De knop Start/Stop schuift naar links, direct na deze knoppen.
+- Rechts in dezelfde balk komt het blok **Measure to null line**: Measure, de meetwaarde (– cm), Auto-meten en Leeg beeld. Het werkt zowel in Live als in Review.
+- De knoppen "Meetinstellingen" en "Wedstrijd" verdwijnen uit de balk. Hun inhoud wordt een eigen tabblad in Instellingen.
 
-### B. Opname
-- **Clipduur instellen** in Instellingen → Opname: seconden vóór het drukken (0–5 s) en seconden na het drukken (1–5 s), in stappen van 0,5 s.
-- **De opnameknop toont de ingestelde tijden**, bv. "● Opnemen (−3 s / +5 s)", en past zich direct aan bij een wijziging.
-- **REC-teken in het videobeeld** zolang de opname loopt: een rood knipperend "● REC" met een aftelling van de resterende seconden. Ook de opnameknop kleurt rood.
-- **Waarschuwing bij gemiste beelden** meteen na het opslaan, als de clip duidelijk minder beelden heeft dan de camera-instelling belooft (meer dan 5 % minder). Voorbeeld: "Deze clip heeft 712 van de verwachte 960 beelden (74 %). De camera of USB-poort haalt 120 fps niet; kies een lagere stand of een andere poort."
-  - De melding komt in een balk die vanzelf verdwijnt, niet in een venster dat de wedstrijd ophoudt.
-  - De clip wordt gewoon bewaard.
-- **Mac: App Nap uit.** macOS mag VTO niet vertragen als het venster op de achtergrond staat of het scherm gedeeltelijk bedekt is. Dat geldt zowel voor opname als voor het live beeld.
+**Onderste blok in Live**
+- Atleet, Opnemen, Reference, Opnamekader en Rotatie blijven waar ze nu staan.
+- **Foto** (Zoals getoond / Volledig beeld) komt op de plek waar nu Measure to null line staat.
+- **Save** (opslagmap en bestandsnaam) verhuist naar Instellingen, met een eigen blok "Opslaan".
+- Het Overlay-blok is in Live niet meer te zien.
+- Het blok Uitslag is in Live niet te zien.
 
-### C. Tussenbeelden (Frame Interpolation) in de speler
-- **Keuzelijst "Frame Interpolation"** bij de afspeelknoppen: UIT – Native, 2×, 4×, 8×.
-- **Bewerkingsmethode kiesbaar in de speler:**
-  - **Ingebouwd (bewegingsschatting):** werkt op elke computer, standaard.
-  - **AI (RIFE):** scherpere randen van voet en lijn. Gebruikt de videokaart via Vulkan/Metal: NVIDIA, AMD, Intel, Apple Silicon en Intel-Mac.
-  - Is er geen geschikte videokaart, dan valt VTO automatisch terug op de processor of op de ingebouwde methode, met een korte melding.
-- **Echte tussenbeelden, geen kopieën:** elk tussenbeeld wordt berekend uit de beweging tussen de twee echte beelden ervoor en erna.
-- **De bronsnelheid wordt automatisch bepaald** uit de tijdstempels van de clip. Dat werkt ook bij 25, 30, 50, 59,94, 100 en 120 fps en bij clips met wisselende beeldtijden.
-- **Navigatie per virtueel beeld:** vorige/volgende, pijltjestoetsen, scrollwiel, tijdlijn, afspelen/pauze en slow motion stappen telkens één virtueel beeld. De duur en de tijdstempels van de clip blijven ongewijzigd.
-  - Voorbeeld bij 60 fps in 2×: 0,000 ms Origineel · 8,333 ms Tussenbeeld · 16,667 ms Origineel.
-- **Informatie in beeld (verbergbaar):**
-  - bron-fps en virtuele fps;
-  - nummer van het originele beeld en van het virtuele beeld;
-  - tijdstempel in milliseconden;
-  - een gekleurd label: **groen ORIGINEEL** of **oranje TUSSENBEELD (geschat)**.
-- **Sneltoetsen:**
-  - `I` schakelt direct tussen native en de laatst gekozen vermenigvuldiging;
-  - `O` springt naar het dichtstbijzijnde originele beeld.
-  - Beide staan in het tabblad Sneltoetsen.
-- **Vlot en zonder bevriezen:**
-  - tussenbeelden worden op de achtergrond rond de huidige positie berekend, in beide richtingen;
-  - ze worden bewaard en hergebruikt;
-  - het rekenwerk stopt meteen als je ergens anders in de clip springt.
-  - Kan een stand niet vlot genoeg mee, dan verschijnt de knop **"Fragment voorbereiden"**. Die berekent vooraf het stuk rond de afzet (standaard ±0,5 s, instelbaar), met een voortgangsbalk.
+**In Review**
+- Het hele blok **Review + Uitslag** schuift over het onderste Live-blok (Atleet, Opnemen, …) heen. Het bevat de frameknoppen, de tijdlijn, slow-motion, vergelijken en exporteren, plus Geldig, Overtreding, de reden en Volgende atleet.
+  - Het onderste gebied blijft daarbij steeds even hoog, dus het videobeeld verandert niet van grootte.
+  - Terug naar Live schuift het Live-blok weer terug.
+- Het **Overlay-menu** staat verticaal aan de linkerkant over het beeld en is altijd open zolang je in Review bent. Het bevat:
+  - Overlay aan/uit
+  - In front / Behind
+  - Colour
+  - Opacity
+  - Flip side
+- Het Overlay-menu is half doorzichtig, ligt over het beeld en verandert de grootte van het beeld niet.
+- "Back to Live" blijft goed bereikbaar in Review. De meetknoppen staan bovenin.
 
-### D. Meten en beslissen op tussenbeelden
-- Lijnen, referentiepunten, zoom, meten en de automatische voetdetectie werken ook op tussenbeelden. De overlays worden apart over het beeld getekend en nooit in het tussenbeeld verwerkt.
-- **Op een tussenbeeld:**
-  - een meting heet **"geschat"**, met het oranje label in de meting, in de snapshot en in de resultaten/Excel;
-  - **Geldig/Overtreding** vraagt eerst een bevestiging en toont de knop "Naar origineel beeld";
-  - de automatische meting maakt nooit een officiële beslissing op enkel een tussenbeeld.
-- **Officiële resultaten blijven gekoppeld aan het originele beeldnummer.** Bij een geschatte meting worden de twee omringende originele beelden mee opgeslagen.
-- **Het originele videobestand wordt nooit gewijzigd.**
+### 2. Cam Control-verbindingsstatus
+- De knop **Connect** in Cam Control toont de staat van de verbinding:
+  - grijs: niet verbonden
+  - **groen**: verbonden en de camera antwoordt
+  - **rood**: de verbinding is weggevallen; de camera antwoordt niet meer
+- VTO controleert de verbinding regelmatig op de achtergrond (ongeveer elke 2 seconden), zonder dat de camerabediening trager wordt.
+- Antwoordt de camera weer, dan wordt de knop vanzelf weer groen.
+- Bij rood verschijnt ook een korte melding in de statusregel.
 
-### E. Instellingen → Frame Interpolation
-- Aan/uit. **Standaard staat het uit.**
-- Standaardvermenigvuldiging (2×/4×/8×).
-- Methode: Ingebouwd of AI (RIFE).
-- Versnelling: Automatisch, Videokaart of Alleen processor. Daaronder staat welke videokaart gevonden is.
-- Cachegrootte in MB (standaard 1024 MB) en hoeveel originele beelden vooruit en achteruit worden voorbereid (standaard 8).
-- Beeldinformatie tonen/verbergen.
-- Knop **"Cache wissen"**.
+### 3. Gladde lijnen en labels
+- Schuine lijnen tonen geen trapjes of losse stukjes meer. Ze worden getekend als doorlopende, gladde lijnen met kommagetallen in plaats van hele pixels.
+- Dit geldt voor alle lijnen over het beeld:
+  - nullijn
+  - referentielijn
+  - meetlijn
+  - opnamekader en referentiepunten
+  - de lijnen in het vergrootglas
+- Ook de meetwaarde en de andere teksten in beeld worden glad getekend.
+- Volle, gestreepte en gestippelde lijnen behouden hun patroon. De lijnen blijven scherp bij inzoomen en op Retina- en andere hoge-resolutieschermen, op Windows en macOS.
+- De lijnen liggen over het beeld heen. Het videobeeld wordt nooit aangepast, er komt geen extra vertraging en de processor wordt nauwelijks zwaarder belast.
+- Kalibratie, meetcoördinaten en meetuitkomsten veranderen niet: dezelfde klik geeft exact dezelfde afstand als nu.
+- De kopie met ingebrande lijnen ("Opname") krijgt dezelfde gladde lijnen. De originele kopie ("Origineel") blijft onaangeroerd.
 
-### F. Release 0.3.5
-- Alles uit B tot en met E, met dezelfde pre-releasecontrole op alle drie de platformen vóór publicatie.
-- De bestaande updatemelding werkt gewoon.
+### 4. Lijninstellingen (Instellingen → Weergave)
+**Algemeen, voor alle lijnen samen:**
+
+| Instelling | Mogelijkheden | Standaard |
+|---|---|---|
+| Anti-aliasing | Aan / Uit | Aan |
+| Subpixel rendering | Aan / Uit | Aan |
+| Lijndikte bij zoom | Vast / Schaalbaar | Vast |
+| Hardwareversnelling | Aan / Uit | Aan indien ondersteund |
+
+**Per lijn apart** (nullijn, referentielijn, meetlijn):
+
+| Instelling | Mogelijkheden | Standaard |
+|---|---|---|
+| Zichtbaar | Aan / Uit | Aan |
+| Kleur | vrije keuze | huidige kleur (nullijn rood, referentielijn oranje, meetlijn groen) |
+| Lijndikte | 0,5 – 5 px | 1 px |
+| Lijnstijl | Vol, gestreept, gestippeld | Vol |
+| Transparantie | 0 – 100 % | 100 % |
+
+- Een meetlijn bij een overtreding blijft altijd rood.
+- Wijzigingen zijn direct zichtbaar en worden onthouden.
+- Hardwareversnelling valt vanzelf terug op normaal tekenen als een computer het niet ondersteunt, en meldt dat in Instellingen.
+
+### 5. Sneltoetsenoverzicht als PDF
+- Knop "Overzicht als PDF…" in Instellingen → Shortcuts.
+- Eén staande A4 in zwart-wit, met de toetsen die op dat moment gelden. Er staan op:
+  - de naam van het actieve profiel en de datum
+  - de toetsen per groep
+  - de muisfuncties
+- Functies zonder toets staan erop met "—".
+- De PDF wordt alleen opgeslagen; printen doet de operator zelf.
+
+### 6. Vergrootglas
+- Een rond vergrootglas (ongeveer 160 × 160 px, standaard 4×) verschijnt altijd zodra de muis over het beeld beweegt, in Live en in Review. Het heeft een kruisje van 1 pixel en toont ook de lijnen.
+- Bij Alt + pijltjes volgt het vergrootglas het meetpunt pixel voor pixel, totdat de muis weer beweegt.
+- Het verschuift bij de rand van het beeld naar de andere kant, en verdwijnt als de muis het beeld verlaat. Het schuift ook opzij voor het Overlay-menu.
+- In Instellingen → Weergave zet je het aan/uit en kies je 2×, 4× of 8×. Het is alleen te zien op het scherm en komt nooit in opnames of exports.
+
+### 7. Sneltoetsprofielen
+- In Instellingen → Shortcuts staat een keuzelijst "Profiel" met de knoppen Opslaan als…, Hernoemen en Verwijderen. "Standaard" blijft altijd bestaan en kun je niet aanpassen.
+- Een toets wijzigen geldt direct en wordt bewaard in het actieve profiel.
+- Bij elke start, als er een ander profiel dan Standaard actief is, vraagt VTO: "Terug naar de standaard sneltoetsen?"
+  - Ja: Standaard wordt actief, het eigen profiel blijft bewaard.
+  - Nee: het huidige profiel blijft actief.
+- Toetsen die in 0.3.9 al zijn aangepast worden het profiel "Mijn toetsen".
 
 ## Gebruikersflow
-1. Instellingen → Opname: kies bv. 2 s vóór en 3 s na. De knop toont "● Opnemen (−2 s / +3 s)".
-2. Druk op opnemen: rood "● REC" met aftelling in beeld. Na het opslaan verschijnt alleen een melding als er beelden ontbreken.
-3. Open de clip in de speler en kies Frame Interpolation 4× (of druk `I`). Het label toont bv. "60 fps → 240 fps".
-4. Stap met de pijltjes door de afzet. Groene beelden zijn echt, oranje beelden zijn geschat.
-5. Meet op het beste beeld:
-   - is het een tussenbeeld, dan wordt de meting als "geschat" bewaard;
-   - druk `O` voor het dichtstbijzijnde originele beeld voor de officiële beslissing.
-6. Geldig/Overtreding gaat zoals nu, met een extra bevestiging als je op een tussenbeeld staat.
+1. De operator start VTO. De vraag over sneltoetsen verschijnt en hij kiest Nee. Hij drukt Start, links in de bovenste balk. Bij Cam Control drukt hij Connect en de knop wordt groen.
+2. In Live kiest hij de atleet en neemt op.
+3. Daarna schakelt VTO naar Review. Het blok Review + Uitslag schuift over het Live-blok en links staat het Overlay-menu over het beeld. Het beeld blijft even groot.
+4. Hij meet met Measure bovenin, verfijnt het punt met Alt + pijltjes terwijl het vergrootglas volgt, en kiest Geldig of Overtreding.
+5. Met Volgende atleet gaat VTO terug naar Live. Het Live-blok schuift terug, het Overlay-menu verdwijnt en de zoom staat weer op het volledige beeld.
+6. Valt de camerabediening weg, dan wordt Connect rood. Zodra de camera weer antwoordt, wordt de knop weer groen.
 
-## UI/UX-gevoel
-- Past in de bestaande speler: één extra keuzelijst bij de afspeelknoppen en een compacte informatiebalk boven in het beeld.
-- **Kleuren met een vaste betekenis:**
-  - groen = origineel;
-  - oranje = tussenbeeld;
-  - rood = opname bezig.
-  - De labels staan altijd ook in tekst, zodat ze niet alleen op kleur steunen.
-- Geen vensters tijdens de wedstrijd, behalve de bevestiging bij een beslissing op een tussenbeeld.
-- Rekenwerk toont een kleine voortgangsindicator in plaats van een bevroren beeld.
+## UI/UX
+- Zelfde stijl als de rest van VTO, goed leesbaar in donkere en lichte modus.
+- Het in- en uitschuiven gaat met een korte, rustige beweging (ongeveer 0,2 s), zonder dat het beeld verspringt.
+- Het Overlay-menu is een smalle, half doorzichtige kolom met de knoppen onder elkaar.
+- In Instellingen komen er twee tabbladen bij: "Meten" (de huidige Meetinstellingen) en "Wedstrijd". Het blok "Opslaan" (map en bestandsnaam) komt erbij in het bestaande tabblad voor de opname.
+- De kleuren van Connect zijn in beide modi goed te onderscheiden: grijs, groen en rood.
 
-## Implementatiefasen
-1. **Fase 1 – MVP (nu)**
-   - Release 0.3.4 na geslaagde controle op alle drie de platformen.
-   - Daarna B tot en met E volledig:
-     - instelbare clipduur, knoptekst, REC-teken, waarschuwing bij gemiste beelden en App Nap uit;
-     - tussenbeelden 2×/4×/8× met de ingebouwde methode en de AI-methode (RIFE), achtergrondberekening, cache, "Fragment voorbereiden" en de informatiebalk;
-     - meten met "geschat"-markering en de instellingen.
-   - Vóór het bouwen van de tussenbeelden wordt het voorstel getoetst op echte clips: kwaliteit, snelheid per platform en installatiegrootte. Wijkt dat sterk af van de aannames hieronder, dan volgt eerst een korte melding.
-   - Afsluiten met release 0.3.5.
-2. **Fase 2**
-   - Een vergelijkingsweergave: origineel en tussenbeeld naast elkaar, of als overlay met een schuifje.
-   - Een snelheidstest in Instellingen die aanbeveelt welke methode en stand deze computer vlot aankan.
-   - Tussenbeelden exporteren als aparte vertraagde video, met het label in beeld.
-3. **Fase 3**
-   - Ondertekende en genotariseerde installers, zodat macOS en Windows geen beveiligingsmelding meer tonen. Daarvoor zijn ontwikkelaarsaccounts nodig.
-   - Nieuwere AI-modellen of extra versnelling (bv. TensorRT op NVIDIA) als ze aantoonbaar nauwkeuriger zijn.
+## Fases
+**Fase 1 (nu bouwen, uitgebracht als 0.4.0):**
+- nieuwe schermindeling
+- Cam Control-status
+- gladde lijnen en labels
+- lijninstellingen
+- PDF met sneltoetsen
+- vergrootglas
+- sneltoetsprofielen
+
+Alles wordt getest, gevalideerd op Windows, macOS Intel en macOS Apple Silicon, en daarna gepubliceerd.
+
+**Fase 2:** profielen en lijninstellingen exporteren en importeren als bestand, voor gebruik op een andere laptop. Ook een eigen logo of wedstrijdnaam op de PDF.
+
+**Fase 3:** het vergrootglas ook bij het zetten van referentiepunten en het verslepen van het opnamekader. Ook het Overlay-menu kunnen inklappen met een lipje.
 
 ## Aannames
-- **Keuze van de technieken:**
-  - **Ingebouwd:** de bewegingsschatting zit al in VTO's beeldbibliotheek (OpenCV). Er komt dus niets extra's bij in de installatie.
-  - **AI:** het open RIFE-programma voor Vulkan. Dat werkt lokaal op NVIDIA, AMD, Intel en Apple (op de Mac via Metal) en heeft geen CUDA, Python of internet nodig.
-  - **FFmpeg-interpolatie wordt niet gebruikt:** die is traag, rekent alleen op de processor en vergt een extra programma in de installatie.
-- **Installatiegrootte:**
-  - De AI-methode met één model maakt de installer naar schatting 40–100 MB groter per platform.
-  - De ingebouwde methode voegt bijna niets toe.
-- **Snelheid (schatting, 1080p, wordt gemeten in fase 1):**
-  - De ingebouwde methode haalt 2× vlot op een recente computer.
-  - 4× en 8× zullen meestal "Fragment voorbereiden" nodig hebben, net als de AI-methode op de processor.
-  - De AI-methode met videokaart rekent enkele tot tientallen tussenbeelden per seconde.
-- **Risico's:**
-  - Het RIFE-programma wordt sinds 2022 niet meer bijgewerkt.
-  - Op oude videokaarten zonder Vulkan werkt het niet. VTO valt dan automatisch terug op de ingebouwde methode.
-  - Op de Mac moet het mee in de app verpakt zitten, zodat er geen aparte beveiligingsmelding komt.
-  - Tussenbeelden zijn schattingen: bij snelle bewegingen of bewegingsonscherpte kan de voet vervormd lijken. Daarom de verplichte markering "geschat".
-- **Clipduur:**
-  - Vóór kan 0 tot 5 s, na kan 1 tot 5 s, zodat er altijd een stuk na het drukken in zit.
-  - De huidige 3 s vóór en 5 s na blijft de standaard.
-- **Gemiste beelden:** een clip krijgt de waarschuwing vanaf 5 % minder beelden dan verwacht. Netwerkcamera's (RTSP/NDI) krijgen de waarschuwing alleen als hun snelheid betrouwbaar bekend is.
-- **Tussenbeelden en clipsoorten:**
-  - Tussenbeelden worden gemaakt van de onbewerkte opname, de map Origineel. De lijnen worden daarna apart getekend.
-  - Oude clips zonder onbewerkte kopie gebruiken de gewone clip.
-- **Cache:** de cache staat in het werkgeheugen en optioneel tijdelijk op schijf. Hij wordt gewist bij het afsluiten of met de knop.
-- **Rest van de app:** de bestaande speler wordt uitgebreid, niet vervangen. Alle huidige knoppen en sneltoetsen blijven werken. De Mac-versie voor Intel blijft ondersteund zoals nu.
-- **Lokaal:** alles werkt zonder cloud, zonder betaalde diensten en zonder dat de gebruiker iets extra hoeft te installeren.
+- De bronnaam in de bovenste balk wordt korter getoond. De volledige naam staat in de tooltip en in Instellingen.
+- Measure to null line bovenin werkt in Live en Review, net als nu.
+- In Review zijn Atleet, Opnemen, Reference, Opnamekader, Rotatie en Foto verborgen onder het Review + Uitslag-blok. Ze komen terug in Live.
+- Het onderste gebied heeft een vaste hoogte, zodat het beeld niet verandert bij het wisselen tussen Live en Review. Het Review + Uitslag-blok wordt zo compact gemaakt dat het in die hoogte past.
+- Uitslag is alleen te zien in Review (zoals gekozen). Volgende atleet blijft in Live ook bereikbaar via de sneltoets.
+- Het Overlay-menu is altijd open in Review (zoals gekozen) en verdwijnt in Live.
+- Cam Control: grijs = niet verbonden, groen = verbonden en antwoordt, rood = weggevallen. De controle loopt ongeveer elke 2 seconden en de knop wordt pas rood na een paar seconden zonder antwoord, om knipperen te voorkomen.
+- Gladde lijnen: standaard 1 px (zoals gekozen). Met anti-aliasing aan kan een precies rechte 1 px-lijn iets zachter ogen. Met anti-aliasing uit krijg je de huidige harde lijn terug.
+- De huidige instellingen voor nullijn en meetlijn gaan over naar de nieuwe blokken. Het opnamekader en de referentiepunten worden glad getekend, maar krijgen geen eigen instellingen.
+- PDF: alleen opslaan, A4 staand, zwart-wit, Nederlands.
+- Vergrootglas: altijd bij muis over het beeld, standaard 4×, alleen op het scherm.
+- Profielen bevatten alleen sneltoetsen en worden op de laptop bewaard. De opstartvraag komt alleen als er een ander profiel dan Standaard actief is. Enter betekent Nee.
+- Alles komt samen in versie 0.4.0 (zoals gekozen).

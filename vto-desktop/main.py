@@ -208,11 +208,17 @@ def main() -> int:
     app.setOrganizationName("VTO")
     app.setWindowIcon(QIcon(icon_path()))
 
+    from vto.ui.branding import Splash
+    from vto.version import get_version
+
+    splash = Splash(get_version())          # 5 s start screen with the logo and version numbers
+    splash.start()
+    app.processEvents()
     config = Config()
     # Must happen before the NDI runtime loads: restricts NDI to the chosen adapter.
     ndi_ip = apply_ndi_adapter(os.path.dirname(config.path), config.get("network_adapter", ""))
     window = MainWindow(config, ndi_ip=ndi_ip)
-    window.show()
+    splash.then(window.show)
     code = app.exec()
     # Hard exit: native NDI/OpenCV threads must not keep an invisible VTO process alive
     # (that would lock its DLLs and break the next update/install).

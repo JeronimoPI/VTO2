@@ -503,11 +503,11 @@ class TestSettingsAndScoreboard(unittest.TestCase):
             spec = win._current_source_spec()
             self.assertEqual(spec, {"type": "device", "index": 1, "mirror": False, "width": 1280, "height": 720, "fps": 100,
                                     "fourcc": "MJPG"})
-            self.assertIn("1280\u00d7720 @ 100 fps", win.active_source_label.text())
+            self.assertIn("1280\u00d7720 @ 100 fps", win.active_source_label.toolTip())
             win._on_capture_stats(98.6, 1280, 720)
             win.capture = object()
             win._on_capture_stats(98.6, 1280, 720)
-            self.assertIn("99 fps", win.active_source_label.text())
+            self.assertIn("99 fps", win.active_source_label.toolTip())
             win.capture = None
             win.results.close()
 

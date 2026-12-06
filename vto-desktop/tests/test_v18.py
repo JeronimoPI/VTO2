@@ -32,6 +32,7 @@ def _green(px):
 class TestMeasureLine(unittest.TestCase):
     def test_one_pixel_line_parallel_to_null_line(self):
         v = VideoView()
+        v.set_line_styles({}, {"antialias": False})          # exact pixels: hard 1 px line
         v.resize(800, 600)
         v.set_frame(np.full((600, 800, 3), 40, np.uint8))
         ref = v.reference()

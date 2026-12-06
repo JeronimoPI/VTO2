@@ -25,6 +25,7 @@ PTS = {1: (300, 50), 2: (300, 550), 3: (400, 50), 4: (400, 550)}     # vertical 
 
 def _view(style=None):
     v = VideoView()
+    v.set_line_styles({}, {"antialias": False})
     v.resize(800, 600)
     v.set_frame(np.full((600, 800, 3), 40, np.uint8))
     ref = v.reference()
@@ -102,21 +103,24 @@ class TestWindow(unittest.TestCase):
         s = self.win.settings
         s.ml_opacity.setValue(30)
         self.assertEqual(self.cfg.get("measure_line")["opacity"], 0.3)
-        self.assertEqual(self.win.video._measure_style["opacity"], 0.3)
-        s.set_measure_line({"color": "#123456", "opacity": 0.3})
-        s.measure_line_changed.emit(s.measure_line())
+        self.assertEqual(self.win.video.line_style("measure")["opacity"], 0.3)
+        s.set_line_style("measure", {"color": "#123456", "opacity": 0.3})
+        s.line_style_changed.emit("measure", s.measure_line())
         win2 = MainWindow(Config(self.path))
         win2._ndi_started = True
-        self.assertEqual(win2.settings.measure_line(), {"color": "#123456", "opacity": 0.3})
-        self.assertEqual(win2.video._measure_style["color"], "#123456")
+        self.assertEqual(win2.settings.measure_line(), {"visible": True, "color": "#123456", "width": 1.0,
+                                                         "style": "solid", "opacity": 0.3})
+        self.assertEqual(win2.video.line_style("measure")["color"], "#123456")
         win2.results.close()
         win2.close()
 
     def test_operator_changes_a_key(self):
         s = self.win.settings
+        self.assertTrue(s.save_profile_as("Jury A"))                    # Standaard itself is locked
         ed = s._key_edits["next_athlete"]
         ed.setKeySequence(QKeySequence("K"))
         self.assertEqual(self.cfg.get("shortcuts"), {"next_athlete": "K"})
+        self.assertEqual(self.cfg.get("shortcut_profiles"), {"Jury A": {"next_athlete": "K"}})
         self.assertIn("K", self.win._shortcuts)
         self.assertNotIn("N", self.win._shortcuts)
         called = []
@@ -135,6 +139,7 @@ class TestWindow(unittest.TestCase):
 
     def test_duplicate_key_refused_and_reset(self):
         s = self.win.settings
+        s.save_profile_as("Jury A")
         s._key_edits["foul"].setKeySequence(QKeySequence("G"))         # G = Geldig
         self.assertEqual(s.shortcut_keys()["foul"], "X")
         self.assertIn("al gebruikt", s.keys_hint.text())

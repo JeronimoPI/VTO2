@@ -316,3 +316,26 @@ Contains the rotation suggestion + measuring line/back-to-live work above, plus:
 - style.apply_theme: no-op when theme unchanged (was re-polishing every widget per new window).
 - MainWindow._closing: NDI scan / update check timers never start after close (fixed QThread-destroyed abort).
 - tests/test_v19.py (7). Full suite 375 OK in 54 s, clean exit. Validation 47558272653 green on 3 OS (first run hung on macOS Intel: new window tests ran a real NDI scan; fixed with _ndi_started=True). Release 47559405700: v0.3.9 PUBLISHED (VTO2 + VTO-releases).
+
+## 2026-12-06 — 0.4.0 (branch release-0.4.0 @ ee588e3 via API; local /app equals it)
+Approved plan "VTO 0.4.0" (phase 1) + user extra: Atletiek Events logo top-left + 5 s start screen.
+- Layout: top bar = logo tile, SOURCE (label elided 230 px, full text tooltip), Instellingen, Uitslagen,
+  Live uitslagen, Volgorde-scherm, Start | stretch | MEASURE TO NULL LINE box | Go to Review/Back to Live.
+  Meetinstellingen + Wedstrijd = Settings tabs "Meten"/"Wedstrijd" (settings.add_page; analysis saved on
+  settings.finished). Save folder/prefix = Settings > Opname > OPSLAAN (settings.folder_btn/prefix_edit).
+  Bottom = slide_stack.SlideStack(live block, review block = ReviewControls(3 rows) + verdict) fixed height
+  (fit with verdict visible), 200 ms slide. Overlay menu = QFrame#OverlayMenu child of video, review only.
+- Cam Control: ZowieCamController.ping (VISCA inquiry 81 09 04 00 FF / HTTP); ui/cam_status.py CamMonitor
+  (2 s) + LinkState (lost after 2 misses); control_bar.set_link_state idle/wait/ok/lost (QSS camstate).
+- Lines: core/lines.py (styles per null/reference/measure + render opts), view _stroke (AA, subpixel snap,
+  cosmetic or *zoom, dash/dot), burn.stroke (cv2 LINE_AA + shift 4, pieces for dash/dot). Config keys
+  null_line/reference_line/measure_line/line_render/magnifier. ui/line_settings.py (LookSettings QObject).
+  Hardware accel: video_view.make_video_view -> GLVideoView(QOpenGLWidget) when gl_supported(), else
+  normal; applies after restart. NOT verifiable here (no OpenGL in container) — fallback path tested only.
+- Magnifier in _ViewCore (_draw_magnifier, 160 px, 2/4/8x, cross, keep-out = overlay menu, follows Alt+arrows).
+- Shortcut profiles: config shortcut_profiles {name:{action:key}}, shortcut_profile; 'Standaard' locked;
+  0.3.9 'shortcuts' migrated to 'Mijn toetsen'; start question (QMessageBox.open, default Nee) decided at start.
+  PDF: ui/shortcut_pdf.write_pdf (A4 portrait, B/W).
+- Branding: assets/atletiek_events.png (in vto.spec datas), ui/branding.py logo_badge + Splash (5 s, version,
+  newest version only if GitHub answers within 2.5 s; click skips). main.py shows splash then window.
+- tests/test_v20.py (23). Full suite 398 OK. Validation 47593900258 green on 3 OS (first run: Windows test read the shortened source label; now tooltip). Release 47594869070: v0.4.0 PUBLISHED (VTO2 + VTO-releases).

@@ -54,6 +54,9 @@ MOUSE = [
 ]
 
 
+STANDARD = "Standaard"           # built-in profile, cannot be changed
+MIGRATED = "Mijn toetsen"        # keys changed in 0.3.9 become this profile
+
 DEFAULTS = {action: key for key, action, _d, _w in KEYS if action}
 
 

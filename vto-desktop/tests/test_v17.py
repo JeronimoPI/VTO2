@@ -115,10 +115,14 @@ class TestNullLineStyle(unittest.TestCase):
     def test_one_pixel_colour_opacity_and_off(self):
         f = np.full((100, 100, 3), 100, np.uint8)
         pts = {1: (50, 0), 2: (50, 99)}
-        out = burn.burn_reference(f, pts, {"color": "#00ff00", "opacity": 0.5})
+        sharp = {"antialias": False}
+        out = burn.burn_reference(f, pts, {"color": "#00ff00", "opacity": 0.5}, opts=sharp)
         self.assertEqual(tuple(out[30, 50]), (50, 177, 50))                    # 50 % green
         self.assertEqual(tuple(out[30, 49]), (100, 100, 100))                  # exactly 1 px wide
         self.assertEqual(tuple(out[30, 51]), (100, 100, 100))
+        smooth = burn.burn_reference(f, pts, {"color": "#00ff00"})              # default: anti-aliased
+        self.assertGreater(int(smooth[30, 50][1]), 200)
+        self.assertTrue(np.array_equal(smooth[30, 40], f[30, 40]))              # still a thin line
         off = burn.burn_reference(f, pts, {"visible": False})
         self.assertEqual(tuple(off[30, 50]), (100, 100, 100))
 
@@ -243,7 +247,7 @@ class TestWindow(unittest.TestCase):
         s.nl_opacity.setValue(40)
         self.assertEqual(self.cfg.get("null_line")["opacity"], 0.4)
         s.nl_visible.setChecked(False)
-        self.assertFalse(self.win.video._null_style["visible"])
+        self.assertFalse(self.win.video.line_style("null")["visible"])
 
 
 class TestFullVsRoi(unittest.TestCase):

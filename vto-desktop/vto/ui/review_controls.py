@@ -33,15 +33,14 @@ class ReviewControls(QFrame):
         super().__init__(parent)
         self.setObjectName("Panel")
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(14, 10, 14, 12)
-        outer.setSpacing(8)
+        outer.setContentsMargins(14, 8, 14, 8)
+        outer.setSpacing(6)
 
         title = QLabel("REVIEW")
         title.setObjectName("SectionTitle")
-        outer.addWidget(title)
-
         transport = QHBoxLayout()
         transport.setSpacing(8)
+        transport.addWidget(title)
         self.back_btn = QPushButton("\u25c0 Frame")
         self.back_btn.setProperty("testid", "review-step-back")
         self.play_btn = QPushButton("\u25b6 Play")
@@ -102,10 +101,9 @@ class ReviewControls(QFrame):
         speed_row.addWidget(speed_title)
         speed_row.addWidget(self.speed, 1)
         speed_row.addWidget(self.speed_label)
-        outer.addLayout(speed_row)
 
-        # Compare original vs in-between + slow-motion export.
-        cmp_row = QHBoxLayout()
+        # Compare original vs in-between + slow-motion export (same row as slow-motion).
+        cmp_row = speed_row
         cmp_title = QLabel("Vergelijken")
         cmp_title.setObjectName("SectionTitle")
         self.compare_combo = QComboBox()
@@ -127,7 +125,7 @@ class ReviewControls(QFrame):
         cmp_row.addWidget(self.compare_split, 1)
         cmp_row.addStretch(0)
         cmp_row.addWidget(self.export_btn)
-        outer.addLayout(cmp_row)
+        outer.addLayout(speed_row)
 
     # ---- signal plumbing -----------------------------------------------------
     def _on_play(self, checked: bool) -> None:

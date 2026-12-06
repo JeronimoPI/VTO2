@@ -1,7 +1,7 @@
 """Burn the null line, the 20 cm line and reference points 1–4 into recorded frames.
 
-Same look as the live overlay: null line red across the image, 20 cm line dashed orange,
-numbered points with a white ring.
+Same look as the live overlay (Instellingen > Weergave): null line across the image, 20 cm
+line between points 3 and 4, numbered points with a white ring. Smooth, sub-pixel lines.
 """
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from typing import Callable, Dict, Optional, Tuple
 
 import numpy as np
 
-from . import geometry
+from . import geometry, lines
 
 Point = Tuple[float, float]
 RED = (45, 45, 255)       # BGR of #ff2d2d
@@ -18,29 +18,11 @@ ORANGE = (53, 107, 255)   # BGR of #ff6b35
 WHITE = (255, 255, 255)
 
 
-def _dashed(img, p1, p2, color, thick, dash):
-    import cv2  # lazy
-
-    length = math.hypot(p2[0] - p1[0], p2[1] - p1[1])
-    if length < 1:
-        return
-    n = max(1, int(length // (2 * dash)))
-    for i in range(n + 1):
-        a, b = (2 * i * dash) / length, min(1.0, (2 * i + 1) * dash / length)
-        if a >= 1:
-            break
-        q1 = (int(p1[0] + (p2[0] - p1[0]) * a), int(p1[1] + (p2[1] - p1[1]) * a))
-        q2 = (int(p1[0] + (p2[0] - p1[0]) * b), int(p1[1] + (p2[1] - p1[1]) * b))
-        cv2.line(img, q1, q2, color, thick, cv2.LINE_AA)
-
-
-NULL_STYLE = {"visible": True, "color": "#ff2d2d", "opacity": 1.0}   # Instellingen > Weergave > Nullijn
+NULL_STYLE = lines.LINE_DEFAULTS["null"]   # Instellingen > Weergave > Nullijn
 
 
 def null_style(style: Optional[dict]) -> dict:
-    s = {**NULL_STYLE, **(style or {})}
-    s["opacity"] = min(1.0, max(0.0, float(s["opacity"])))
-    return s
+    return lines.line_style("null", style)
 
 
 def _hex_bgr(c: str) -> tuple:
@@ -48,25 +30,41 @@ def _hex_bgr(c: str) -> tuple:
     return (int(c[4:6], 16), int(c[2:4], 16), int(c[0:2], 16))
 
 
-def draw_null_line(img: np.ndarray, p1: Point, p2: Point, style: Optional[dict] = None) -> None:
-    """Exactly 1 pixel wide, own colour and transparency (in place)."""
+def stroke(img: np.ndarray, p1: Point, p2: Point, style: dict, opts: Optional[dict] = None) -> None:
+    """Blend one styled line into img (in place): smooth (anti-aliased) and with sub-pixel
+    positions unless switched off; widths below 1 px are drawn 1 px with less coverage."""
     import cv2
 
-    s = null_style(style)
-    if not s["visible"] or s["opacity"] <= 0:
+    o = lines.render_opts(opts)
+    if not style["visible"] or style["opacity"] <= 0:
         return
     h, w = img.shape[:2]
-    seg = geometry.clip_segment_to_rect(geometry.line_through(p1, p2), w, h)
-    if not seg:
-        return
+    shift = 4 if o["subpixel"] else 0
+    k = 1 << shift
+
+    def pt(p):
+        return (int(round(p[0] * k)), int(round(p[1] * k)))
+
     mask = np.zeros((h, w), np.uint8)
-    cv2.line(mask, tuple(int(round(v)) for v in seg[0]), tuple(int(round(v)) for v in seg[1]), 255, 1, cv2.LINE_8)
+    thick = max(1, int(round(style["width"])))
+    for a, b in lines.pieces(p1, p2, style["style"], style["width"]):
+        cv2.line(mask, pt(a), pt(b), 255, thick, cv2.LINE_AA if o["antialias"] else cv2.LINE_8, shift)
     sel = mask > 0
-    a = s["opacity"]
-    img[sel] = (img[sel] * (1 - a) + np.array(_hex_bgr(s["color"]), np.float32) * a).astype(np.uint8)
+    alpha = (mask[sel].astype(np.float32) / 255.0 * min(1.0, style["width"]) * style["opacity"])[:, None]
+    img[sel] = (img[sel] * (1 - alpha) + np.array(_hex_bgr(style["color"]), np.float32) * alpha).astype(np.uint8)
 
 
-def burn_reference(frame: np.ndarray, points: Dict[int, Point], style: Optional[dict] = None) -> np.ndarray:
+def draw_null_line(img: np.ndarray, p1: Point, p2: Point, style: Optional[dict] = None,
+                   opts: Optional[dict] = None) -> None:
+    """Across the whole image, in its own style (in place)."""
+    h, w = img.shape[:2]
+    seg = geometry.clip_segment_to_rect(geometry.line_through(p1, p2), w, h)
+    if seg:
+        stroke(img, seg[0], seg[1], null_style(style), opts)
+
+
+def burn_reference(frame: np.ndarray, points: Dict[int, Point], style: Optional[dict] = None,
+                   ref_style: Optional[dict] = None, opts: Optional[dict] = None) -> np.ndarray:
     """Copy of `frame` with the reference drawn in (frame itself is not changed)."""
     import cv2  # lazy
 
@@ -76,9 +74,9 @@ def burn_reference(frame: np.ndarray, points: Dict[int, Point], style: Optional[
     h, w = img.shape[:2]
     k = max(1.0, h / 540.0)
     if 1 in points and 2 in points and points[1] != points[2]:
-        draw_null_line(img, points[1], points[2], style)
+        draw_null_line(img, points[1], points[2], style, opts)
     if 3 in points and 4 in points:
-        _dashed(img, points[3], points[4], ORANGE, max(1, int(2 * k)), int(8 * k))
+        stroke(img, points[3], points[4], lines.line_style("reference", ref_style), opts)
     r = int(6 * k)
     for idx in (1, 2, 3, 4):
         if idx not in points:
@@ -91,7 +89,8 @@ def burn_reference(frame: np.ndarray, points: Dict[int, Point], style: Optional[
     return img
 
 
-def make_burner(points: Dict[int, Point], style: Optional[dict] = None) -> Optional[Callable[[np.ndarray], np.ndarray]]:
+def make_burner(points: Dict[int, Point], style: Optional[dict] = None, ref_style: Optional[dict] = None,
+                opts: Optional[dict] = None) -> Optional[Callable[[np.ndarray], np.ndarray]]:
     pts = {int(i): (float(p[0]), float(p[1])) for i, p in (points or {}).items()}
-    st = null_style(style)
-    return (lambda f: burn_reference(f, pts, st)) if pts else None
+    st, rs, o = null_style(style), lines.line_style("reference", ref_style), lines.render_opts(opts)
+    return (lambda f: burn_reference(f, pts, st, rs, o)) if pts else None

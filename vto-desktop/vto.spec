@@ -24,7 +24,8 @@ VTO_BUNDLE_VERSION = ".".join([VTO_SHORT_VERSION] + _dev_numbers[:1])
 
 block_cipher = None
 
-datas = [(os.path.join(SPECPATH, "assets", "vto_icon.png"), "assets")]  # window / taskbar icon
+datas = [(os.path.join(SPECPATH, "assets", "vto_icon.png"), "assets"),  # window / taskbar icon
+         (os.path.join(SPECPATH, "assets", "atletiek_events.png"), "assets")]  # logo: top bar + start screen
 ICON_WIN = os.path.join(SPECPATH, "assets", "vto.ico")
 ICON_MAC = os.path.join(SPECPATH, "assets", "vto.icns")
 binaries = []
