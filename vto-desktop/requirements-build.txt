@@ -1,5 +1,5 @@
 -r requirements.txt
 pyinstaller==6.22.3
-pyinstaller-hooks-contrib==2026.10
+pyinstaller-hooks-contrib==2026.11
 packaging>=24.0
-PyYAML>=6.0,<7
+PyYAML>=6.0.4,<7
