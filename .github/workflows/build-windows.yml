@@ -129,6 +129,26 @@ jobs:
           Write-Host "Installed version after upgrade: $ver (expected $env:VTO_VERSION)"
           if ($env:VTO_VERSION -and $ver -and ($ver -ne $env:VTO_VERSION)) { Write-Error "Old version still installed"; exit 1 }
 
+      - name: Exit test (closing the window must end VTO.exe)
+        timeout-minutes: 5
+        run: |
+          $app = "C:\Program Files\VTO\VTO.exe"
+          Get-Process VTO -ErrorAction SilentlyContinue | Stop-Process -Force
+          foreach ($round in 1..3) {
+            $p = Start-Process $app -PassThru
+            Start-Sleep -Seconds 12                            # past the 5 s start screen
+            $p.Refresh()
+            if ($p.HasExited) { Write-Error "VTO stopped by itself (code $($p.ExitCode))"; exit 1 }
+            if (-not $p.CloseMainWindow()) { Write-Error "No main window to close"; Stop-Process -Id $p.Id -Force; exit 1 }
+            if (-not $p.WaitForExit(25000)) {
+              Write-Error "Round ${round}: VTO.exe still running 25 s after closing the window"
+              Stop-Process -Id $p.Id -Force; exit 1
+            }
+            $left = Get-Process VTO -ErrorAction SilentlyContinue
+            if ($left) { Write-Error "Round ${round}: VTO.exe processes left: $($left.Id -join ', ')"; $left | Stop-Process -Force; exit 1 }
+            Write-Host "Round ${round}: VTO.exe ended (code $($p.ExitCode))"
+          }
+
       - name: Upload Windows installer artifact
         uses: actions/upload-artifact@v4
         with:

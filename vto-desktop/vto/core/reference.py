@@ -7,6 +7,7 @@ the local config file and unit-tested.
 """
 from __future__ import annotations
 
+import math
 from typing import Dict, Optional
 
 from .geometry import (
@@ -145,6 +146,18 @@ class Reference:
             return None                          # beyond the horizon: not on the ground plane
         _u, v = apply_homography(H, float(p[0]), float(p[1]))
         return float(v)
+
+    def iso_line(self, cm: float):
+        """Image line of all ground points at `cm` from the null line (straight, follows the
+        perspective of the 4 points), or None without a valid reference."""
+        H = self.plane_map()
+        if H is None:
+            return None
+        import numpy as np
+
+        a, b, c = np.asarray(H, dtype=float).T @ np.array([0.0, 1.0, -float(cm)])
+        n = math.hypot(a, b)
+        return None if n == 0 else (float(a / n), float(b / n), float(c / n))
 
     def scale_cm_per_px(self) -> Optional[float]:
         line = self.null_line()

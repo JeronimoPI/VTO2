@@ -40,6 +40,10 @@ class AnalysisDialog(QDialog):
         self.foul_check = QCheckBox("Overtreding melden")
         self.foul_check.setToolTip("Meting rood met 'OVERTREDING' als het punt voorbij de nullijn in het zand ligt.")
         foul_lay.addWidget(self.foul_check)
+        self.auto_verdict = QCheckBox("Automatisch Geldig / Overtreding aanduiden")
+        self.auto_verdict.setChecked(True)
+        self.auto_verdict.setToolTip("Uit: VTO meet niet zelf en zet geen oordeel; de jury meet en beslist met de hand.")
+        foul_lay.addWidget(self.auto_verdict)
         outer.addWidget(foul_box)
 
         auto_box = QGroupBox("Automatisch meten")
@@ -71,8 +75,14 @@ class AnalysisDialog(QDialog):
         self.model_label = QLabel("Model")
         form.addRow(self.model_label, self.model)
 
-        self.auto_after = QCheckBox("Na elke opname zelf het afzetframe kiezen en meten")
+        self.auto_after = QCheckBox("Na elke opname naar het afzetframe springen (voet komt los)")
         form.addRow("", self.auto_after)
+        self.shadow = QCheckBox("Schaduwreductie (schaduwen van juryleden negeren)")
+        self.shadow.setToolTip("Pixels die alleen donkerder worden met dezelfde kleur tellen niet als schoen.\n"
+                               "Let op: een grijze schoen op een lichte plank kan dan wegvallen; zet het dan uit.")
+        self.shadow.setChecked(True)
+        self.shadow.toggled.connect(lambda _c: self._update_preview())
+        form.addRow("", self.shadow)
 
         self.hint = QLabel()
         self.hint.setObjectName("Hint")
@@ -134,8 +144,8 @@ class AnalysisDialog(QDialog):
                 self._detector = TipDetector(frame.shape, ref)
                 self._detector_key = key
             det = self._detector
-            mask = det.mask(frame, empty, self.threshold.value())
-            tip = det.tip(frame, empty, self.threshold.value())
+            mask = det.mask(frame, empty, self.threshold.value(), self.shadow.isChecked())
+            tip = det.tip(frame, empty, self.threshold.value(), self.shadow.isChecked())
         except ValueError as exc:
             self.preview.setText(str(exc))
             return
@@ -187,6 +197,8 @@ class AnalysisDialog(QDialog):
         self.api_key.setText(cfg.get("gemini_key", ""))
         self.model.setText(cfg.get("gemini_model", DEFAULT_MODEL) or DEFAULT_MODEL)
         self.auto_after.setChecked(bool(cfg.get("auto_after_record", True)))
+        self.auto_verdict.setChecked(bool(cfg.get("auto_verdict", True)))
+        self.shadow.setChecked(bool(cfg.get("shadow_reduction", True)))
 
     def values(self) -> dict:
         return {
@@ -195,4 +207,6 @@ class AnalysisDialog(QDialog):
             "gemini_key": self.api_key.text().strip(),
             "gemini_model": self.model.text().strip() or DEFAULT_MODEL,
             "auto_after_record": self.auto_after.isChecked(),
+            "auto_verdict": self.auto_verdict.isChecked(),
+            "shadow_reduction": self.shadow.isChecked(),
         }

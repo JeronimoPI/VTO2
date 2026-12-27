@@ -189,6 +189,35 @@ def flush_streams() -> None:
                 pass
 
 
+EXIT_WATCHDOG_S = 20.0
+
+
+def hard_exit(code: int = 0) -> None:
+    """End the process now. Windows: TerminateProcess, because ExitProcess runs the DLL detach of
+    camera/NDI drivers, which can hang and leave an invisible VTO.exe holding the camera."""
+    flush_streams()
+    if sys.platform.startswith("win"):
+        import ctypes
+
+        k32 = ctypes.windll.kernel32
+        k32.GetCurrentProcess.restype = ctypes.c_void_p
+        k32.TerminateProcess(ctypes.c_void_p(k32.GetCurrentProcess()), ctypes.c_uint(code & 0xFFFFFFFF))
+    os._exit(code)
+
+
+def on_main_window_closing(app) -> None:
+    """Closing the window always ends VTO: quit the event loop right after the close, and a
+    watchdog ends the process if shutting down hangs anyway."""
+    import threading
+
+    from PySide6.QtCore import QTimer
+
+    t = threading.Timer(EXIT_WATCHDOG_S, hard_exit, (0,))
+    t.daemon = True
+    t.start()
+    QTimer.singleShot(0, app.quit)
+
+
 def main() -> int:
     if "--self-test" in sys.argv:
         i = sys.argv.index("--self-test")
@@ -228,12 +257,12 @@ def main() -> int:
     # Must happen before the NDI runtime loads: restricts NDI to the chosen adapter.
     ndi_ip = apply_ndi_adapter(os.path.dirname(config.path), config.get("network_adapter", ""))
     window = MainWindow(config, ndi_ip=ndi_ip)
+    window.closing.connect(lambda: on_main_window_closing(app))
     splash.then(window.show)
     code = app.exec()
     # Hard exit: native NDI/OpenCV threads must not keep an invisible VTO process alive
-    # (that would lock its DLLs and break the next update/install).
-    flush_streams()
-    os._exit(code)
+    # (that would lock the camera and its DLLs and block the next start/update/install).
+    hard_exit(code)
 
 
 if __name__ == "__main__":

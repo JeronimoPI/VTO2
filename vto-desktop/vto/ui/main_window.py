@@ -56,7 +56,8 @@ from .results_dialog import ResultsDialog
 from .settings_dialog import SettingsDialog
 from . import style
 from .slide_stack import SlideStack
-from .video_view import MODE_IDLE, MODE_MEASURE, gl_supported, make_video_view
+from .hss_cameras import HssPage, HssWindowMixin
+from .video_view import MODE_IDLE, MODE_MEASURE, MODE_SET_REF, gl_supported, make_video_view
 
 
 class _NdiScanThread(QThread):
@@ -124,7 +125,8 @@ class _AutoMeasureThread(QThread):
                 from ..core.autodetect import find_shoe_tip
 
                 pt = find_shoe_tip(self._frame, self._bg, self._ref,
-                                   threshold=int(self._params.get("threshold", 35)))
+                                   threshold=int(self._params.get("threshold", 35)),
+                                   shadow=bool(self._params.get("shadow_reduction", True)))
             self.done.emit(pt, "")
         except Exception as exc:  # noqa: BLE001
             self.done.emit(None, str(exc))
@@ -135,15 +137,15 @@ class _ClipScanThread(QThread):
 
     done = Signal(object, str)
 
-    def __init__(self, frames, ref: Reference, threshold: int, parent=None):
+    def __init__(self, frames, ref: Reference, threshold: int, parent=None, shadow: bool = True):
         super().__init__(parent)
-        self._frames, self._ref, self._threshold = frames, ref, threshold
+        self._frames, self._ref, self._threshold, self._shadow = frames, ref, threshold, shadow
 
     def run(self) -> None:
         from ..core.autodetect import scan_clip
 
         try:
-            self.done.emit(scan_clip(self._frames, self._ref, self._threshold), "")
+            self.done.emit(scan_clip(self._frames, self._ref, self._threshold, shadow=self._shadow), "")
         except Exception as exc:  # noqa: BLE001
             self.done.emit(None, str(exc))
 
@@ -164,9 +166,11 @@ class _UpdateCheckThread(QThread):
             self.done.emit(None, f"Updatecontrole mislukt: {exc}")
 
 
-class MainWindow(QMainWindow, RoiWindowMixin):
+class MainWindow(QMainWindow, RoiWindowMixin, HssWindowMixin):
     _interp_ready = Signal(int)     # worker thread -> GUI: virtual frame computed
     _interp_notice = Signal(str)
+    closing = Signal()              # the window is closing: VTO ends (main.py quits + exit watchdog)
+
     def __init__(self, config: Optional[Config] = None, ndi_ip: str = ""):
         super().__init__()
         self.setWindowTitle(window_title())
@@ -323,6 +327,13 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         self.active_source_label.setObjectName("Readout")
         self.active_source_label.setFixedWidth(self.SOURCE_LABEL_W)
         lay.addWidget(self.active_source_label)
+        self.hss_combo = QComboBox()
+        self.hss_combo.setObjectName("hss-camera-combo")
+        self.hss_combo.setToolTip("Hink-stap-sprong: kies de camera (instellen in Instellingen → HSS-camera's).")
+        self.hss_combo.setMinimumWidth(170)
+        self.hss_combo.activated.connect(self._on_hss_picked)
+        self.hss_combo.setVisible(False)
+        lay.addWidget(self.hss_combo)
 
         # The source + network controls now live in the settings window.
         self.settings = SettingsDialog(self)
@@ -375,6 +386,11 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         self.lens_page.state_changed.connect(lambda st: self._save_lens_state(st))
         self.lens_page.grid_toggled.connect(lambda on: self.video.set_grid(on))
         self.settings.add_page(self.lens_page, "Lens")
+        self.hss_page = HssPage()
+        self.hss_page.assign_requested.connect(self._hss_assign)
+        self.hss_page.clear_requested.connect(self._hss_clear)
+        self.hss_page.name_changed.connect(self._hss_rename)
+        self.settings.add_page(self.hss_page, "HSS-camera's")
         self.folder_btn = self.settings.folder_btn
         self.folder_btn.clicked.connect(self._choose_folder)
         self.prefix_edit = self.settings.prefix_edit
@@ -487,6 +503,24 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         self.flip_btn.setToolTip("Swap which side counts as 'in front' if the overlay lands on the wrong side.")
         self.flip_btn.clicked.connect(self._flip_overlay_side)
         col.addWidget(self.flip_btn)
+        sep = QFrame()
+        sep.setFrameShape(QFrame.HLine)
+        sep.setObjectName("Separator")
+        col.addWidget(sep)
+        ref_title = QLabel("REFERENTIE")
+        ref_title.setObjectName("SectionTitle")
+        col.addWidget(ref_title)
+        self.ov_ref_btn = QPushButton("Opnieuw zetten")
+        self.ov_ref_btn.setToolTip("De 4 referentiepunten opnieuw aanklikken, alleen voor deze sprong.")
+        self.ov_ref_btn.clicked.connect(self._begin_clip_reference)
+        col.addWidget(self.ov_ref_btn)
+        self.ov_ref_reset = QPushButton("Camera-referentie")
+        self.ov_ref_reset.setToolTip("Terug naar de referentie van de camera voor deze sprong.")
+        self.ov_ref_reset.clicked.connect(self._reset_clip_reference)
+        col.addWidget(self.ov_ref_reset)
+        self.ov_ref_state = QLabel("")
+        self.ov_ref_state.setObjectName("Hint")
+        col.addWidget(self.ov_ref_state)
         self.overlay_menu.adjustSize()
         self.overlay_menu.move(12, 48)
         self.overlay_menu.setVisible(False)
@@ -643,10 +677,7 @@ class MainWindow(QMainWindow, RoiWindowMixin):
     # ============================================================ settings io
     def _restore_settings(self) -> None:
         src = self.config.get("source", {})
-        stype = src.get("type", "device")
-        self.source_type.setCurrentIndex({"device": 0, "rtsp": 1, "ndi": 2}.get(stype, 0))
-        self.device_index.setValue(int(src.get("index", 0)))
-        self.settings.set_capture_mode(src)
+        self._apply_source_config(src)
         self.settings.set_max_fps(self._max_fps())
         self.settings.set_theme(self.config.get("theme", style.DEFAULT_THEME))
         self._apply_look_settings()
@@ -658,11 +689,6 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         self.settings.set_interp(self.config.get("interpolation", {}))
         self._interp_last = int(self.settings.interp()["factor"])
         self._apply_interp_enabled()
-        self.rtsp_url.setText(src.get("url", ""))
-        self.settings.ndi_ip.setText(src.get("ndi_ip", ""))
-        self.settings.mirror.setChecked(bool(src.get("mirror", False)))
-        if src.get("ndi_name"):
-            self.ndi_combo.addItem(src["ndi_name"])
 
         adapter = self.config.get("network_adapter", "")
         if adapter:
@@ -698,17 +724,50 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         self._apply_athlete_mode()
         self.live_btn.setChecked(bool(self.config.get("live_panel", True)))
         self._on_live_toggled(self.live_btn.isChecked())
+        self.hss_page.set_slots(self._hss_slots())
+        self._refresh_hss_combo()
         self.foul_check.setChecked(bool(self.config.get("foul_alert", True)))
-        self.video.set_foul_alert(self.foul_check.isChecked())
+        self._apply_foul_alert()
+        self.analysis.auto_verdict.toggled.connect(lambda _c: (self._persist_analysis(), self._apply_foul_alert()))
         # Only user changes (not the restore above) trigger the restart prompt.
         self.settings.net_combo.activated.connect(self._on_adapter_chosen)
 
     def _persist_reference(self) -> None:
+        if self._review_mode and self._clip_path:
+            self._save_clip_reference()                  # review: only this jump, camera unchanged
+            return
         self.config.set("reference", self._reference_for_config())
+        self._save_hss_reference()
         self.config.save()
         self._update_record_enabled()
         self._update_roi_label()
         self._update_rotation_hint()
+
+    def _apply_source_config(self, src: dict) -> None:
+        """Put a stored source (config 'source' format) into the source widgets."""
+        self.source_type.setCurrentIndex({"device": 0, "rtsp": 1, "ndi": 2}.get(src.get("type", "device"), 0))
+        self.device_index.setValue(int(src.get("index", 0)))
+        self.settings.set_capture_mode(src)
+        self.rtsp_url.setText(src.get("url", ""))
+        self.settings.ndi_ip.setText(src.get("ndi_ip", ""))
+        self.settings.mirror.setChecked(bool(src.get("mirror", False)))
+        name = src.get("ndi_name")
+        if name:
+            if self.ndi_combo.findText(name) < 0:
+                self.ndi_combo.addItem(name)
+            self.ndi_combo.setCurrentText(name)
+
+    def _source_config(self) -> dict:
+        spec = self._current_source_spec()
+        return {
+            "type": spec.get("type"),
+            "index": self.device_index.value(),
+            "url": spec.get("url", self.rtsp_url.text().strip()),
+            "ndi_name": self._selected_ndi_name(),
+            "ndi_ip": self.settings.ndi_ip.text().strip(),
+            "mirror": self.settings.mirror.isChecked(),
+            **self.settings.capture_mode(),
+        }
 
     def _persist_save_settings(self) -> None:
         self.config.set("name_prefix", self.prefix_edit.text().strip() or "VTO_sprong")
@@ -845,15 +904,7 @@ class MainWindow(QMainWindow, RoiWindowMixin):
             self._stop_capture()
             return
         spec = self._current_source_spec()
-        self.config.set("source", {
-            "type": spec.get("type"),
-            "index": self.device_index.value(),
-            "url": spec.get("url", self.rtsp_url.text().strip()),
-            "ndi_name": self._selected_ndi_name(),
-            "ndi_ip": self.settings.ndi_ip.text().strip(),
-            "mirror": self.settings.mirror.isChecked(),
-            **self.settings.capture_mode(),
-        })
+        self.config.set("source", self._source_config())
         self.config.set("network_adapter", self.settings.selected_adapter())
         self.config.save()
         self._update_active_source_label()
@@ -1146,7 +1197,10 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         if not self._review_mode:
             self.roi_edit_btn.setChecked(False)
         self.video.set_roi(None)
+        if self.video.mode() == MODE_SET_REF:
+            self.video.set_mode(MODE_IDLE)
         self.video.set_reference(self._clip_reference(path))     # same physical points in the clip
+        self._update_clip_ref_state()
         self._empty_frame = None  # default: first frame of this clip
         self._update_empty_btn()
         row = self.results.by_clip(path)
@@ -1171,6 +1225,9 @@ class MainWindow(QMainWindow, RoiWindowMixin):
 
     def _on_mode_toggle(self, review_on: bool) -> None:
         self._review_mode = review_on
+        if review_on and self._clip_path:
+            self.video.set_reference(self._clip_reference(self._clip_path))   # this jump's own/ROI reference
+            self._update_clip_ref_state()
         self.bottom.show_review(review_on)
         self._show_overlay_menu(review_on)
         self.mode_btn.setText("Back to Live" if review_on else "Go to Review")
@@ -1493,6 +1550,14 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         if not on:
             self.video.clear_measurement()
 
+    def _auto_verdict_on(self) -> bool:
+        return bool(self.analysis.values().get("auto_verdict", True))
+
+    def _apply_foul_alert(self) -> None:
+        """Red OVERTREDING only when foul alerts AND the automatic indication are on."""
+        self.video.set_foul_alert(self.foul_check.isChecked() and self._auto_verdict_on())
+        self._style_readout()
+
     def _on_measured(self, cm: float, foul: bool = False) -> None:
         self._last_measure = (cm, foul)
         self._style_readout()
@@ -1500,7 +1565,8 @@ class MainWindow(QMainWindow, RoiWindowMixin):
             info = self.current_frame_info()
             between = info.get("between") if info and not info.get("is_original", True) else None
             self.results.set_measurement(self._current_jump_id, cm, foul,
-                                         frame_index=info.get("original", self._clip_index), between=between)
+                                         frame_index=info.get("original", self._clip_index), between=between,
+                                         auto=self._auto_verdict_on())
             self._refresh_verdict_panel()
 
     # ============================================================ shortcuts
@@ -1580,7 +1646,7 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         if cm is None:
             return
         value = f"\u2212{cm:.1f} cm" if foul else f"{cm:.1f} cm"    # other side of the null line = negative
-        if foul and self.foul_check.isChecked():
+        if foul and self.foul_check.isChecked() and self._auto_verdict_on():
             self.readout.setText(f"OVERTREDING  {value}")
             self._set_prop(self.readout, "state", "foul")
         else:
@@ -1591,10 +1657,9 @@ class MainWindow(QMainWindow, RoiWindowMixin):
             self._set_prop(self.readout, "state", "estimated")
 
     def _on_foul_toggle(self, on: bool) -> None:
-        self.video.set_foul_alert(on)
         self.config.set("foul_alert", bool(on))
         self.config.save()
-        self._style_readout()
+        self._apply_foul_alert()
 
     # =============================================================== overlay
     def _selected_side(self) -> Optional[str]:
@@ -1798,6 +1863,7 @@ class MainWindow(QMainWindow, RoiWindowMixin):
                 "Laad eerst atleten via Wedstrijd" if cfg.get("enabled") else "Naam of borstnummer")
             combo.setEditText(self.config.get("athlete_text", ""))
         combo.blockSignals(False)
+        self._refresh_hss_combo()
         self._refresh_live()
 
     # ---- start-list order ------------------------------------------------------
@@ -2031,8 +2097,10 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         if self._scan_thread is not None and self._scan_thread.isRunning():
             return
         self._set_status("Afzetframe zoeken in de opname…")
+        params = self.analysis.values()
         self._scan_thread = _ClipScanThread(self._clip_frames, Reference.from_dict(ref.to_dict()),
-                                            int(self.analysis.values().get("threshold", 35)), self)
+                                            int(params.get("threshold", 35)), self,
+                                            shadow=bool(params.get("shadow_reduction", True)))
         self._scan_thread.done.connect(self._on_clip_scanned)
         self._scan_thread.start()
 
@@ -2046,6 +2114,9 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         idx, point = result
         self._stop_playback()
         self._show_clip_frame(idx)
+        if not self.analysis.values().get("auto_verdict", True):
+            self._set_status(f"Afzetframe {idx + 1}: de afzetvoet komt los. Meet en beslis met de hand.")
+            return
         if self.analysis.values().get("method") == "ai":
             self._auto_measure()
             return
@@ -2215,6 +2286,7 @@ class MainWindow(QMainWindow, RoiWindowMixin):
                 QTimer.singleShot(2500, lambda: getattr(self, "_closing", False) or self._check_updates())
 
     def closeEvent(self, event) -> None:
+        self.closing.emit()
         self._closing = True
         self._stop_cam_monitor()
         self._stop_playback()

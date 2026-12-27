@@ -67,12 +67,22 @@ class ResultsStore:
         return dict(row) if row else None
 
     def set_measurement(self, jump_id: int, distance_cm: float, foul: bool,
-                        frame_index: Optional[int] = None, between: Optional[tuple] = None) -> dict:
+                        frame_index: Optional[int] = None, between: Optional[tuple] = None,
+                        auto: bool = True) -> dict:
         """Store the measurement; the verdict follows it unless the official overruled it.
 
         `frame_index` = original frame measured on. `between` = (i, i+1) when measured on an
         estimated in-between frame: the measurement is then marked as estimated.
         """
+        if not auto:                     # automatic Geldig/Ongeldig switched off: distance only
+            self._db.execute("""UPDATE jumps SET distance_cm = ?, auto_verdict = NULL,
+                                verdict = CASE WHEN overridden = 1 THEN verdict ELSE NULL END,
+                                reason = CASE WHEN overridden = 1 THEN reason ELSE '' END,
+                                frame_index = ?, estimated = ?, between_frames = ? WHERE id = ?""",
+                             (round(float(distance_cm), 1), frame_index, 1 if between else 0,
+                              f"{between[0]}-{between[1]}" if between else None, jump_id))
+            self._db.commit()
+            return self.get(jump_id)
         auto = FOUL if foul else VALID
         self._db.execute(
             """UPDATE jumps SET distance_cm = ?, auto_verdict = ?,

@@ -95,7 +95,7 @@ class TestLayout(_Win):
         self.assertGreater(bar.indexOf(w.mode_btn), bar.indexOf(w.measure_btn.parentWidget()))
         self.assertFalse(hasattr(w, "analysis_btn") or hasattr(w, "competition_btn"))
         tabs = [w.settings.tabs.tabText(i) for i in range(w.settings.tabs.count())]
-        self.assertEqual(tabs[-4:], ["Meten", "Wedstrijd", "Lens", "Shortcuts"])
+        self.assertEqual(tabs[-5:], ["Meten", "Wedstrijd", "Lens", "HSS-camera's", "Shortcuts"])
         self.assertIs(w.folder_btn, w.settings.folder_btn)               # Opslaan lives in Instellingen
         self.assertEqual(w.prefix_edit.text(), "VTO_sprong")
         self.assertLessEqual(w.active_source_label.width(), w.SOURCE_LABEL_W)

@@ -149,3 +149,15 @@ def read_meta(clip: str) -> Optional[dict]:
             return json.load(fh)
     except (OSError, ValueError):
         return None
+
+
+def update_meta(clip: str, **kw) -> None:
+    """Change keys in the clip's metadata (None removes the key); creates the file if needed."""
+    data = read_meta(clip) or {}
+    for k, v in kw.items():
+        if v is None:
+            data.pop(k, None)
+        else:
+            data[k] = v
+    with open(meta_path(clip), "w", encoding="utf-8") as fh:
+        json.dump(data, fh)

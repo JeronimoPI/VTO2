@@ -657,6 +657,25 @@ class _ViewCore(RoiMixin):
         painter.drawLine(QLineF(a, b))
         painter.restore()
 
+    def measure_line(self):
+        if self._measure_point is None:
+            return None
+        v = self._reference.signed_cm(self._measure_point)
+        iso = self._reference.iso_line(v) if v is not None else None
+        if iso is not None:
+            return iso
+        null_line = self._reference.null_line()
+        if null_line is None:
+            return None
+        a, b, _ = null_line
+        px, py = self._measure_point
+        return (a, b, -(a * px + b * py))
+
+    def remeasure(self) -> None:
+        """Measure the same point again (after the reference changed)."""
+        if self._measure_point is not None:
+            self._do_measure(self._measure_point)
+
     def _draw_measurement(self, painter: QPainter) -> None:
         if self._measure_point is None or self._measure_cm is None:
             return
@@ -669,12 +688,11 @@ class _ViewCore(RoiMixin):
         text = f"OVERTREDING  {neg}" if foul else neg
         if self._measure_auto and not self._hide_hud:
             text += "  (voorstel)"
-        # Line through the measured point, parallel to the null line, across the image.
-        null_line = self._reference.null_line()
-        if null_line is not None:
-            a, b, _ = null_line
-            px, py = self._measure_point
-            seg = geometry.clip_segment_to_rect((a, b, -(a * px + b * py)), self._src_w, self._src_h)
+        # Straight line of every ground point at the measured distance (perspective of the 4 points),
+        # across the image; without a valid plane: parallel to the null line through the point.
+        line = self.measure_line()
+        if line is not None:
+            seg = geometry.clip_segment_to_rect(line, self._src_w, self._src_h)
             if seg:
                 self._stroke(painter, "measure", seg, lines.FOUL_COLOR if foul else None)
         font = QFont("Barlow", 15 if foul else 13, QFont.Bold)

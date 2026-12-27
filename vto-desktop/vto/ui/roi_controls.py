@@ -239,9 +239,41 @@ class RoiWindowMixin:
         """Live reference translated to this clip's pixels (cropped clips start at the ROI)."""
         meta = roi_core.read_meta(clip_path)
         self._clip_roi = tuple(meta["roi"]) if meta and meta.get("roi") else None
+        if meta and meta.get("reference"):                  # set again for this jump only (clip pixels)
+            return Reference.from_dict(meta["reference"])
         live = Reference.from_dict(self.config.get("reference"))
         live.points = roi_core.to_clip(live.points, self._clip_roi)
         return live
+
+    # ---- reference of one jump (review sidebar) ---------------------------------------------
+    def _begin_clip_reference(self) -> None:
+        if not (self._review_mode and self._clip_path):
+            return
+        self._begin_set_reference()
+        self._set_status("Referentie voor deze sprong: klik punt 1 t/m 4. De camera-referentie blijft ongewijzigd.")
+
+    def _save_clip_reference(self) -> None:
+        ref = self.video.reference()
+        if not ref.is_complete():
+            return
+        roi_core.update_meta(self._clip_path, reference=ref.to_dict())
+        self.video.remeasure()
+        self._update_clip_ref_state()
+
+    def _reset_clip_reference(self) -> None:
+        if not (self._review_mode and self._clip_path):
+            return
+        roi_core.update_meta(self._clip_path, reference=None)
+        self.video.set_reference(self._clip_reference(self._clip_path))
+        self.video.remeasure()
+        self._update_clip_ref_state()
+        self._set_status("Deze sprong gebruikt weer de referentie van de camera.")
+
+    def _update_clip_ref_state(self) -> None:
+        meta = roi_core.read_meta(self._clip_path) if self._clip_path else None
+        own = bool(meta and meta.get("reference"))
+        self.ov_ref_state.setText("Eigen referentie" if own else "Camera-referentie")
+        self.ov_ref_reset.setEnabled(own)
 
     def _reference_for_config(self) -> dict:
         ref = self.video.reference()
@@ -254,9 +286,10 @@ class RoiWindowMixin:
 
     def _back_to_live_reference(self) -> None:
         self._update_rotation_hint()
-        if self._clip_roi is not None:
-            self.video.set_reference(Reference.from_dict(self.config.get("reference")))
-            self._clip_roi = None
+        if self.video.mode() == "set_ref":
+            self.video.set_mode("idle")                  # a half re-set jump reference is dropped
+        self.video.set_reference(Reference.from_dict(self.config.get("reference")))
+        self._clip_roi = None
         if self._roi_size:
             self._set_roi(self._live_roi, save=False)
 

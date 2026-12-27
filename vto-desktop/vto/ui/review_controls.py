@@ -18,6 +18,17 @@ from PySide6.QtWidgets import (
 )
 
 
+class ScrubSlider(QSlider):
+    """Position slider: the wheel steps one frame, same direction as over the picture (down = next)."""
+    stepped = Signal(int)
+
+    def wheelEvent(self, event) -> None:
+        d = event.angleDelta().y()
+        if d:
+            self.stepped.emit(1 if d < 0 else -1)
+        event.accept()
+
+
 class ReviewControls(QFrame):
     play_toggled = Signal(bool)
     step = Signal(int)            # -1 back, +1 forward
@@ -82,7 +93,8 @@ class ReviewControls(QFrame):
         outer.addLayout(transport)
 
         # Position scrubber.
-        self.position = QSlider(Qt.Horizontal)
+        self.position = ScrubSlider(Qt.Horizontal)
+        self.position.stepped.connect(self.step.emit)
         self.position.setMinimum(0)
         self.position.setMaximum(0)
         self.position.valueChanged.connect(self._on_slider_value)

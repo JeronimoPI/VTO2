@@ -20,10 +20,10 @@ def _ref():
 
 
 class TestTakeoffPick(unittest.TestCase):
-    def test_longest_still_run_frontmost(self):
+    def test_longest_still_run_last_contact(self):
         # run-up moving fast, foot planted (frames 4-7), then flight leaves the band
         fwd = [None, -50, -38, -24, -2.0, -1.2, -0.8, -1.0, 9, 25, None]
-        self.assertEqual(pick_takeoff_frame(fwd), 6)
+        self.assertEqual(pick_takeoff_frame(fwd), 7)   # last frame on the ground
 
     def test_fallback_closest_to_line(self):
         fwd = [None, -28, -10, 4, 30]
@@ -43,7 +43,7 @@ class TestTakeoffPick(unittest.TestCase):
             frames.append(f)
         frames.append(bg.copy())
         idx, pt = scan_clip(frames, _ref())
-        self.assertIn(idx, (3, 4, 5))
+        self.assertEqual(idx, 6)                          # last frame before the foot lifts
         self.assertTrue(300 <= pt[0] <= 340)
         self.assertLessEqual(abs(pt[1] - 196), 2)
 

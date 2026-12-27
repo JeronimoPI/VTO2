@@ -58,6 +58,22 @@ def roi_bbox(shape, ref: Reference, back_cm: float = 60.0, ahead_cm: float = 40.
     return int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1
 
 
+def shadow_mask(frame: np.ndarray, background: np.ndarray) -> np.ndarray:
+    """Pixels that only got darker with the same colour (a shadow, e.g. of a judge), bool."""
+    import cv2
+
+    f = cv2.GaussianBlur(frame, (5, 5), 0).astype(np.float32) + 1.0
+    g = cv2.GaussianBlur(background, (5, 5), 0).astype(np.float32) + 1.0
+    fs, gs = f.sum(axis=2), g.sum(axis=2)
+    ratio = fs / gs
+    chroma = np.abs(f / fs[..., None] - g / gs[..., None]).max(axis=2)
+    return (ratio > SHADOW_RATIO[0]) & (ratio < SHADOW_RATIO[1]) & (chroma < SHADOW_CHROMA)
+
+
+SHADOW_RATIO = (0.35, 0.92)     # a shadow keeps 35-92 % of the light; a shoe is darker or another colour
+SHADOW_CHROMA = 0.05
+
+
 class TipDetector:
     """Precomputes the plank region once per frame size + reference."""
 
@@ -76,23 +92,27 @@ class TipDetector:
     def _crop(self, img: np.ndarray) -> np.ndarray:
         return img[self.y0:self.y1, self.x0:self.x1]
 
-    def mask(self, frame: np.ndarray, background: np.ndarray, threshold: int = 35) -> np.ndarray:
+    def mask(self, frame: np.ndarray, background: np.ndarray, threshold: int = 35,
+             shadow: bool = False) -> np.ndarray:
         """Changed pixels inside the plank region (crop coordinates, uint8 0/1)."""
         import cv2
 
         if frame.shape[:2] != self.shape or background.shape[:2] != self.shape:
             raise ValueError("Het lege beeld heeft een andere grootte dan dit frame.")
-        diff = cv2.absdiff(self._crop(frame), self._crop(background)).max(axis=2)
+        f, g = self._crop(frame), self._crop(background)
+        diff = cv2.absdiff(f, g).max(axis=2)
         diff = cv2.GaussianBlur(diff, (5, 5), 0)
         m = (diff > threshold).astype(np.uint8)
+        if shadow:
+            m[shadow_mask(f, g)] = 0
         m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
         return m & self.roi
 
-    def tip(self, frame: np.ndarray, background: np.ndarray, threshold: int = 35):
+    def tip(self, frame: np.ndarray, background: np.ndarray, threshold: int = 35, shadow: bool = False):
         """(point in source px, forward cm) of the shoe tip, or None."""
         import cv2
 
-        m = self.mask(frame, background, threshold)
+        m = self.mask(frame, background, threshold, shadow)
         n, labels, stats, _ = cv2.connectedComponentsWithStats(m, connectivity=8)
         if n <= 1:
             return None
@@ -107,11 +127,11 @@ class TipDetector:
 
 def find_shoe_tip(frame: np.ndarray, background: np.ndarray, ref: Reference,
                   threshold: int = 35, back_cm: float = 60.0, ahead_cm: float = 40.0,
-                  min_area_cm2: float = 4.0) -> Optional[Point]:
+                  min_area_cm2: float = 4.0, shadow: bool = False) -> Optional[Point]:
     """Return the shoe tip (source px) or None if no foot is found near the plank."""
     if frame.shape != background.shape:
         raise ValueError("Het lege beeld heeft een andere grootte dan dit frame.")
-    res = TipDetector(frame.shape, ref, back_cm, ahead_cm, min_area_cm2).tip(frame, background, threshold)
+    res = TipDetector(frame.shape, ref, back_cm, ahead_cm, min_area_cm2).tip(frame, background, threshold, shadow)
     return res[0] if res else None
 
 
@@ -120,8 +140,8 @@ def pick_takeoff_frame(forward: List[Optional[float]], still_cm: float = 1.5,
     """Choose the take-off frame from the per-frame tip position (cm, + = sand side).
 
     The planted foot barely moves: take the longest run of 'still' frames whose tip is near
-    the line, and within it the frame where the tip is furthest forward. Falls back to the
-    frame whose tip is closest to the line within the band.
+    the line, and within it the LAST frame: the moment the take-off foot leaves the ground.
+    Falls back to the frame whose tip is closest to the line within the band.
     """
     n = len(forward)
 
@@ -145,7 +165,7 @@ def pick_takeoff_frame(forward: List[Optional[float]], still_cm: float = 1.5,
     if len(run) > len(best_run):
         best_run = run
     if len(best_run) >= 2:
-        return max(best_run, key=lambda i: forward[i])
+        return best_run[-1]
 
     near = [i for i, f in enumerate(forward) if f is not None and band[0] <= f <= band[1]]
     if not near:
@@ -153,7 +173,8 @@ def pick_takeoff_frame(forward: List[Optional[float]], still_cm: float = 1.5,
     return min(near, key=lambda i: abs(forward[i]))
 
 
-def scan_clip(frames: List[np.ndarray], ref: Reference, threshold: int = 35, progress=None):
+def scan_clip(frames: List[np.ndarray], ref: Reference, threshold: int = 35, progress=None,
+              shadow: bool = False):
     """Return (take-off frame index, tip point) for a clip, using frame 0 as empty frame."""
     if len(frames) < 3:
         return None
@@ -161,7 +182,7 @@ def scan_clip(frames: List[np.ndarray], ref: Reference, threshold: int = 35, pro
     bg = frames[0]
     tips = []
     for i, fr in enumerate(frames):
-        tips.append(det.tip(fr, bg, threshold) if i > 0 else None)
+        tips.append(det.tip(fr, bg, threshold, shadow) if i > 0 else None)
         if progress and i % 20 == 0:
             progress(i, len(frames))
     idx = pick_takeoff_frame([t[1] if t else None for t in tips])
