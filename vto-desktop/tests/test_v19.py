@@ -47,7 +47,7 @@ def _diag(v, img):
     hits = [x for x in range(800) if img.pixelColor(x, 150).blue() < 100 and img.pixelColor(x, 150).red() > 100]
     return (f"line={line!r} seg={seg!r} cm={v.reference().signed_cm((500, 300))!r} "
             f"H={v.reference().plane_map().tolist()!r} yellow_x_at_y150={hits} size={img.width()}x{img.height()} "
-            f"w2s={v._src_to_widget((500, 150))} np={np.__version__}")
+            f"np={np.__version__}")
 
 
 class TestMeasureLineStyle(unittest.TestCase):
