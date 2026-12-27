@@ -177,8 +177,7 @@ class TestTakeoffShadowQA(unittest.TestCase):
         det = TipDetector(bg.shape, _ref(PTS_A))
         self.assertIsNotNone(det.tip(f, bg, shadow=False))
         self.grey_lost = det.tip(f, bg, shadow=True) is None
-        print(f"\n[QA] grey shoe (140 on 210) lost with shadow reduction: {self.grey_lost}")
-
+        pass  # (debug print removed: Windows console is cp1252)
     def test_scan_clip_without_shadow_param_unchanged(self):
         rng = np.random.default_rng(3)
         bg = rng.integers(140, 160, size=(360, 640, 3), dtype=np.uint8)
@@ -303,7 +302,7 @@ class TestAutoVerdictQA(_Win):
         self.review(w)
         w.foul_check.setChecked(True)
         w._on_measured(4.0, True)
-        print(f"\n[QA] readout with auto verdict off + foul: {w.readout.text()!r}")
+        pass  # (debug print removed: Windows console is cp1252)
         self.assertNotIn("OVERTREDING", w.readout.text())
 
 
