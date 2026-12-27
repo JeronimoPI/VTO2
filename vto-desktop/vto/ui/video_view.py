@@ -649,8 +649,9 @@ class _ViewCore(RoiMixin):
         pen.setStyle({"dash": Qt.DashLine, "dot": Qt.DotLine}.get(st["style"], Qt.SolidLine))
         a, b = self._src_to_widget(seg[0]), self._src_to_widget(seg[1])
         if not self._render["subpixel"]:
-            a = QPointF(math.floor(a.x()) + 0.5, math.floor(a.y()) + 0.5)
-            b = QPointF(math.floor(b.x()) + 0.5, math.floor(b.y()) + 0.5)
+            # +1e-6: a computed 499.9999999 (perspective line) is pixel 500, not 499
+            a = QPointF(math.floor(a.x() + 1e-6) + 0.5, math.floor(a.y() + 1e-6) + 0.5)
+            b = QPointF(math.floor(b.x() + 1e-6) + 0.5, math.floor(b.y() + 1e-6) + 0.5)
         painter.save()
         painter.setRenderHint(QPainter.Antialiasing, self._render["antialias"])
         painter.setPen(pen)
