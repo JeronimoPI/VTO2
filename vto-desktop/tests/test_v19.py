@@ -38,11 +38,24 @@ def _view(style=None):
     return v
 
 
+def _diag(v, img):
+    """Where the line really is, for a failure message."""
+    from vto.core import geometry
+
+    line = v.measure_line()
+    seg = geometry.clip_segment_to_rect(line, 800, 600) if line else None
+    hits = [x for x in range(800) if img.pixelColor(x, 150).blue() < 100 and img.pixelColor(x, 150).red() > 100]
+    return (f"line={line!r} seg={seg!r} cm={v.reference().signed_cm((500, 300))!r} "
+            f"H={v.reference().plane_map().tolist()!r} yellow_x_at_y150={hits} size={img.width()}x{img.height()} "
+            f"w2s={v._src_to_widget((500, 150))} np={np.__version__}")
+
+
 class TestMeasureLineStyle(unittest.TestCase):
     def test_colour_and_opacity(self):
-        img = _view({"color": "#ffff00", "opacity": 1.0}).snapshot_full()
+        v = _view({"color": "#ffff00", "opacity": 1.0})
+        img = v.snapshot_full()
         c = img.pixelColor(500, 150)
-        self.assertEqual((c.red(), c.green(), c.blue()), (255, 255, 0))
+        self.assertEqual((c.red(), c.green(), c.blue()), (255, 255, 0), _diag(v, img))
         img = _view({"color": "#ffff00", "opacity": 0.5}).snapshot_full()
         c = img.pixelColor(500, 150)
         self.assertTrue(130 < c.red() < 160 and c.blue() < 60, (c.red(), c.green(), c.blue()))  # blended over 40
