@@ -24,6 +24,7 @@ from .geometry import (
 )
 
 DEFAULT_REF_CM = 20.0
+AXIS_EPS = 1e-9          # |normal component| below this is rounding noise (1e-9 rad tilt)
 
 
 class Reference:
@@ -157,7 +158,14 @@ class Reference:
 
         a, b, c = np.asarray(H, dtype=float).T @ np.array([0.0, 1.0, -float(cm)])
         n = math.hypot(a, b)
-        return None if n == 0 else (float(a / n), float(b / n), float(c / n))
+        if n == 0:
+            return None
+        a, b, c = a / n, b / n, c / n
+        if abs(a) < AXIS_EPS:                    # float noise of an axis-aligned line: exactly axis-aligned
+            a, b, c = 0.0, math.copysign(1.0, b), c / abs(b)
+        elif abs(b) < AXIS_EPS:
+            a, b, c = math.copysign(1.0, a), 0.0, c / abs(a)
+        return (float(a), float(b), float(c))
 
     def scale_cm_per_px(self) -> Optional[float]:
         line = self.null_line()

@@ -114,18 +114,36 @@ def is_beyond_line(line: Line, p: Point, board_point: Point) -> bool:
 
 
 # ---- perspective (camera looks at the board at an angle) ---------------------------
-def homography(src, dst):
-    """3x3 projective map taking the 4 image points src to the 4 plane points dst."""
+def _normalizer(pts):
+    """Hartley normalisation: centroid to 0, mean distance sqrt(2)."""
     import numpy as np
 
+    p = np.asarray(pts, float)
+    c = p.mean(axis=0)
+    d = np.sqrt(((p - c) ** 2).sum(axis=1)).mean()
+    s = math.sqrt(2.0) / d if d > 0 else 1.0
+    return np.array([[s, 0.0, -s * c[0]], [0.0, s, -s * c[1]], [0.0, 0.0, 1.0]])
+
+
+def homography(src, dst):
+    """3x3 projective map taking the 4 image points src to the 4 plane points dst.
+
+    Solved on normalised coordinates: the raw pixel system is badly conditioned (~1e6), which made
+    the result differ in the last digits between CPUs / math libraries."""
+    import numpy as np
+
+    Ts, Td = _normalizer(src), _normalizer(dst)
     rows, rhs = [], []
-    for (x, y), (u, v) in zip(src, dst):
+    for (x0, y0), (u0, v0) in zip(src, dst):
+        x, y, _ = Ts @ (x0, y0, 1.0)
+        u, v, _ = Td @ (u0, v0, 1.0)
         rows.append([x, y, 1, 0, 0, 0, -u * x, -u * y])
         rhs.append(u)
         rows.append([0, 0, 0, x, y, 1, -v * x, -v * y])
         rhs.append(v)
-    h = np.linalg.solve(np.array(rows, float), np.array(rhs, float))
-    return np.append(h, 1.0).reshape(3, 3)
+    hn = np.append(np.linalg.solve(np.array(rows, float), np.array(rhs, float)), 1.0).reshape(3, 3)
+    H = np.linalg.inv(Td) @ hn @ Ts
+    return H / H[2, 2] if abs(H[2, 2]) > 1e-12 else H / np.linalg.norm(H)
 
 
 def apply_homography(H, x, y):

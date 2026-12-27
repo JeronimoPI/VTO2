@@ -151,6 +151,19 @@ def _smoke(report: dict) -> None:
         report.update(clip=os.path.basename(saved["path"]), clip_frames=len(frames), clip_fps=fps)
         if len(frames) < 200 or not 110 <= fps <= 130:
             report["errors"].append(f"clip {len(frames)} frames @ {fps:.1f} fps, expected ~240 @ 120")
+        from vto.video.interp import Timeline
+        from vto.video.slowmo import export_slowmo
+
+        try:                                 # slow-motion export with the bundled encoders
+            tl = Timeline(len(frames), fps)
+            out = export_slowmo(lambda v: frames[v], tl, os.path.splitext(saved["path"])[0] + "_slowmo.mp4",
+                                0, min(59, tl.count - 1), caption="Smoke test")
+            back, _f = recorder.load_clip_frames(out)
+            report.update(slowmo=os.path.basename(out), slowmo_frames=len(back))
+            if len(back) < 55:
+                report["errors"].append(f"slow-motion export has {len(back)} frames, expected 60")
+        except Exception as exc:  # noqa: BLE001
+            report["errors"].append(f"slow-motion export failed: {type(exc).__name__}: {exc}")
     else:
         report["errors"].append(f"recording failed: {saved.get('error', 'timeout')}")
     if len(shown) >= 2:
