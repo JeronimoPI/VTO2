@@ -147,6 +147,7 @@ class TestOverruleQA(_Win):
             vw.write(np.zeros((120, 160, 3), np.uint8))
         vw.release()
         w.analysis.values = lambda: {"auto_after_record": False}
+        w._load_clip = lambda _p: None                          # no modal if this OS can't write mp4v
         w._on_recording_saved(clip)
         self.assertFalse(w._auto_stepped)
         w._next_athlete()                                       # no verdict on Bo's jump: normal step
