@@ -166,7 +166,9 @@ class TestShortcutsQA(_Win):
         self._key(v, Qt.Key_O)
         self.assertNotEqual(ov, self.win.ov_toggle.isChecked())
         self._key(v, Qt.Key_N)
-        self.assertEqual(self.win._cursor(), (2, 1))
+        self.assertEqual(self.win._cursor(), (1, 1))     # verdict already selected the next athlete: no skip
+        self._key(v, Qt.Key_N)
+        self.assertEqual(self.win._cursor(), (2, 1))     # a further N is a normal step
         self.assertFalse(self.win._review_mode)          # next athlete = back to live
         self.win.mode_btn.setChecked(True)
         # R must not record in review mode

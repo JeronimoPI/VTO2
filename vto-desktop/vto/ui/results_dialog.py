@@ -99,7 +99,7 @@ class ResultsDialog(QDialog):
     def refresh_table(self, *_args) -> None:
         rows = self._rows()
         self.table.setRowCount(len(rows))
-        for r, row in enumerate(rows):
+        for r, row in enumerate(reversed(rows)):  # newest jump on top
             dist = signed_distance(row)
             verdict = row.get("verdict") or "—"
             if row.get("overridden"):

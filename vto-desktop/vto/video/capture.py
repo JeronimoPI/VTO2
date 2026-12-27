@@ -118,6 +118,11 @@ class CaptureThread(QThread):
         self.max_fps = float(min(max_fps, MAX_FPS))
         self.roi = None              # (x, y, w, h) recording crop in source pixels; None = full frame
         self.rotation = 0.0          # deg, applied to every frame (live, recording, measuring)
+        from ..core.lens import Corrector
+
+        self.lens = None             # lens correction values, applied before everything but the mirror
+        self._lens = Corrector()
+        self.lens_ms = 0.0           # average cost per frame (shown in Instellingen > Lens)
         self._rot_cache = None
         self._record_roi = None
         self._record_rotation = 0.0
@@ -194,7 +199,11 @@ class CaptureThread(QThread):
                     continue                # above 120 fps: dropped before any processing
                 if self.mirror:     # before everything: live, recording and measuring agree
                     frame = cv2.flip(frame, 1)
-                if self.rotation:
+                if self.lens is not None:       # lens correction (+ rotation) in ONE remap
+                    t0 = time.perf_counter()
+                    frame = self._lens.apply(frame, self.lens, self.rotation)
+                    self.lens_ms = 0.9 * self.lens_ms + 0.1 * (time.perf_counter() - t0) * 1000.0
+                elif self.rotation:
                     frame = self._rotate(frame)
                 self._on_frame(frame, self._clock())
         except Exception as exc:  # noqa: BLE001
@@ -217,6 +226,12 @@ class CaptureThread(QThread):
 
     def set_rotation(self, deg: float) -> None:
         self.rotation = float(deg)
+
+    def set_lens(self, values) -> None:
+        """Manual lens correction (K1..K3, P1, P2) for live and recording; None / all zero = off."""
+        from ..core import lens as lens_core
+
+        self.lens = None if lens_core.is_identity(values) else lens_core.coeffs(values)
 
     def _on_frame(self, frame, now: int) -> None:
         """Every frame goes to pre-roll/recording; only the live view is rate limited."""

@@ -116,8 +116,8 @@ class RoiMixin:
 
     # ---- paint ------------------------------------------------------------------------
     def _paint_roi(self, painter: QPainter, width: int, height: int) -> None:
-        if not self._roi or self._frame is None:
-            return
+        if not self._roi or self._frame is None or self._view_crop() is not None or getattr(self, "_no_crop", False):
+            return                       # live shows only the frame itself / full-frame photo: nothing to mark
         r = self._roi_widget_rect()
         shade = QColor(0, 0, 0, 150)
         painter.fillRect(QRectF(0, 0, width, r.top()), shade)

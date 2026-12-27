@@ -197,6 +197,7 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         self._pending_athlete: Optional[dict] = None
         self._last_recorded_id: Optional[int] = None
         self._advanced_jumps: set = set()
+        self._auto_stepped = False      # a verdict moved the start list on; next manual step = go live only
         self.results = ResultsStore(os.path.join(os.path.dirname(self.config.path) or ".", "results.db"))
 
         self._review_mode = False
@@ -224,6 +225,7 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         self.review.export_requested.connect(self._export_slowmo)
         self._restore_settings()
         self._ask_keys_on_show = self.settings.active_profile() != shortcuts.STANDARD
+        self.lens_page.set_source(self._source_label_text(), self._lens_store().get(self._roi_key(), {}))
         self._build_menu()
         self._install_shortcuts()
 
@@ -366,6 +368,13 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         self.competition.athletes_loaded.connect(self._on_athletes_loaded)
         self.competition.link_toggled.connect(self._on_link_toggled)
         self.settings.add_page(self.competition, "Wedstrijd")
+        from .lens_settings import LensPage
+
+        self.lens_page = LensPage(timing=lambda: self.capture.lens_ms if self.capture is not None else None)
+        self.lens_page.values_changed.connect(self._on_lens_values)
+        self.lens_page.state_changed.connect(lambda st: self._save_lens_state(st))
+        self.lens_page.grid_toggled.connect(lambda on: self.video.set_grid(on))
+        self.settings.add_page(self.lens_page, "Lens")
         self.folder_btn = self.settings.folder_btn
         self.folder_btn.clicked.connect(self._choose_folder)
         self.prefix_edit = self.settings.prefix_edit
@@ -1116,6 +1125,7 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         athlete, context = self._pending_athlete or (self._current_athlete(), self._competition_context())
         self._pending_athlete = None
         self._last_recorded_id = self.results.add_jump(path, athlete, context)
+        self._auto_stepped = False
         self._load_clip(path)
         self._refresh_live()
         if self.analysis.values().get("auto_after_record", True):
@@ -1761,6 +1771,7 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         self._apply_athlete_mode()
 
     def _on_athletes_loaded(self, section: dict) -> None:
+        self._auto_stepped = False                  # new start list / group: first press steps normally
         self.config.set("atletieknu", section)
         self.config.save()
         self._apply_athlete_mode()
@@ -1807,6 +1818,7 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         self.config.save()
 
     def _on_athlete_picked(self, index: int) -> None:
+        self._auto_stepped = False                             # operator chose by hand
         if self._start_list() and index >= 0:
             self._set_cursor(index, self._cursor()[1])
             self._refresh_live()
@@ -1818,6 +1830,12 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         athletes = self._start_list()
         if not athletes:
             self._set_status("Geen startlijst geladen (Wedstrijd \u2192 Atletiek.nu).")
+            return
+        if self._auto_stepped:
+            # The verdict (e.g. overruling VTO's foul) already selected the next athlete: don't skip one.
+            self._auto_stepped = False
+            index, round_no = self._cursor()
+            self._set_status(f"Volgende atleet: {self._athlete_key(athletes[index])}  (ronde {round_no})")
             return
         if self._current_jump_id is not None:
             self._advanced_jumps.add(self._current_jump_id)  # a later verdict must not skip again
@@ -1836,6 +1854,7 @@ class MainWindow(QMainWindow, RoiWindowMixin):
         if index >= len(athletes) or athlete_label(row) != self._athlete_key(athletes[index]):
             return
         self._advanced_jumps.add(jump_id)
+        self._auto_stepped = True                              # 'Volgende atleet' now only goes live
         index, round_no = next_in_order(index, round_no, len(athletes))
         self._set_cursor(index, round_no)
         self._apply_athlete_mode()

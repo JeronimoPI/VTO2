@@ -132,6 +132,28 @@ class _ViewCore(RoiMixin):
         self._mag = {"enabled": bool(enabled), "factor": int(factor)}
         self.update()
 
+    def set_grid(self, on: bool) -> None:
+        """Straight reference grid over the screen (lens correction aid; never in photos/recordings)."""
+        self._grid = bool(on)
+        self.update()
+
+    def _draw_grid(self, painter: QPainter) -> None:
+        painter.save()
+        painter.setRenderHint(QPainter.Antialiasing, False)
+        pen = QPen(QColor(0, 200, 255, 110), 1)
+        pen.setCosmetic(True)
+        painter.setPen(pen)
+        x0, y0, cw, ch = self._view_crop() or (0, 0, self._src_w, self._src_h)
+        r = QRectF(self._src_to_widget((x0, y0)), self._src_to_widget((x0 + cw, y0 + ch)))
+        painter.setClipRect(r.intersected(QRectF(self.rect())))
+        n = 12                                            # over the picture only
+        for i in range(1, n):
+            x = r.left() + r.width() * i / n
+            y = r.top() + r.height() * i / n
+            painter.drawLine(QLineF(x, r.top(), x, r.bottom()))
+            painter.drawLine(QLineF(r.left(), y, r.right(), y))
+        painter.restore()
+
     def set_mag_keepout(self, rect: Optional[QRectF]) -> None:
         self._mag_keepout = rect
         self.update()
@@ -259,11 +281,17 @@ class _ViewCore(RoiMixin):
         saved = (self._zoom, self._view_cx, self._view_cy)
         cmp_saved, self._compare = getattr(self, "_compare", None), None
         h, w = self._frame.shape[:2]
+        crop_before = self._view_crop()
         self._zoom, self._view_cx, self._view_cy = 1.0, None, None
+        self._no_crop = True                     # the whole frame, also when live shows only the ROI
         img = QImage(w, h, QImage.Format_RGB888)
         painter = QPainter(img)
-        self._paint_content(painter, w, h)
-        painter.end()
+        try:
+            self._paint_content(painter, w, h)
+        finally:
+            painter.end()
+            self._no_crop = False
+            self._last_crop = crop_before        # live view keeps its own window, zoom and pan
         self._zoom, self._view_cx, self._view_cy = saved
         self._compare = cmp_saved
         self.update()
@@ -287,23 +315,35 @@ class _ViewCore(RoiMixin):
         src_h, src_w = self._frame.shape[:2]
         if src_w == 0 or src_h == 0:
             return
-        # Reset the view if the source dimensions changed (new source / clip).
-        if src_w != self._src_w or src_h != self._src_h:
+        crop = self._view_crop()
+        # Reset the view if the source dimensions or the shown window (recording frame) changed.
+        if src_w != self._src_w or src_h != self._src_h or crop != getattr(self, "_last_crop", None):
             self._view_cx = None
             self._view_cy = None
+            self._last_crop = crop
         self._src_w, self._src_h = src_w, src_h
         self._w, self._h = w, h
+        cx, cy, cw, ch = crop or (0, 0, src_w, src_h)
         if self._view_cx is None or self._view_cy is None:
-            self._view_cx = src_w / 2.0
-            self._view_cy = src_h / 2.0
-        self._base_scale = min(w / src_w, h / src_h)
+            self._view_cx = cx + cw / 2.0
+            self._view_cy = cy + ch / 2.0
+        self._base_scale = min(w / cw, h / ch)
         self._scale = self._base_scale * self._zoom
         self._clamp_view()
 
+    def _view_crop(self):
+        """Live with a recording frame (and not adjusting it): show only what will be recorded."""
+        roi = getattr(self, "_roi", None)
+        if not roi or getattr(self, "_roi_edit", False) or self._frame is None or getattr(self, "_no_crop", False):
+            return None
+        h, w = self._frame.shape[:2]
+        return None if tuple(roi) == (0, 0, w, h) else tuple(roi)
+
     def _clamp_view(self) -> None:
         if self._src_w and self._src_h:
-            self._view_cx = max(0.0, min(self._view_cx, float(self._src_w)))
-            self._view_cy = max(0.0, min(self._view_cy, float(self._src_h)))
+            x, y, w, h = self._view_crop() or (0, 0, self._src_w, self._src_h)
+            self._view_cx = max(float(x), min(self._view_cx, float(x + w)))
+            self._view_cy = max(float(y), min(self._view_cy, float(y + h)))
 
     def _src_to_widget(self, p) -> QPointF:
         return QPointF(
@@ -320,7 +360,8 @@ class _ViewCore(RoiMixin):
 
     def _widget_to_src(self, pos) -> Optional[tuple]:
         x, y = self._widget_to_src_raw(pos)
-        if 0 <= x <= self._src_w and 0 <= y <= self._src_h:
+        cx, cy, cw, ch = self._view_crop() or (0, 0, self._src_w, self._src_h)
+        if cx <= x <= cx + cw and cy <= y <= cy + ch:
             return (x, y)
         return None
 
@@ -344,6 +385,8 @@ class _ViewCore(RoiMixin):
         else:
             self._paint_content(painter, self.width(), self.height())
         if not self._hide_hud:
+            if getattr(self, "_grid", False) and self._frame is not None:
+                self._draw_grid(painter)
             if not (cmp and cmp[0] == "side"):
                 self._draw_magnifier(painter)
             self._draw_zoom_badge(painter)
@@ -431,6 +474,10 @@ class _ViewCore(RoiMixin):
 
     def _paint_content(self, painter: QPainter, width: int, height: int) -> None:
         self._recompute_mapping(width, height)
+        crop = self._view_crop()
+        if crop is not None:                      # nothing outside the recording frame
+            x, y, w, h = crop
+            painter.setClipRect(QRectF(self._src_to_widget((x, y)), self._src_to_widget((x + w, y + h))))
 
         null_line = self._reference.null_line()
         display = self._frame
@@ -453,6 +500,8 @@ class _ViewCore(RoiMixin):
         if cmp and cmp[0] == "slider" and cmp[1].shape[:2] == (h, w):
             self._paint_slider(painter, target)
         self._paint_lines(painter, width, height)
+        if crop is not None:
+            painter.setClipping(False)
         if getattr(self, "_frame_info", None):
             self._draw_frame_info(painter, width)
 

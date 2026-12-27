@@ -85,9 +85,31 @@ class RoiWindowMixin:
         self.rot_spin.setValue(float(st.get("rotation", 0.0)))
         self.rot_spin.blockSignals(False)
         self._roi_size = None
+        self.lens_page.set_source(self._source_label_text(), self._lens_store().get(self._roi_key(), {}))
         if self.capture is not None:
             self.capture.set_rotation(self.rot_spin.value())
+            self.capture.set_lens(self.lens_page.current())
             self.capture.set_roi(None)
+
+    # ---- lens correction: one set of profiles per camera source --------------------------
+    def _lens_store(self) -> dict:
+        return dict(self.config.get("lens_by_source", {}) or {})
+
+    def _save_lens_state(self, state: dict) -> None:
+        store = self._lens_store()
+        store[self._roi_key()] = state
+        self.config.set("lens_by_source", store)
+        self.config.save()
+
+    def _on_lens_values(self, values) -> None:
+        if self.capture is not None:
+            self.capture.set_lens(values)          # live preview: next frame already corrected
+
+    def _source_label_text(self) -> str:
+        spec = self._current_source_spec()
+        t = spec.get("type", "device")
+        return {"device": f"Capture #{spec.get('index', 0)}", "ndi": f"NDI {spec.get('name', '')}",
+                "rtsp": f"RTSP {spec.get('url', '')}"}.get(t, self._roi_key())
 
     def _check_roi_for_frame(self, w: int, h: int) -> None:
         """First frame / resolution change: (re)validate the remembered frame."""
