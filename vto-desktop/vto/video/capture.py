@@ -97,6 +97,51 @@ class LatestFrame:
             return frame
 
 
+CAMERA_FOLDER = "Camera-origineel"
+
+
+def camera_path_for(clip: str) -> str:
+    """The untouched (not lens-corrected) camera frames of a clip."""
+    return os.path.join(os.path.dirname(os.path.abspath(clip)), CAMERA_FOLDER, os.path.basename(clip))
+
+
+def clip_calibration(meta: dict, roi) -> dict:
+    """Calibration of the clip: version, model, and the reference in clip pixels."""
+    out = dict(meta)
+    ref = meta.get("reference")
+    if ref and roi:
+        out["reference"] = {**ref, "points": {k: [v[0] - roi[0], v[1] - roi[1]]
+                                              for k, v in (ref.get("points") or {}).items()}}
+    return out
+
+
+class CorrectedFrames:
+    """Lazy corrected (+ cropped) view of camera frames: one remap per frame while writing, only
+    over the recording frame, so the corrected clip never doubles the memory."""
+
+    def __init__(self, frames, engine, rotation: float, roi):
+        from ..core import lens as lens_core
+
+        h, w = frames[0].shape[:2]
+        m1, m2 = lens_core.build_maps(w, h, engine.lens_values(), rotation)
+        x, y, cw, ch = roi if roi else (0, 0, w, h)
+        cw, ch = cw - cw % 2, ch - ch % 2
+        self._m1 = np.ascontiguousarray(m1[y:y + ch, x:x + cw])
+        self._m2 = np.ascontiguousarray(m2[y:y + ch, x:x + cw])
+        self._frames, self.w, self.h = frames, cw, ch
+
+    def __len__(self) -> int:
+        return len(self._frames)
+
+    def __getitem__(self, i):
+        if isinstance(i, slice):
+            return [self[j] for j in range(*i.indices(len(self)))]
+        return cv2.remap(self._frames[i], self._m1, self._m2, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
+
+    def __iter__(self):
+        return (self[i] for i in range(len(self)))
+
+
 class CaptureThread(QThread):
     stats = Signal(float, int, int)     # measured capture fps, width, height (every second)
     frame_ready = Signal(object)        # numpy BGR frame for live display (GUI thread)
@@ -106,6 +151,7 @@ class CaptureThread(QThread):
     error = Signal(str)
     info = Signal(str)
     _frame_waiting = Signal()           # internal: a live frame is due (at most one pending)
+    calibration_applied = Signal(int)   # version now used; queued BEFORE the first frame that uses it
 
     def __init__(self, source_spec: dict, pre_seconds: float = 3.0,
                  post_seconds: float = 5.0, parent=None,
@@ -120,8 +166,15 @@ class CaptureThread(QThread):
         self.rotation = 0.0          # deg, applied to every frame (live, recording, measuring)
         from ..core.lens import Corrector
 
-        self.lens = None             # lens correction values, applied before everything but the mirror
+        self.lens = None             # lens correction values of the active calibration (engine)
         self._lens = Corrector()
+        self._engine_req = None      # CoordEngine set from the GUI; swapped in at a frame boundary
+        self._engine = None
+        self._record_engine = None
+        self._record_meta = None
+        self.view_original = False   # calibration: show the untouched camera image
+        self.keep_original = False   # viewing modes: also hand the untouched image to the GUI
+        self.last_original = None
         self.lens_ms = 0.0           # average cost per frame (shown in Instellingen > Lens)
         self._rot_cache = None
         self._record_roi = None
@@ -199,11 +252,18 @@ class CaptureThread(QThread):
                     continue                # above 120 fps: dropped before any processing
                 if self.mirror:     # before everything: live, recording and measuring agree
                     frame = cv2.flip(frame, 1)
-                if self.lens is not None:       # lens correction (+ rotation) in ONE remap
-                    t0 = time.perf_counter()
-                    frame = self._lens.apply(frame, self.lens, self.rotation)
-                    self.lens_ms = 0.9 * self.lens_ms + 0.1 * (time.perf_counter() - t0) * 1000.0
-                elif self.rotation:
+                if self._engine_req is not self._engine and not self._recording:   # swap between clips
+                    self._engine = self._engine_req
+                    self.lens = self._engine.lens_values() if self._engine is not None else None
+                    with self._lock:
+                        self._buffer.clear()          # one frame kind in the pre-roll (no mixed models)
+                    self.calibration_applied.emit(self._engine.version if self._engine is not None else 0)
+                if self.lens is not None:
+                    # Camera original kept (buffer / recording); the correction is done for the
+                    # live image only when a frame is shown, and at saving for the clip.
+                    self._on_frame(frame, self._clock())
+                    continue
+                if self.rotation:
                     frame = self._rotate(frame)
                 self._on_frame(frame, self._clock())
         except Exception as exc:  # noqa: BLE001
@@ -227,11 +287,17 @@ class CaptureThread(QThread):
     def set_rotation(self, deg: float) -> None:
         self.rotation = float(deg)
 
-    def set_lens(self, values) -> None:
-        """Manual lens correction (K1..K3, P1, P2) for live and recording; None / all zero = off."""
-        from ..core import lens as lens_core
+    def set_calibration(self, engine) -> None:
+        """CoordEngine of the calibration (None = no lens correction). Live image, recording and
+        the GUI overlays switch together: calibration_applied arrives before its first frame."""
+        self._engine_req = engine if engine is not None and not engine.identity_lens() else None
 
-        self.lens = None if lens_core.is_identity(values) else lens_core.coeffs(values)
+    def corrected(self, frame):
+        """Camera original -> corrected live image (lens + rotation, one remap)."""
+        t0 = time.perf_counter()
+        out = self._lens.apply(frame, self.lens, self.rotation)
+        self.lens_ms = 0.9 * self.lens_ms + 0.1 * (time.perf_counter() - t0) * 1000.0
+        return out
 
     def _on_frame(self, frame, now: int) -> None:
         """Every frame goes to pre-roll/recording; only the live view is rate limited."""
@@ -259,16 +325,30 @@ class CaptureThread(QThread):
     def _deliver_frame(self) -> None:
         frame = self._latest.take()
         if frame is not None:
+            if self.lens is not None:
+                raw = frame
+                frame = raw if self.view_original else self.corrected(raw)
+                self.last_original = raw if self.keep_original else None
+            else:
+                self.last_original = frame if self.keep_original else None
             self.frame_ready.emit(frame)
 
     # ---- recording -----------------------------------------------------------
-    def start_recording(self, output_path: str, burn=None) -> None:
+    def start_recording(self, output_path: str, burn=None, meta: Optional[dict] = None) -> None:
         """Begin a clip: pre-roll from the buffer + post_seconds of new frames.
-        `burn(frame) -> frame` draws the reference into every saved frame."""
+        `burn(frame) -> frame` draws the reference into every saved frame. `meta` (calibration
+        version + reference in corrected full-frame pixels) is stored with the clip."""
         with self._lock:
             if self._recording:
                 return
             self._burn = burn
+            self._record_engine = self._engine if self.lens is not None else None
+            meta = meta if meta is not None else getattr(self, "clip_meta", None)
+            if meta is not None:                      # the model these frames really get, not a pending one
+                e = self._record_engine
+                meta = {**meta, "version": e.version if e else 0, "k1": e.k1 if e else 0.0,
+                        "k2": e.k2 if e else 0.0, "rotation": self.rotation}
+            self._record_meta = meta
             self._output_path = output_path
             self._record_roi = self.roi             # locked for the whole clip
             self._record_rotation = self.rotation
@@ -293,16 +373,23 @@ class CaptureThread(QThread):
         frames = [f for _, f in frames]
         burn, self._burn = self._burn, None
         src_h, src_w = frames[0].shape[:2] if frames else (0, 0)
-        from ..core.roi import clamp, write_meta
+        from ..core.roi import clamp, update_meta, write_meta
 
         roi = clamp(self._record_roi, src_w, src_h) if frames else None
-        if roi and roi != (0, 0, src_w, src_h):
-            x, y, w, h = roi                        # crop BEFORE the encoder, real resolution
-            w, h = w - w % 2, h - h % 2             # video encoders need even sizes: trim right/bottom 1 px
-            frames = [np.ascontiguousarray(f[y:y + h, x:x + w]) for f in frames]
         self.last_clip.update(source_size=(src_w, src_h), roi=roi,
                               size=(frames[0].shape[1], frames[0].shape[0]) if frames else None)
         rotation = self._record_rotation
+        engine, meta = self._record_engine, self._record_meta
+        self._record_engine = self._record_meta = None
+        camera = None
+        if engine is not None and frames:
+            camera = frames                             # untouched camera frames
+            frames = CorrectedFrames(camera, engine, rotation, roi)
+            self.last_clip.update(size=(frames.w, frames.h))
+        elif roi and roi != (0, 0, src_w, src_h):
+            x, y, w, h = roi                        # crop BEFORE the encoder, real resolution
+            w, h = w - w % 2, h - h % 2             # video encoders need even sizes: trim right/bottom 1 px
+            frames = [np.ascontiguousarray(f[y:y + h, x:x + w]) for f in frames]
 
         def _worker():
             try:
@@ -310,9 +397,18 @@ class CaptureThread(QThread):
                 # (Origineel/) is what VTO reviews and measures: burned lines would hide the
                 # shoe exactly at the null line.
                 saved = write_clip_pair(frames, path, fps, burn)
-                if roi and saved and os.path.isfile(saved):
-                    size = (frames[0].shape[1], frames[0].shape[0]) if frames else None
-                    write_meta(saved, (src_w, src_h), roi, rotation, fps, size)
+                if saved and os.path.isfile(saved) and (roi or camera is not None or meta):
+                    size = (frames[0].shape[1], frames[0].shape[0]) if len(frames) else None
+                    write_meta(saved, (src_w, src_h), roi or (0, 0, src_w, src_h), rotation, fps, size)
+                    extra = {}
+                    if camera is not None:
+                        from .recorder import write_clip
+                        os.makedirs(os.path.dirname(camera_path_for(saved)), exist_ok=True)
+                        cam = write_clip(camera, camera_path_for(saved), fps)
+                        extra["camera_original"] = os.path.relpath(cam, os.path.dirname(saved))
+                    if meta:
+                        extra["calibration"] = clip_calibration(meta, roi)
+                    update_meta(saved, **extra)
                 self.recording_saved.emit(saved)
             except Exception as exc:  # noqa: BLE001
                 self.recording_failed.emit(str(exc))

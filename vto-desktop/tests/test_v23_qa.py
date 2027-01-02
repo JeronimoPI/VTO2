@@ -321,12 +321,14 @@ class _FakeSource:
 
 
 class TestCaptureLoopQA(unittest.TestCase):
-    def test_loop_applies_lens_to_buffer_and_live(self):
+    def test_loop_keeps_camera_frames_and_corrects_live(self):
+        from vto.core.coords import CoordEngine
+
         orig = capture_mod.create_source
         capture_mod.create_source = lambda spec: _FakeSource()
         try:
             cap = CaptureThread({"type": "device", "index": 0})
-            cap.set_lens({"k1": -0.25})
+            cap.set_calibration(CoordEngine(640, 480, -0.25, rotation=2.0))
             cap.set_rotation(2.0)
             th = threading.Thread(target=cap.run, daemon=True)
             th.start()
@@ -336,91 +338,10 @@ class TestCaptureLoopQA(unittest.TestCase):
         finally:
             capture_mod.create_source = orig
         self.assertTrue(cap._buffer)
-        frame = cap._buffer[-1][1]
+        self.assertTrue(np.array_equal(cap._buffer[-1][1], _grid()))      # camera original kept (recording)
         expect = lens.Corrector().apply(_grid(), {"k1": -0.25}, 2.0)
-        self.assertTrue(np.array_equal(frame, expect))           # pre-roll/recording frame corrected
-        self.assertTrue(np.array_equal(cap._latest._frame if cap._latest._frame is not None else frame, expect))
+        self.assertTrue(np.array_equal(cap.corrected(cap._buffer[-1][1]), expect))   # live image corrected
         self.assertGreater(cap.lens_ms, 0.0)
-
-
-class TestLensPageQA(_Win):
-    def test_reset_delete_and_disabled_state(self):
-        w = self.win()
-        page = w.lens_page
-        sent = []
-        page.values_changed.connect(sent.append)
-        self.assertFalse(page.reset_btn.isEnabled())
-        self.assertFalse(page.delete_btn.isEnabled())
-        self.assertFalse(page.sliders["k1"].isEnabled())
-        page.new_profile("TEST_lens")
-        page.spins["k1"].setValue(-0.3)
-        page.reset_btn.click()
-        self.assertEqual(page.current()["k1"], 0.0)
-        self.assertEqual(sent[-1]["k1"], 0.0)
-        self.assertEqual(self.cfg.get("lens_by_source")[w._roi_key()]["profiles"]["TEST_lens"]["k1"], 0.0)
-        page.delete_btn.click()
-        self.assertIsNone(sent[-1])
-        self.assertNotIn("TEST_lens", self.cfg.get("lens_by_source")[w._roi_key()]["profiles"])
-        self.assertFalse(page.new_profile("  "))
-        self.assertFalse(page.new_profile("Geen correctie"))
-
-    def test_new_profile_copies_current(self):
-        w = self.win()
-        page = w.lens_page
-        page.new_profile("A")
-        page.spins["k1"].setValue(-0.2)
-        page.new_profile("B")
-        self.assertEqual(page.current()["k1"], -0.2)
-        page.spins["k1"].setValue(-0.1)
-        page.select("A")
-        self.assertEqual(page.spins["k1"].value(), -0.2)        # profiles independent
-
-    def test_broken_state_tolerated(self):
-        w = self.win()
-        page = w.lens_page
-        page.set_source("X", {"active": "nope", "profiles": {"": {"k1": 1}, "ok": {"k1": "bad"}}})
-        self.assertIsNone(page.current())
-        self.assertEqual([page.profile_combo.itemText(i) for i in range(page.profile_combo.count())],
-                         ["Geen correctie", "ok"])
-        page.set_source("X", None)
-        self.assertIsNone(page.current())
-
-    def test_slider_p_range(self):
-        w = self.win()
-        page = w.lens_page
-        page.new_profile("P")
-        page.sliders["p1"].setValue(1000)
-        self.assertAlmostEqual(page.spins["p1"].value(), 0.05)
-        page.sliders["p1"].setValue(-200)
-        self.assertAlmostEqual(page.spins["p1"].value(), -0.01)
-
-    def test_lens_wired_to_capture(self):
-        w = self.win()
-
-        class Cap:
-            lens_ms = 6.5
-
-            def __init__(self):
-                self.got = []
-
-            def set_lens(self, v):
-                self.got.append(v)
-
-            def set_rotation(self, d):
-                pass
-
-            def set_roi(self, r):
-                pass
-        w.capture = Cap()
-        w.lens_page.new_profile("W")
-        w.lens_page.spins["k1"].setValue(-0.05)
-        self.assertEqual(w.capture.got[-1]["k1"], -0.05)
-        w.lens_page._show_timing()
-        self.assertIn("6.5 ms", w.lens_page.timing_label.text())
-        w._apply_source_geometry()                              # source (re)start: restored value sent
-        self.assertEqual(w.capture.got[-1]["k1"], -0.05)
-        w.capture = None
-
 
 if __name__ == "__main__":
     unittest.main()

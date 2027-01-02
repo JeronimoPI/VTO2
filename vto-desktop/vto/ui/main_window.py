@@ -13,6 +13,7 @@ import numpy as np
 from PySide6.QtCore import QPoint, QProcess, QRect, QRectF, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QGuiApplication, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
+    QStyle,
     QApplication,
     QButtonGroup,
     QColorDialog,
@@ -56,6 +57,7 @@ from .results_dialog import ResultsDialog
 from .settings_dialog import SettingsDialog
 from . import style
 from .slide_stack import SlideStack
+from .calib_controls import VIEW_LABELS, CalibWindowMixin
 from .hss_cameras import HssPage, HssWindowMixin
 from .video_view import MODE_IDLE, MODE_MEASURE, MODE_SET_REF, gl_supported, make_video_view
 
@@ -166,7 +168,7 @@ class _UpdateCheckThread(QThread):
             self.done.emit(None, f"Updatecontrole mislukt: {exc}")
 
 
-class MainWindow(QMainWindow, RoiWindowMixin, HssWindowMixin):
+class MainWindow(QMainWindow, RoiWindowMixin, HssWindowMixin, CalibWindowMixin):
     _interp_ready = Signal(int)     # worker thread -> GUI: virtual frame computed
     _interp_notice = Signal(str)
     closing = Signal()              # the window is closing: VTO ends (main.py quits + exit watchdog)
@@ -229,7 +231,7 @@ class MainWindow(QMainWindow, RoiWindowMixin, HssWindowMixin):
         self.review.export_requested.connect(self._export_slowmo)
         self._restore_settings()
         self._ask_keys_on_show = self.settings.active_profile() != shortcuts.STANDARD
-        self.lens_page.set_source(self._source_label_text(), self._lens_store().get(self._roi_key(), {}))
+        self._refresh_calib_page()
         self._build_menu()
         self._install_shortcuts()
 
@@ -378,14 +380,9 @@ class MainWindow(QMainWindow, RoiWindowMixin, HssWindowMixin):
         self.competition = CompetitionDialog(self)
         self.competition.athletes_loaded.connect(self._on_athletes_loaded)
         self.competition.link_toggled.connect(self._on_link_toggled)
+        self.competition.refresh_requested.connect(self._refresh_startlist)
         self.settings.add_page(self.competition, "Wedstrijd")
-        from .lens_settings import LensPage
-
-        self.lens_page = LensPage(timing=lambda: self.capture.lens_ms if self.capture is not None else None)
-        self.lens_page.values_changed.connect(self._on_lens_values)
-        self.lens_page.state_changed.connect(lambda st: self._save_lens_state(st))
-        self.lens_page.grid_toggled.connect(lambda on: self.video.set_grid(on))
-        self.settings.add_page(self.lens_page, "Lens")
+        self._calib_setup()
         self.hss_page = HssPage()
         self.hss_page.assign_requested.connect(self._hss_assign)
         self.hss_page.clear_requested.connect(self._hss_clear)
@@ -521,6 +518,19 @@ class MainWindow(QMainWindow, RoiWindowMixin, HssWindowMixin):
         self.ov_ref_state = QLabel("")
         self.ov_ref_state.setObjectName("Hint")
         col.addWidget(self.ov_ref_state)
+        self.ov_reanalyse = QPushButton("Heranalyse")
+        self.ov_reanalyse.setToolTip("Deze sprong opnieuw corrigeren met de huidige kalibratie (uitdrukkelijk, "
+                                     "het origineel blijft bewaard).")
+        self.ov_reanalyse.clicked.connect(self._reanalyse_clip)
+        col.addWidget(self.ov_reanalyse)
+        view_title = QLabel("WEERGAVE")
+        view_title.setObjectName("SectionTitle")
+        col.addWidget(view_title)
+        self.view_combo = QComboBox()
+        self.view_combo.setObjectName("view-mode-combo")
+        self.view_combo.addItems([t for _k, t in VIEW_LABELS])
+        self.view_combo.currentIndexChanged.connect(self._on_view_mode)
+        col.addWidget(self.view_combo)
         self.overlay_menu.adjustSize()
         self.overlay_menu.move(12, 48)
         self.overlay_menu.setVisible(False)
@@ -608,6 +618,13 @@ class MainWindow(QMainWindow, RoiWindowMixin, HssWindowMixin):
         self.round_label.setObjectName("SectionTitle")
         self.round_label.setObjectName("Good")
         ath_head.addWidget(self.round_label)
+        self.refresh_list_btn = QPushButton()
+        self.refresh_list_btn.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_BrowserReload))
+        self.refresh_list_btn.setObjectName("startlist-refresh-btn")
+        self.refresh_list_btn.setToolTip("Startlijst vernieuwen: toont laattijdige inschrijvingen en afmeldingen.")
+        self.refresh_list_btn.setFixedWidth(34)
+        self.refresh_list_btn.clicked.connect(self._refresh_startlist)
+        ath_head.addWidget(self.refresh_list_btn)
         ath_box.addLayout(ath_head)
         ath_box.addWidget(self.athlete_combo)
         row_a.addLayout(ath_box)
@@ -917,6 +934,7 @@ class MainWindow(QMainWindow, RoiWindowMixin, HssWindowMixin):
             max_fps=self._max_fps(),
         )
         self.capture.frame_ready.connect(self._on_live_frame)
+        self.capture.calibration_applied.connect(self._on_calibration_applied)
         self._apply_source_geometry()
         self.capture.error.connect(self._on_capture_error)
         self.capture.info.connect(self._set_status)
@@ -957,10 +975,15 @@ class MainWindow(QMainWindow, RoiWindowMixin, HssWindowMixin):
         self._check_roi_for_frame(frame.shape[1], frame.shape[0])
         if not self._review_mode:
             self.video.set_frame(frame)
+            if self.video.view_mode() not in ("corr_ov", "corr"):
+                self._update_original_view()
 
     # ================================================================ record
     def _on_record(self) -> None:
         if self.capture is None:
+            return
+        if self.video.calibrating():
+            self._set_status("Eerst de kalibratie afronden of annuleren.")
             return
         folder = self.config.get("save_folder", "")
         if not folder or not os.path.isdir(folder):
@@ -976,6 +999,7 @@ class MainWindow(QMainWindow, RoiWindowMixin, HssWindowMixin):
         # Null line, 20 cm line and points 1-4 are burned into every saved clip.
         # ROI: the clip is cropped, so the burned lines use clip coordinates.
         self._warn_reference_outside()
+        self.capture.clip_meta = self._recording_calibration_meta()   # calibration version of this jump
         self.capture.start_recording(path, burn=make_burner(
             self._recording_burner_points(), self.settings.line_style("null"), self.settings.line_style("reference"),
             self.settings.look.render()))
@@ -1199,6 +1223,7 @@ class MainWindow(QMainWindow, RoiWindowMixin, HssWindowMixin):
         self.video.set_roi(None)
         if self.video.mode() == MODE_SET_REF:
             self.video.set_mode(MODE_IDLE)
+        self._load_clip_calibration(path)
         self.video.set_reference(self._clip_reference(path))     # same physical points in the clip
         self._update_clip_ref_state()
         self._empty_frame = None  # default: first frame of this clip
@@ -1225,6 +1250,7 @@ class MainWindow(QMainWindow, RoiWindowMixin, HssWindowMixin):
 
     def _on_mode_toggle(self, review_on: bool) -> None:
         self._review_mode = review_on
+        self.video.set_original(None)
         if review_on and self._clip_path:
             self.video.set_reference(self._clip_reference(self._clip_path))   # this jump's own/ROI reference
             self._update_clip_ref_state()
@@ -1361,6 +1387,8 @@ class MainWindow(QMainWindow, RoiWindowMixin, HssWindowMixin):
         if waiting:
             img = self._clip_frames[i]
         self.video.set_frame(img)
+        if self.video.view_mode() not in ("corr_ov", "corr"):
+            self._update_original_view()
         self.review.set_current_frame(v)
         if tl.factor > 1 and self.settings.interp()["show_info"]:
             lines = [f"{tl.fps:g} fps \u2192 {tl.virtual_fps:g} fps", f"origineel #{i + 1}",
@@ -1477,10 +1505,13 @@ class MainWindow(QMainWindow, RoiWindowMixin, HssWindowMixin):
         lay.addWidget(title)
         self.set_ref_btn = QPushButton("Set / Recall")
         self.set_ref_btn.setToolTip("De 4 referentiepunten opnieuw zetten, bv. als de camera bewogen is.")
+        self.set_ref_btn.setToolTip("Kalibratie: 5 punten op de nullijn en 5 op de referentielijn (lenscorrectie "
+                                    "+ referentie), bv. als de camera bewogen is.")
         self.set_ref_btn.clicked.connect(lambda: self._reference_action(
-            "Referentie opnieuw zetten?",
-            "De huidige referentie wordt gewist en je klikt de 4 punten opnieuw aan.",
-            self._begin_set_reference))
+            "Opnieuw kalibreren?",
+            "Je zet 5 punten op de nullijn en 5 op de referentielijn in het originele camerabeeld. "
+            "De huidige kalibratie blijft gelden tot je de nieuwe toepast.",
+            self._start_calibration))
         self.clear_ref_btn = QPushButton("Clear")
         self.clear_ref_btn.setToolTip("De referentie (nullijn en 20 cm) wissen.")
         self.clear_ref_btn.clicked.connect(lambda: self._reference_action(
@@ -1617,6 +1648,9 @@ class MainWindow(QMainWindow, RoiWindowMixin, HssWindowMixin):
     def _nudge_measure(self, dx: int, dy: int) -> None:
         """Move the measuring point one source pixel (not while typing in a text field)."""
         if isinstance(QApplication.focusWidget(), QLineEdit):
+            return
+        if self.video.calibrating():
+            self.calib_panel.nudge(dx, dy)
             return
         if not self._review_mode and self.video.nudge_reference(dx, dy):   # live: selected reference point
             return
@@ -1841,6 +1875,46 @@ class MainWindow(QMainWindow, RoiWindowMixin, HssWindowMixin):
         self.config.save()
         self._apply_athlete_mode()
         self._set_status(f"{len(section.get('athletes') or [])} atleten geladen van Atletiek.nu.")
+
+    def _refresh_startlist(self) -> None:
+        from .competition_dialog import _Worker
+        from .startlist_refresh import fetch_args
+
+        section = self.config.get("atletieknu", {}) or {}
+        job = fetch_args(section)
+        if job is None:
+            self._set_status("Geen startlijst van Atletiek.nu geladen om te vernieuwen.")
+            return
+        self.refresh_list_btn.setEnabled(False)
+        self._set_status("Startlijst vernieuwen…")
+        self._refresh_worker = _Worker(job[0], *job[1], parent=self)
+        self._refresh_worker.done.connect(self._on_startlist_refreshed)
+        self._refresh_worker.start()
+
+    def _on_startlist_refreshed(self, athletes, error: str) -> None:
+        from .startlist_refresh import StartlistDiffDialog, diff_athletes
+
+        self.refresh_list_btn.setEnabled(True)
+        if error:
+            self._set_status(f"Startlijst vernieuwen mislukt: {error}")
+            return
+        old = (self.config.get("atletieknu", {}) or {}).get("athletes") or []
+        d = diff_athletes(old, athletes or [])
+        dlg = StartlistDiffDialog(d, athletes or [], self)
+        dlg.apply_requested.connect(self._apply_refreshed_list)
+        self._startlist_dialog = dlg
+        self._show_dialog(dlg)
+        self._set_status(f"Startlijst: {len(d['added'])} nieuw, {len(d['removed'])} afgemeld, "
+                         f"{len(d['changed'])} gewijzigd.")
+
+    def _apply_refreshed_list(self, athletes: list) -> None:
+        from .startlist_refresh import apply_refresh
+
+        section = apply_refresh(self.config.get("atletieknu", {}) or {}, athletes)
+        self.config.set("atletieknu", section)
+        self.config.save()
+        self._apply_athlete_mode()
+        self._set_status(f"Startlijst bijgewerkt: {len(athletes)} atleten.")
 
     def _apply_athlete_mode(self) -> None:
         cfg = self.config.get("atletieknu", {}) or {}

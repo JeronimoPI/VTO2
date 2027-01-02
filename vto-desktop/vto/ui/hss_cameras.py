@@ -193,7 +193,8 @@ class HssWindowMixin:
         self.video.clear_measurement()
         self._update_active_source_label()
         self._update_rotation_hint()
-        self.lens_page.set_source(self._source_label_text(), self._lens_store().get(self._roi_key(), {}))
+        self._engine_cache = None
+        self._refresh_calib_page()
         self._refresh_hss_combo()
         if running:
             self._toggle_capture()

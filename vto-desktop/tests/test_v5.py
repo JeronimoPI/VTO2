@@ -272,7 +272,7 @@ class TestMainWindowControls(unittest.TestCase):
         self.win.clear_ref_btn.click()
         self.assertFalse(self.win.video.reference().is_complete())
         self.win.set_ref_btn.click()
-        self.assertEqual(asked, ["Referentie wissen?", "Referentie wissen?", "Referentie opnieuw zetten?"])
+        self.assertEqual(asked, ["Referentie wissen?", "Referentie wissen?", "Opnieuw kalibreren?"])
         self.assertEqual(self.win.video.mode(), "set_ref")
 
     def test_overlay_toggle(self):

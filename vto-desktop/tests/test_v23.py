@@ -175,63 +175,21 @@ class TestLensCore(unittest.TestCase):
 
 
 class TestLensInCapture(unittest.TestCase):
+    """Manual K1..P2 sliders were replaced by the 10-point calibration (user decision, v0.5):
+    the capture now takes the calibration's CoordEngine."""
     def test_live_and_recording_corrected(self):
+        from vto.core.coords import CoordEngine
+
         cap = CaptureThread({"type": "device", "index": 0})
-        cap.set_lens({"k1": -0.2})
-        self.assertIsNotNone(cap.lens)
-        out = cap._lens.apply(_grid(), cap.lens, cap.rotation)
+        cap.set_calibration(CoordEngine(640, 480, -0.2))
+        self.assertIsNotNone(cap._engine_req)
+        cap.lens = cap._engine_req.lens_values()
+        out = cap.corrected(_grid())
         self.assertFalse(np.array_equal(out, _grid()))
-        cap.set_lens({"k1": 0.0})
-        self.assertIsNone(cap.lens)                                   # all zero: no work at all
-        cap.set_lens(None)
-        self.assertIsNone(cap.lens)
-
-
-class TestLensSettings(_Win):
-    def test_profiles_per_camera_live_preview_and_restore(self):
-        w = self.win()
-        page = w.lens_page
-        tabs = [w.settings.tabs.tabText(i) for i in range(w.settings.tabs.count())]
-        self.assertIn("Lens", tabs)
-        self.assertFalse(page.spins["k1"].isEnabled())                # 'Geen correctie': nothing to edit
-        sent = []
-        page.values_changed.connect(sent.append)
-        self.assertTrue(page.new_profile("Zoom 4 mm"))
-        page.spins["k1"].setValue(-0.123)
-        page.spins["p2"].setValue(0.0021)
-        self.assertEqual(sent[-1]["k1"], -0.123)                      # live preview value
-        key = w._roi_key()
-        self.assertEqual(self.cfg.get("lens_by_source")[key]["active"], "Zoom 4 mm")
-        self.assertEqual(self.cfg.get("lens_by_source")[key]["profiles"]["Zoom 4 mm"]["p2"], 0.0021)
-        page.sliders["k2"].setValue(500)                              # slider also works (half way = 0.5)
-        self.assertAlmostEqual(page.spins["k2"].value(), 0.5)
-        self.assertFalse(page.new_profile("Zoom 4 mm"))
-        w2 = self.win(Config(self.path))                              # restart: same camera, same profile
-        w2._apply_source_geometry()
-        self.assertEqual(w2.lens_page.current()["k1"], -0.123)
-        page.select("Geen correctie")
-        self.assertIsNone(sent[-1])                                   # correction off at once
-        self.assertIn("Zoom 4 mm", self.cfg.get("lens_by_source")[key]["profiles"])   # profile kept
-
-    def test_other_camera_has_its_own_profiles(self):
-        w = self.win()
-        w.lens_page.new_profile("Cam A lens")
-        w.lens_page.spins["k1"].setValue(-0.3)
-        store = self.cfg.get("lens_by_source")
-        store["device:1"] = {"active": "", "profiles": {"Cam B lens": {"k1": 0.1}}}
-        self.cfg.set("lens_by_source", store)
-        w.lens_page.set_source("Capture #1", store["device:1"])
-        self.assertIsNone(w.lens_page.current())
-        self.assertEqual(w.lens_page.profile_combo.count(), 2)        # Geen correctie + Cam B lens
-
-    def test_grid_screen_only(self):
-        v = VideoView()
-        v.resize(400, 300)
-        v.set_frame(np.zeros((300, 400, 3), np.uint8))
-        v.set_grid(True)
-        screen = v.grab().toImage()
-        self.assertGreater(screen.pixelColor(int(400 * 6 / 12), 150).blue(), 40)
-        self.assertEqual(v.snapshot_view().pixelColor(int(400 * 6 / 12), 150).blue(), 0)
+        cap.set_calibration(CoordEngine(640, 480, 0.0))
+        self.assertIsNone(cap._engine_req)                            # no lens: no work at all
+        cap.set_calibration(None)
+        self.assertIsNone(cap._engine_req)
 
 
 if __name__ == "__main__":

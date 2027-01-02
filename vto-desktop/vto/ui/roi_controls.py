@@ -85,25 +85,12 @@ class RoiWindowMixin:
         self.rot_spin.setValue(float(st.get("rotation", 0.0)))
         self.rot_spin.blockSignals(False)
         self._roi_size = None
-        self.lens_page.set_source(self._source_label_text(), self._lens_store().get(self._roi_key(), {}))
+        self._engine_cache = None
+        self._refresh_calib_page()
         if self.capture is not None:
             self.capture.set_rotation(self.rot_spin.value())
-            self.capture.set_lens(self.lens_page.current())
+            self.capture.set_calibration(None)      # the camera's own calibration once its size is known
             self.capture.set_roi(None)
-
-    # ---- lens correction: one set of profiles per camera source --------------------------
-    def _lens_store(self) -> dict:
-        return dict(self.config.get("lens_by_source", {}) or {})
-
-    def _save_lens_state(self, state: dict) -> None:
-        store = self._lens_store()
-        store[self._roi_key()] = state
-        self.config.set("lens_by_source", store)
-        self.config.save()
-
-    def _on_lens_values(self, values) -> None:
-        if self.capture is not None:
-            self.capture.set_lens(values)          # live preview: next frame already corrected
 
     def _source_label_text(self) -> str:
         spec = self._current_source_spec()
@@ -124,6 +111,7 @@ class RoiWindowMixin:
         roi = roi_core.clamp(tuple(roi), w, h) if roi else roi_core.full(w, h)
         self._roi_size = (w, h)
         self._set_roi(roi, save=bool(st.get("roi")))
+        self._sync_calibration()
         if msg:
             self._set_status(msg)
 
@@ -241,6 +229,8 @@ class RoiWindowMixin:
         self._clip_roi = tuple(meta["roi"]) if meta and meta.get("roi") else None
         if meta and meta.get("reference"):                  # set again for this jump only (clip pixels)
             return Reference.from_dict(meta["reference"])
+        if meta and (meta.get("calibration") or {}).get("reference"):   # stored at recording: its own version
+            return Reference.from_dict(meta["calibration"]["reference"])
         live = Reference.from_dict(self.config.get("reference"))
         live.points = roi_core.to_clip(live.points, self._clip_roi)
         return live

@@ -21,6 +21,7 @@ from PySide6.QtWidgets import QWidget
 
 from ..core import geometry, lines, overlay as overlay_core
 from ..core.reference import Reference
+from .calib_view import CalibViewMixin
 from .roi_overlay import RoiMixin
 
 MODE_IDLE = "idle"
@@ -28,7 +29,7 @@ MODE_SET_REF = "set_ref"
 MODE_MEASURE = "measure"
 
 
-class _ViewCore(RoiMixin):
+class _ViewCore(RoiMixin, CalibViewMixin):
     """Everything of the video view; VideoView (normal) and GLVideoView (hardware) only differ in
     how Qt gets the pixels on screen."""
 
@@ -38,6 +39,7 @@ class _ViewCore(RoiMixin):
     measured = Signal(float, bool)        # distance in cm, foul (sand side)
     status = Signal(str)
     roi_changed = Signal(object, bool)   # (x, y, w, h), final (mouse released / key)
+    calib_changed = Signal()              # calibration points / selection changed
     step_requested = Signal(int)          # wheel (no modifier): -1 back / +1 forward
 
     MIN_ZOOM = 1.0
@@ -51,6 +53,7 @@ class _ViewCore(RoiMixin):
         self._reference = Reference()
         self._mode = MODE_IDLE
         self._roi_init()
+        self._calib_init()
 
         self._overlay_side: Optional[str] = None
         self._overlay_color = (0, 128, 255)  # BGR
@@ -332,6 +335,8 @@ class _ViewCore(RoiMixin):
         self._clamp_view()
 
     def _view_crop(self):
+        if self.calibrating():
+            return None                           # calibrating: the whole original image
         """Live with a recording frame (and not adjusting it): show only what will be recorded."""
         roi = getattr(self, "_roi", None)
         if not roi or getattr(self, "_roi_edit", False) or self._frame is None or getattr(self, "_no_crop", False):
@@ -380,6 +385,12 @@ class _ViewCore(RoiMixin):
             return
 
         cmp = getattr(self, "_compare", None)
+        if self._needs_composite():
+            self._paint_composite(painter)
+            if getattr(self, "_rec_badge", None):
+                self._draw_rec_badge(painter)
+            painter.end()
+            return
         if cmp and cmp[0] == "side":
             self._paint_side(painter, cmp)
         else:
@@ -481,7 +492,7 @@ class _ViewCore(RoiMixin):
 
         null_line = self._reference.null_line()
         display = self._frame
-        if self._overlay_side and null_line is not None:
+        if self._overlay_side and null_line is not None and self.overlays_visible() and not self.calibrating():
             display = overlay_core.apply_overlay(
                 self._frame, null_line, self._overlay_side,
                 self._overlay_color, self._overlay_alpha,
@@ -499,7 +510,10 @@ class _ViewCore(RoiMixin):
         cmp = getattr(self, "_compare", None)
         if cmp and cmp[0] == "slider" and cmp[1].shape[:2] == (h, w):
             self._paint_slider(painter, target)
-        self._paint_lines(painter, width, height)
+        if self.calibrating():
+            self._paint_calib(painter)
+        elif self.overlays_visible():
+            self._paint_lines(painter, width, height)
         if crop is not None:
             painter.setClipping(False)
         if getattr(self, "_frame_info", None):
@@ -714,6 +728,8 @@ class _ViewCore(RoiMixin):
             return
         if self.compare_mode() == "side" and event.position().x() > self._w:
             return                              # right half = original, view only
+        if self._composite_press(event.position()) or self._calib_press(event):
+            return
         if event.button() == Qt.LeftButton and not self._ctrl(event) and self._roi_press(event.position()):
             return
         # Ctrl + drag = rubber-band zoom (works in any mode).
@@ -787,6 +803,8 @@ class _ViewCore(RoiMixin):
         self._mag_src = None
         if self._mag["enabled"]:
             self.update()
+        if self._calib_drag(event.position()) or self._composite_move(event.position()):
+            return
         if self._roi_move(event.position()):
             return
         if self._rubber_start is not None:
@@ -804,7 +822,7 @@ class _ViewCore(RoiMixin):
                 self.update()
 
     def mouseReleaseEvent(self, event) -> None:
-        if self._roi_release():
+        if self._calib_release() or self._composite_release() or self._roi_release():
             return
         if self._rubber_start is not None and self._rubber_now is not None:
             self._apply_rubber_zoom()

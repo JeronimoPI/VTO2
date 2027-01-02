@@ -64,6 +64,7 @@ def filter_schedule(rows: list, query: str, jumps_only: bool) -> list:
 
 class CompetitionDialog(QDialog):
     athletes_loaded = Signal(dict)  # full 'atletieknu' config section
+    refresh_requested = Signal()    # "Startlijst vernieuwen" (handled by the main window)
     link_toggled = Signal(bool)
 
     def __init__(self, parent=None):
@@ -134,7 +135,14 @@ class CompetitionDialog(QDialog):
 
         self.load_btn = QPushButton("Atleten laden")
         self.load_btn.clicked.connect(self._load_athletes)
-        form.addRow("", self.load_btn)
+        self.refresh_btn = QPushButton("Startlijst vernieuwen")
+        self.refresh_btn.setObjectName("competition-refresh")
+        self.refresh_btn.setToolTip("De geladen startlijst opnieuw ophalen en alleen de wijzigingen tonen.")
+        self.refresh_btn.clicked.connect(self.refresh_requested.emit)
+        row = QHBoxLayout()
+        row.addWidget(self.load_btn)
+        row.addWidget(self.refresh_btn)
+        form.addRow("", row)
         outer.addWidget(self.box)
 
         self.status = QLabel("")
